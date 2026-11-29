@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-11-29 — Fase 2, P4-A: suficiencia documental de la trazabilidad heredada (DR4F-11)
+
+- **Fuente (2026-11-29; fecha real del sistema, 17:49Z):** mensaje «TORNEO DE CAMPEONES — DECISIÓN P4-A / DR4F-11» (consta en la conversación, **no en archivos del repositorio**), con elección y aprobación expresa de P4-A y autorización limitada a registrarla en los tres archivos, sin commit ni push.
+- **Registrado:** se considera **suficiente**, exclusivamente para la condición documental de trazabilidad de la Fase 2 (condición vinculante (7)), la **identificación** de las **18 preguntas abiertas, los 23 `COND` y las 14 ambigüedades**, con R1 §9, CR2A-09 y el índice de §41.13 como evidencia. R4-F no se amplía a ese efecto.
+- **Sin resolver:** ninguna de esas cuestiones; siguen abiertas con sus plazos. La búsqueda de resoluciones en silencio sigue siendo no exhaustiva [INF]. **Fuera del alcance literal:** los demás pendientes heredados de §41.13 (HE4F-01 a HE4F-09, HE4F-13, HE4F-14).
+- **No implica:** resolver P5-A, P6-B, P7, PEND-JUR, Q-07, RNF-12 ni DR3-5; seleccionar proveedor, región o infraestructura; cuentas, contratación o gasto; cambios a `00` o `01`; aceptación de riesgos; cierre global de R4 o de la Fase 2; inicio de la Fase 3; implementación.
+- **Estados:** P3-A versionado en `dc6ee7fe2ec56e4c6c08b4966b31ecc37da08e31`; R4-A…R4-F aprobaciones documentales condicionadas; R4-G cierre documental condicionado versionado; **R4 global NO APROBADO NI CERRADO; Fase 2 EN DESARROLLO, SIN CIERRE; Fase 3 NO INICIADA**; DR4F-9 y 10 abiertas; PEND-JUR abierta.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-11-28 — Fase 2, P3-A: política de costo operativo inicial y marco de evaluación de pausas (DR3-5)
 
 - **Fuente (2026-11-28; fecha real del sistema 22:14Z):** mensaje «TORNEO DE CAMPEONES — RECUPERAR REGISTRO LOCAL P3-A» (consta en la conversación, **no en archivos del repositorio**), que reproduce la autorización expresa del responsable para el registro documental de P3-A y del marco de evaluación asociado a DR3-5. **El texto literal de la autorización fue transcrito por el responsable en el mensaje «REVISIÓN FINAL DE P3-A» y está disponible en la conversación** (texto literal en el «Registro de política P3-A» de `aprobaciones.md`). **La emisión original fue declarada por el responsable (en ChatGPT), pero no puede verificarse de forma independiente desde el repositorio.** **El diff original, preparado en otro entorno, no está disponible en este árbol de trabajo y no se exige reproducirlo literalmente;** se registra el contenido autorizado, enunciado en esos mensajes y en la propuesta coordinada «P3-A + DR3-5/B» revisada el mismo día. **No se reproduce ninguna afirmación de ratificaciones adicionales** (en particular «ratificado en la solicitud de registro de esta rama»): no tiene respaldo verificable.
