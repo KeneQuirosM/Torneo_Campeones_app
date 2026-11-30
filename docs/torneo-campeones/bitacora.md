@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-11-30 — Fase 2, consolidación documental previa al cierre: ubicación de R4-F, riesgos, Q-40 (d) y Q-20
+
+- **Fuente (2026-11-30; fecha real del sistema, 04:12Z):** mensaje «TORNEO DE CAMPEONES — CONSOLIDACIÓN DOCUMENTAL PREVIA AL CIERRE DE FASE 2» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar cuatro decisiones documentales en los tres archivos, sin commit ni push.
+- **Registrado:** (1) **ubicación definitiva de R4-F:** `02-arquitectura-adr.md`, Parte XXVII (§41); (2) **toma de conocimiento de los riesgos de §41.5**, sin aceptar ninguno, sin declarar controles implementados, sin excepciones adicionales, **sin diferir bloqueos de clase A ni requisitos con evidencia obligatoria de Fase 2**; los bloqueos técnicos de implementación se atienden en sus puertas; (3) **Q-40 (d): opción B** (torneos archivados visibles al público solo en consulta; sujetos a PRV-02, PRV-04, ADR-17, revocaciones, anonimización y PEND-JUR; sin datos personales reales); `01` **sin modificar**, con la lista de cambios identificados en `aprobaciones.md` y §41.21; (4) **Q-20 pendiente** (orientación: información deportiva mínima y protección de menores; sin campos ni edad de corte).
+- **Pendiente, sin resolver:** Q-14; Q-20; actualización de `01`; PEND-JUR; RNF-12 y P8 (no declarados cumplidos); DR4F-3 a DR4F-7; P7; ADR-17 y D4-7 sobre archivados.
+- **No implica:** cierre de R4 o de la Fase 2; inicio de la Fase 3; cumplimiento de la condición (6) de la Fase 1; selección de infraestructura o región; cuentas, contratación o gasto; publicación de datos personales reales; implementación.
+- **Estados:** P3-A, P4-A, P5-A y P6-B versionados (`61cced8f8fb20cae487e9a637dc3434ed16e97a4`); **R4 global NO APROBADO NI CERRADO; Fase 2 EN DESARROLLO, SIN CIERRE; Fase 3 NO INICIADA.**
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-11-30 — Fase 2, P6-B: aislamiento por torneo de las identidades de servicio (DR4F-10)
 
 - **Fuente (2026-11-30; fecha real del sistema, 02:30Z):** mensaje «TORNEO DE CAMPEONES — DECISIÓN DOCUMENTAL P6-B / DR4F-10» (consta en la conversación, **no en archivos del repositorio**), con elección y aprobación expresa de P6-B como decisión documental condicionada y autorización limitada a registrarla en los tres archivos, sin commit ni push.
