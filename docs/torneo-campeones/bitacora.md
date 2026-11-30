@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-11-30 — Fase 2, P6-B: aislamiento por torneo de las identidades de servicio (DR4F-10)
+
+- **Fuente (2026-11-30; fecha real del sistema, 02:30Z):** mensaje «TORNEO DE CAMPEONES — DECISIÓN DOCUMENTAL P6-B / DR4F-10» (consta en la conversación, **no en archivos del repositorio**), con elección y aprobación expresa de P6-B como decisión documental condicionada y autorización limitada a registrarla en los tres archivos, sin commit ni push.
+- **Registrado:** las identidades de servicio de **operaciones ordinarias de un torneo se limitan a ese torneo**; las operaciones **multitorneo** requieren **autorización expresa, controlada, temporal y auditada**; **no se conceden privilegios globales automáticos** ni se omiten los controles del servidor y de la base de datos; **DR14-7 solo regula operaciones destructivas**; se **conservan las funciones globales legítimas de R1 §6.2** (cuentas, asignaciones globales permitidas, registros globales de seguridad).
+- **Condiciones abiertas:** **DR14-1…DR14-8** (incluidas las tareas vencidas o expiradas); **RT-13** y **RT-14**; **Z4** y menores; separación de entornos y auditoría; **OB14-03** e **IN-09-09** no implementados; condiciones por resolver antes de tareas multitorneo; **TK14-04…07** sin alcance global aprobado; **TK14-01 y TK14-02** con alcance por torneo.
+- **No implica:** aprobación definitiva de ADR-14; modificar sus formulaciones; resolver DR14-2 u otras decisiones; seleccionar infraestructura P7; cuentas, contratación o gasto; aceptación de riesgos; cierre global de R4 o de la Fase 2; inicio de la Fase 3; implementación.
+- **Estados:** P3-A, P4-A y P5-A versionados (`35a08fd84f046e2bbc193bd71909b37eb370e3c3`); R4-A…R4-F aprobaciones documentales condicionadas; R4-G cierre documental condicionado versionado; **R4 global NO APROBADO NI CERRADO; Fase 2 EN DESARROLLO, SIN CIERRE; Fase 3 NO INICIADA**; P7 y PEND-JUR abiertas.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-11-29 — Fase 2, P5-A: recuperación real en un entorno nuevo, protegido y aislado (DR4F-9)
 
 - **Fuente (2026-11-29; fecha real del sistema, 18:03Z):** mensaje «TORNEO DE CAMPEONES — DECISIÓN DOCUMENTAL P5-A / DR4F-9» (consta en la conversación, **no en archivos del repositorio**), con elección y aprobación expresa de P5-A como decisión documental condicionada y autorización limitada a registrarla en los tres archivos, sin commit ni push.
