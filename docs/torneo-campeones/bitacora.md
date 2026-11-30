@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-11-29 — Fase 2, P5-A: recuperación real en un entorno nuevo, protegido y aislado (DR4F-9)
+
+- **Fuente (2026-11-29; fecha real del sistema, 18:03Z):** mensaje «TORNEO DE CAMPEONES — DECISIÓN DOCUMENTAL P5-A / DR4F-9» (consta en la conversación, **no en archivos del repositorio**), con elección y aprobación expresa de P5-A como decisión documental condicionada y autorización limitada a registrarla en los tres archivos, sin commit ni push.
+- **Registrado:** en una recuperación real por desastre **no se restaura integralmente sobre la producción existente**; se recupera **en un entorno nuevo, protegido y aislado** (controles de Z3), con **acceso cerrado hasta validar** datos, permisos, revocaciones y anonimizaciones; **EN-18 sin modificar**; sin gasto ni recursos adicionales sin autorización expresa.
+- **Condiciones abiertas:** DR11-2, DR12-1, DR12-2, DR12-3 y dependencias; **BK-13**; pruebas sintéticas; **pausar staging en CFG-C3 solo como estudio, sin darlo por demostrado**; sin capacidad gratuita no se ejecuta sin nueva decisión; RPO y RTO no declarados cumplidos; retención y PEND-JUR pendientes.
+- **No implica:** aprobación definitiva de ADR-11 o ADR-12; modificar sus textos; resolver DR11-2 o DR12-1…12-6; autorizar restauraciones, proyectos, cuentas, contratación o gasto; seleccionar proveedor, región o infraestructura; resolver P6-B, P7, PEND-JUR, Q-07, RNF-12 ni DR3-5; cierre global de R4 o de la Fase 2; inicio de la Fase 3.
+- **Estados:** P3-A y P4-A versionados (`41ca9c4fcc773e0881683026480604bcdbde537b`); R4-A…R4-F aprobaciones documentales condicionadas; R4-G cierre documental condicionado versionado; **R4 global NO APROBADO NI CERRADO; Fase 2 EN DESARROLLO, SIN CIERRE; Fase 3 NO INICIADA**; DR4F-10 abierta; PEND-JUR abierta.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-11-29 — Fase 2, P4-A: suficiencia documental de la trazabilidad heredada (DR4F-11)
 
 - **Fuente (2026-11-29; fecha real del sistema, 17:49Z):** mensaje «TORNEO DE CAMPEONES — DECISIÓN P4-A / DR4F-11» (consta en la conversación, **no en archivos del repositorio**), con elección y aprobación expresa de P4-A y autorización limitada a registrarla en los tres archivos, sin commit ni push.
