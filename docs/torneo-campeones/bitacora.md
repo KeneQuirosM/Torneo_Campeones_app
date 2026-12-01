@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-01 — Fase 2: aprobación documental condicionada
+
+- **Fuente (2026-12-01; fecha real del sistema, 22:05Z):** mensaje «TORNEO DE CAMPEONES — REGISTRO DE APROBACIÓN CONDICIONADA DE FASE 2» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar la aprobación en los tres archivos, sin commit ni push.
+- **Registrado:** **la Fase 2 — Arquitectura y amenazas queda APROBADA DOCUMENTALMENTE DE FORMA CONDICIONADA** por decisión expresa del responsable, con reconocimiento de la suficiencia documental de **R1 a R4** (R1 `7b86d30`; R2 `d833049`; R3 `f8e4283`; R4 `fdf3de1`). **Conservadas:** P1-A, DR4F-8/A, P3-A, P4-A, P5-A y P6-B con sus condiciones; la auditoría R4-G con su **independencia limitada** (no externa); y la toma de conocimiento de los riesgos **sin aceptación general**.
+- **Pendientes (con sus puertas, en `aprobaciones.md` y §41.23):** R1 §8.1 y §8.2; ADR-02.C y ADR-09.C; ADR-11, 12, 13, 14 y 17 sin aprobación definitiva; ADR-01 y ADR-10 sin selección ni región; DR4F-3 a DR4F-7; 104 OC y 73 RR; D-2, RNF-08, BK-13, RPO y RTO; seguridad, privacidad, menores, auditoría, respaldos y restauración; RNF-12 y P8 (puerta previa a cuentas, gastos, contratación, dominio o datos reales); PEND-JUR; Q-14 y Q-40 (d); Q-20.
+- **No implica:** autorización de la Fase 3, 4 ni 5; implementación oficial; proveedores, cuentas, servicios o gastos; datos personales reales; aceptación general de riesgos; selección de arquitectura, proveedor o región; que el prototipo V2 sea el MVP.
+- **Estados:** **Fase 2 APROBADA DOCUMENTALMENTE DE FORMA CONDICIONADA; Fase 3 NO INICIADA.** Último commit: `a5f2f6274cd957f777492e94e800780a7bf224f4`.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-12-01 — Fase 2, modificación administrativa limitada de P8 y RNF-12 (desarrollo con datos sintéticos)
 
 - **Fuente (2026-12-01; fecha real del sistema, 21:52Z):** mensaje «TORNEO DE CAMPEONES — AUTORIZACIÓN DE SIMPLIFICACIÓN ADMINISTRATIVA» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar la modificación en `01` (solo la evidencia de RNF-12), `02` (notas), `aprobaciones.md` y `bitacora.md`, sin commit ni push.
