@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-01 — Fase 2, R4: cierre documental condicionado como conjunto
+
+- **Fuente (2026-12-01; fecha real del sistema, 20:29Z):** mensaje «TORNEO DE CAMPEONES — AUTORIZACIÓN DE CIERRE DOCUMENTAL CONDICIONADO R4» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar el cierre en los tres archivos, sin commit ni push.
+- **Registrado:** **cierre documental condicionado de R4 como conjunto** (criterio **P1-A**): se reconoce **exclusivamente la suficiencia y trazabilidad documental de R4-A a R4-G** (ADR-11, 13, 17, 14 y 12; R4-F en §41; R4-G con independencia limitada declarada). **Conservadas:** DR4F-8/A, P3-A, P4-A, P5-A, P6-B, ubicación de R4-F, toma de conocimiento de §41.5 sin aceptar riesgos, Q-40 (d) opción B condicionada y Q-20 pendiente.
+- **Pendientes abiertos:** R1 §8.1 y §8.2; ADR-02.C y ADR-09.C como propuestas; ADR-11, 12, 13, 14 y 17 sin aprobación arquitectónica definitiva; ADR-01 y ADR-10 sin selección ni región; 104 OC y 73 RR sin aceptación; DR4F-3 a DR4F-7; PEND-JUR; Q-14.
+- **No implica:** cumplimiento de **RNF-12 ni P8** (siguen siendo evidencia obligatoria para aprobar la Fase 2), D-2, RNF-08, BK-13, RPO ni RTO; selección de proveedores, infraestructura o región; cuentas, servicios o gastos; aprobación o cierre de la Fase 2; inicio de la Fase 3; implementación oficial; cambios a documentos de Fase 1 ni al prototipo.
+- **Estados:** **R4 como conjunto CIERRE DOCUMENTAL CONDICIONADO REGISTRADO; Fase 2 EN DESARROLLO, SIN APROBACIÓN GLOBAL; Fase 3 NO INICIADA.** Último commit: `d498d7fd8d620de64f07e110856d90b5a88d40d9`.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-11-30 — Fase 2, consolidación documental previa al cierre: ubicación de R4-F, riesgos, Q-40 (d) y Q-20
 
 - **Fuente (2026-11-30; fecha real del sistema, 04:12Z):** mensaje «TORNEO DE CAMPEONES — CONSOLIDACIÓN DOCUMENTAL PREVIA AL CIERRE DE FASE 2» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar cuatro decisiones documentales en los tres archivos, sin commit ni push.
