@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-01 — Fase 2, modificación administrativa limitada de P8 y RNF-12 (desarrollo con datos sintéticos)
+
+- **Fuente (2026-12-01; fecha real del sistema, 21:52Z):** mensaje «TORNEO DE CAMPEONES — AUTORIZACIÓN DE SIMPLIFICACIÓN ADMINISTRATIVA» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar la modificación en `01` (solo la evidencia de RNF-12), `02` (notas), `aprobaciones.md` y `bitacora.md`, sin commit ni push.
+- **Registrado:** (P8) el responsable declara que desarrolla el proyecto **como donación**; para el desarrollo con datos sintéticos **no se exige acta ni firma corporativa adicional**; **no se le atribuyen facultades** para contratar, aceptar términos, registrar métodos de pago, comprar dominios ni administrar datos reales; la organización conserva titularidad y responsabilidad; la designación con facultades se acredita **antes** de crear cuentas de la organización, contratar, gastar o incorporar datos o usuarios reales. (RNF-12) se mantiene **USD 0 mensuales** para el desarrollo sintético; la confirmación del costo y el límite de gasto pasan a una **puerta previa** a contratar, gastar, comprar dominio o incorporar usuarios reales; **no se declara demostrado** el costo de piloto ni producción.
+- **Intactos:** seguridad, privacidad, menores, autorización, auditoría, respaldos, restauración, PEND-JUR; **Q-07, RC-18, RNF-14, RE3-06 y RE3-07**.
+- **No implica:** cumplimiento de RNF-12 ni P8; cuentas, gastos o datos personales reales; cierre o aprobación de la Fase 2 (acto separado); inicio de la Fase 3; selección de infraestructura; cambios al prototipo.
+- **Estados:** R4 como conjunto cierre documental condicionado versionado; **Fase 2 EN DESARROLLO, SIN APROBACIÓN GLOBAL; Fase 3 NO INICIADA.** Último commit: `fdf3de128cdba94f0b51f14a462b168f49186f9b`.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-12-01 — Fase 2, R4: cierre documental condicionado como conjunto
 
 - **Fuente (2026-12-01; fecha real del sistema, 20:29Z):** mensaje «TORNEO DE CAMPEONES — AUTORIZACIÓN DE CIERRE DOCUMENTAL CONDICIONADO R4» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar el cierre en los tres archivos, sin commit ni push.
