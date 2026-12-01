@@ -32,7 +32,8 @@ cd prototipo
 npm install          # dependencias gratuitas de registros públicos; archivo de bloqueo: package-lock.json
 npm run dev          # http://127.0.0.1:5173
 npm run build && npm run preview   # http://127.0.0.1:4173
-npm test             # prueba de humo (requiere Playwright instalado y `npm run preview` en marcha)
+npm test             # prueba de humo + matriz de desbordamiento en 12 rutas × 5 anchos (360, 390, 768, 1280, 1440 px);
+                     # requiere Playwright instalado y `npm run preview` en marcha
 ```
 
 ## Referencias visuales (candidatas)

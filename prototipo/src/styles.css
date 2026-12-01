@@ -235,8 +235,10 @@ dialog.modal::backdrop {
 
 /* Tablas con desplazamiento horizontal limpio en móvil */
 .table-scroll {
+  position: relative; /* contiene los elementos absolutos (p. ej. .sr-only) dentro del recorte */
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 .table-scroll:focus-visible {
   outline-offset: -3px;
@@ -246,3 +248,88 @@ dialog.modal::backdrop {
 body {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* ---------- Aviso de prototipo: compacto en móvil, siempre visible ---------- */
+.proto-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffd701;
+  color: #021943;
+  padding: 3px 8px;
+  text-align: center;
+  font-family: "Instrument Sans", sans-serif;
+  font-weight: 700;
+  font-size: 10.5px;
+  line-height: 13px;
+  letter-spacing: 0.1px;
+}
+@media (min-width: 640px) {
+  .proto-bar {
+    min-height: 32px;
+    padding: 6px 12px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+  }
+}
+/* La altura real del aviso se publica en --bar-h (main.js) para que las cabeceras fijas queden justo debajo. */
+@layer utilities {
+  .under-bar { top: var(--bar-h, 32px); }
+  .app-min-h { min-height: calc(100vh - var(--bar-h, 32px)); }
+  .aside-h { height: calc(100vh - var(--bar-h, 32px)); }
+}
+
+/* ---------- Filas de marcador compactas (se adaptan al ancho del contenedor) ---------- */
+.match-wrap { container-type: inline-size; }
+.match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "meta meta" "home score" "away score";
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  font-family: "Instrument Sans", sans-serif;
+}
+.match-meta-m { grid-area: meta; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: #44464f; }
+.match-state, .match-venue { display: none; }
+.match-home, .match-away { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; line-height: 20px; }
+.match-home { grid-area: home; }
+.match-away { grid-area: away; }
+.match-home:hover .match-name, .match-away:hover .match-name { text-decoration: underline; }
+.match-score {
+  grid-area: score;
+  justify-self: end;
+  align-self: center;
+  white-space: nowrap;
+  font-family: "Red Hat Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 24px;
+  color: #021943;
+}
+.match-vs { font-family: "Instrument Sans", sans-serif; font-weight: 600; font-size: 14px; color: #44464f; }
+@container (min-width: 660px) {
+  .match-row {
+    grid-template-columns: 128px minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 130px);
+    grid-template-areas: "state home score away venue";
+    padding: 10px 16px;
+    gap: 12px;
+  }
+  .match-meta-m { display: none; }
+  .match-state { display: flex; grid-area: state; }
+  .match-venue { display: block; grid-area: venue; text-align: right; font-size: 12px; line-height: 16px; color: #44464f; }
+  .match-home { justify-content: flex-end; text-align: right; }
+  .match-score { justify-self: center; min-width: 64px; text-align: center; }
+}
+/* Variante «en vivo» (fila destacada, como en la referencia visual) */
+.match-live { background: #021943; color: #fcfefe; border-radius: 12px; }
+.match-live .match-score { color: #ffd701; }
+.match-live .match-meta-m, .match-live .match-venue, .match-live .match-vs { color: #d9e2ff; }
+.match-live a { color: #fcfefe; }
+.match-live :focus-visible { outline-color: #ffd701; box-shadow: 0 0 0 5px #021943; }

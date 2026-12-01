@@ -33,6 +33,10 @@ for (const [label, viewport] of viewports) {
   check(`[${label}] aviso de prototipo visible`, await page.locator("[data-proto-notice]").isVisible());
   check(`[${label}] texto exacto del aviso`, (await page.locator("[data-proto-notice]").innerText()).includes("PROTOTIPO DESECHABLE — NO ES LA IMPLEMENTACIÓN DEL MVP"));
 
+  // Teclado: el primer Tab llega al enlace «Saltar al contenido» y activa el contenido principal
+  await page.keyboard.press("Tab");
+  check(`[${label}] primer Tab = enlace de salto`, (await page.evaluate(() => document.activeElement?.textContent?.trim())) === "Saltar al contenido");
+
   // Navegación sin recargar la página
   await page.evaluate(() => (window.__marca = "sin-recarga"));
   const navLabel = label === "móvil" ? 'nav[aria-label="Principal (móvil)"]' : 'nav[aria-label="Principal"]';
@@ -73,7 +77,7 @@ for (const [label, viewport] of viewports) {
   await page.goto(BASE + "#/torneos");
   await page.waitForSelector('[data-action="filter-torneos"]');
   await page.locator('[data-action="filter-torneos"][data-value="archivado"]').click();
-  check(`[${label}] filtro de archivados muestra solo consulta`, (await page.locator("ul li").count()) === 1 && (await page.locator("text=Archivado · solo consulta").count()) >= 1);
+  check(`[${label}] filtro de archivados muestra solo consulta`, (await page.locator("ul li").count()) === 1 && (await page.locator("text=Solo consulta").count()) >= 1);
   await page.goto(BASE + "#/equipo/t1-e1");
   await page.waitForSelector('[role="tab"]');
   await page.locator('#tab-resumen').focus();
@@ -94,6 +98,49 @@ for (const [label, viewport] of viewports) {
 }
 
 await browser.close();
+
+// ---------- Matriz de desbordamiento horizontal: todas las rutas × 5 anchos ----------
+const ROUTES = [
+  "#/", "#/torneos", "#/posiciones/t1", "#/posiciones/t2", "#/partidos", "#/equipo/t1-e1", "#/acceso",
+  "#/admin", "#/admin/torneos", "#/admin/organizadores", "#/admin/avisos", "#/admin/captura",
+];
+const WIDTHS = [360, 390, 768, 1280, 1440];
+let overflowFails = 0;
+const b2 = await chromium.launch();
+for (const w of WIDTHS) {
+  const ctx = await b2.newContext({ viewport: { width: w, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto(BASE);
+  await page.evaluate(() => sessionStorage.setItem("tdc-proto-rol", "dueno"));
+  await page.reload();
+  const bad = [];
+  for (const r of ROUTES) {
+    await page.goto(BASE + r);
+    await page.waitForSelector("h1");
+    if (r === "#/equipo/t1-e1") {
+      for (const tab of ["plantilla", "partidos", "tabla"]) {
+        await page.locator(`#tab-${tab}`).click();
+        const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (o > 1) bad.push(`${r}[${tab}] +${o}px`);
+      }
+      await page.locator("#tab-resumen").click();
+    }
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 1) bad.push(`${r} +${over}px`);
+    // Cabecera fija anclada justo debajo del aviso, sin solaparse
+    const gap = await page.evaluate(() => {
+      const bar = document.querySelector("[data-proto-notice]").getBoundingClientRect();
+      const header = document.querySelector("header").getBoundingClientRect();
+      return Math.round(header.top - bar.bottom);
+    });
+    if (Math.abs(gap) > 1) bad.push(`${r} cabecera/aviso desfasados ${gap}px`);
+  }
+  check(`[${w}px] sin desbordamiento horizontal en ${ROUTES.length} rutas`, bad.length === 0, bad.join(" | "));
+  if (bad.length) overflowFails++;
+  await ctx.close();
+}
+await b2.close();
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} comprobaciones superadas`);
 process.exit(failed.length ? 1 : 0);

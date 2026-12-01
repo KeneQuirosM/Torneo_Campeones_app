@@ -15,7 +15,7 @@ import { state, setRole, getMatch, teamName } from "./state.js";
 import { publicShell, adminShell } from "./shell.js";
 import * as pub from "./views/public.js";
 import * as adm from "./views/admin.js";
-import { captura, ensureCapture } from "./views/captura.js";
+import { captura, ensureCapture, PERIOD } from "./views/captura.js";
 
 /* ------------------------------ Rutas ------------------------------ */
 const ROUTES = [
@@ -59,7 +59,14 @@ function paint() {
   app.innerHTML = route.admin ? adminShell(v.admin.name, v.admin.heading, v.html, v.admin.actions) : publicShell(route.name, v.html);
   document.title = `${v.title} — Torneo de Campeones (prototipo)`;
   current = { name: route.name, title: v.title };
+  syncBarHeight();
   return v;
+}
+
+/** Publica la altura real del aviso de prototipo (varía entre móvil y escritorio) para anclar las cabeceras fijas. */
+function syncBarHeight() {
+  const bar = document.querySelector("[data-proto-notice]");
+  if (bar) document.documentElement.style.setProperty("--bar-h", `${bar.offsetHeight}px`);
 }
 
 function focusHeading() {
@@ -70,13 +77,20 @@ function focusHeading() {
   }
 }
 
+let lastHash = null;
+let firstPaint = true;
+
 function onRoute() {
+  if (location.hash === lastHash) return; // evita repintar dos veces por la normalización inicial del hash
+  lastHash = location.hash;
   state.ui.equipoTab = current.name === "equipo" ? state.ui.equipoTab : "resumen";
   const v = paint();
   if (!v) return;
   window.scrollTo(0, 0);
   document.getElementById("main")?.classList.add("view-enter");
-  focusHeading();
+  // Al cambiar de pantalla el foco pasa al título (lectores de pantalla); en la carga inicial se respeta el primer Tab → «Saltar al contenido».
+  if (!firstPaint) focusHeading();
+  firstPaint = false;
   announce(`Pantalla: ${v.title}`);
 }
 
@@ -120,7 +134,7 @@ const actions = {
   "gol-visita": () => registrar("away", "Gol", true),
   "tarjeta-amarilla": () => registrar("home", "Tarjeta amarilla", false),
   "tarjeta-roja": () => registrar("home", "Tarjeta roja", false),
-  "fase": (el) => { const c = state.capture; c.phase = el.dataset.value; c.period = c.phase === "Entretiempo" ? "ET" : "2T"; rerender(); },
+  "fase": (el) => { const c = state.capture; c.phase = el.dataset.value; c.period = PERIOD[c.phase] ?? c.period; rerender(); },
   "toggle-conexion": () => {
     const c = state.capture;
     c.online = !c.online;
@@ -220,6 +234,8 @@ app.addEventListener("submit", (ev) => {
 });
 
 window.addEventListener("hashchange", onRoute);
+window.addEventListener("resize", syncBarHeight);
+document.fonts?.ready.then(syncBarHeight);
 if (!location.hash) location.replace("#/");
 onRoute();
 
