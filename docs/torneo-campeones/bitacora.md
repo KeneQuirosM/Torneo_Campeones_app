@@ -1,5 +1,22 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-02 — Fase 3 (UX/UI): decisión D3-08 (tema oscuro único)
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — DECISIÓN D3-08 Y CONSOLIDACIÓN VISUAL» (consta en la conversación, no en archivos del repositorio).
+- **Decidido:** el MVP inicial tiene un **único tema visual oscuro** (dirección premium); sin selector claro/oscuro; tema claro como posible mejora futura sin compromiso. Aplica a pantallas públicas, administrativas y formularios, con superficies administrativas más sobrias y efectos luminosos solo en componentes destacados; foco, contraste, movimiento reducido, rendimiento y responsive se mantienen.
+- **Precedencia:** D3-08 prevalece sobre la recomendación previa de diferir el modo oscuro y sobre el criterio «sin modo oscuro» de los wireframes (que no se modifican y se leen como referencia estructural).
+- **Abiertas:** D3-01, D3-02, D3-03, D3-04, D3-05, D3-06, D3-07, D3-09 y D3-10.
+- **No implica:** cierre de la Fase 3, inicio de la Fase 4 o 5, RNF-02 acreditado, cambios a `00`, `01`, `02`, `prototipo/` ni `main`. Versionado: pendiente (sin commit, push, PR ni merge). Último commit: `9edd33f4e7a1f197592119905436369492e2757b`.
+
+## 2026-12-02 — Fase 3 (UX/UI): adopción de la dirección visual premium (aprobación estética)
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — ADOPCIÓN DE DIRECCIÓN VISUAL PREMIUM EN FASE 3» (consta en la conversación, no en archivos del repositorio), tras las exploraciones de Partidos, Inicio, Posiciones y Detalle de partido.
+- **Decidido (solo estética):** dirección premium como base visual de referencia: azul `#021943`, oro `#FFD701`, blanco `#FCFEFE`, violeta `#7C5CFF`, naranja `#FF8A3D` («En juego»), verde `#7EE2A8` («Confirmado»), tipografías de Stitch como referencia, tarjetas con profundidad y navegación móvil flotante sujeta a accesibilidad.
+- **Registrado:** `03-ux-ui.md` §3.8 (dirección, tokens de la exploración, contraste calculado, condiciones y comprobaciones pendientes) y §12.1 (orientación sobre D3-01…D3-10). Wireframes W-01…W-06 conservados como referencias estructurales; no se incorporan imágenes temporales.
+- **D3:** orientadas D3-01, D3-02, D3-03 y D3-06 (y D3-05 parcialmente); pendientes D3-04, D3-07, D3-08 (la dirección es de fondo oscuro por defecto), D3-09 y D3-10. Ninguna cerrada.
+- **No implica:** aprobación de entregables, cierre de la Fase 3, inicio de la Fase 4 o 5, RNF-02 acreditado, cambios a `00`, `01`, `02`, `prototipo/` ni `main`.
+- **Pendiente:** 360 px en tablas, iconografía, validación de accesibilidad y medición de rendimiento en dispositivos reales. Versionado: pendiente; sin commit, push, PR ni merge. Último commit: `9edd33f4e7a1f197592119905436369492e2757b`.
+
 ## 2026-12-02 — Fase 3 (UX/UI): wireframes de las 6 pantallas sin mockup (borrador)
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — COMPLETAR DISEÑO DE FASE 3» (consta en la conversación, no en archivos del repositorio).

@@ -1,6 +1,6 @@
 # Fase 3 — Diseño UX/UI de Torneo de Campeones (borrador documental)
 
-> **Estado: BORRADOR EN DESARROLLO. NO APROBADO.** Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
+> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo la **dirección estética premium** y la decisión **D3-08** —tema oscuro único—, aprobadas el 2026-12-02: §3.8 y §12.1; no equivalen a aprobar los entregables ni a declarar RNF-02). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
 > **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `4f0e3f1108caf425c9c88301840e9eb8c55a7511`. Documentos vinculantes: `00-descubrimiento.md`, `01-requisitos.md` (v1.3.1 con notas posteriores) y `02-arquitectura-adr.md` (Fase 2 aprobada documentalmente de forma condicionada). **Este archivo no modifica ninguno de ellos.**
 > **Qué NO es:** no es implementación, no convierte `prototipo/` en código del MVP, no selecciona proveedores, infraestructura ni región, no declara cumplidos controles técnicos ni RNF-02, y no incorpora datos personales reales.
 
@@ -10,6 +10,7 @@
 |---|---|
 | **[CONF]** / **[DOC]** | Decisión confirmada por el responsable / dato documentado en un archivo del proyecto (se cita la fuente). |
 | **[PROP]** | Propuesta de diseño de este borrador; **no es decisión** hasta que el responsable la apruebe. |
+| **[CONF-EST]** | Dirección estética aprobada expresamente por el responsable (2026-12-02, §3.8); alcance exclusivamente visual. |
 | **[INF]** | Inferencia del autor. |
 | **[V-CALC]** | Verificado por cálculo (p. ej. contraste de color). |
 | **[V-AUT]** | Verificado por herramienta automática sobre el prototipo V2 (evidencia parcial: ninguna herramienta sola demuestra cumplimiento, RNF-02). |
@@ -114,7 +115,7 @@ Preparados bajo la autorización del 2026-12-02 («Completar diseño de Fase 3»
 | W-05 | PA-12 Equipos y plantillas | `wireframes/W-05-equipos-y-plantillas.svg` |
 | W-06 | PA-13 Usuarios y roles | `wireframes/W-06-usuarios-y-roles.svg` |
 
-- Aplican criterios **candidatos** (azul/oro/blanco, tipografías de Stitch, naranja «En juego», verde «Confirmado», fecha `dd/mm/aaaa`, navegación móvil del prototipo, sin tiempo real, sin modo oscuro, ayuda integrada). **No** se registran como decisiones D3-01 a D3-10, que siguen pendientes.
+- Aplican criterios **candidatos** (azul/oro/blanco, tipografías de Stitch, naranja «En juego», verde «Confirmado», fecha `dd/mm/aaaa`, navegación móvil del prototipo, sin tiempo real, ayuda integrada; el criterio «sin modo oscuro» de la autorización de los wireframes quedó **superado por D3-08**, §3.8). **No** se registran como decisiones D3-01 a D3-10, que siguen pendientes.
 - No añaden campos públicos ni funcionalidad; Q-20 sigue pendiente. El extracto de la matriz de permisos de W-06 es ilustrativo (la vigente es `01` §7).
 - Están **pendientes de revisión y aprobación** del responsable (D3-07); no acreditan RNF-02.
 
@@ -137,7 +138,7 @@ El Informe §8.3 fija tokens y la guía visual del proyecto indica que **respeta
 | Fondo del panel | `#F3F5FA` | `#FBF8FD` | Difiere |
 | Tipografía | Bebas Neue + Inter | Red Hat Display + Instrument Sans + Red Hat Mono | Difiere (todas con licencia OFL, autoalojables) |
 
-**Propuesta [PROP]:** adoptar el sistema de Stitch como base (por haber sido validado visualmente) **y** reservar el naranja del Informe para «en juego», evitando que el verde signifique dos cosas. **No es decisión.**
+**Propuesta [PROP]:** adoptar el sistema de Stitch como base (por haber sido validado visualmente) **y** reservar el naranja del Informe para «en juego», evitando que el verde signifique dos cosas. **No es decisión.** Orientación posterior: la dirección premium de §3.8 adopta la base de Stitch con naranja para «En juego» (equivale a la opción C) sin cerrar D3-01 (ver §12.1).
 
 ### 3.2 Color y roles (Stitch; tokens completos en `prototipo/tailwind.config.cjs`)
 
@@ -145,7 +146,7 @@ El Informe §8.3 fija tokens y la guía visual del proyecto indica que **respeta
 - **Superficies (claro):** `#FBF8FD` base, `#FFFFFF` tarjetas, `#F5F3F7` bloques secundarios, `#C5C6D0` bordes.
 - **Semánticos:** éxito `#006D30`, advertencia `#9B4500`, error `#BA1A1A` y sus contenedores; **solo para estados del sistema**, nunca decorativos.
 - **Reglas [PROP]:** el color **nunca es el único portador de significado** (estado = texto + ícono + color); el oro **no** se usa como texto sobre fondo claro; un solo botón dorado de énfasis por vista (Informe §8.1.3).
-- **Modo oscuro:** el sistema de Stitch define tokens oscuros; el MVP **no lo exige** (decisión D3-08, recomendado diferir).
+- **Tema oscuro [CONF]:** **D3-08 aprobada (2026-12-02)**: el MVP tiene un **único tema visual oscuro**, sin selector claro/oscuro (§3.8). Sustituye a la recomendación anterior de diferir el modo oscuro.
 
 ### 3.3 Contraste de las combinaciones reales [V-CALC]
 
@@ -201,6 +202,46 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 | Alertas | información, advertencia, error | Stitch / V2 |
 | Pestañas, diálogo modal, campos de formulario, aviso de estado (toast) | foco, error, deshabilitado | V2 |
 | **Por definir [PROP]** | esqueleto de carga; estado vacío; banner «Actualizado a las hh:mm»; indicador de sincronización por operación (5 estados); comparador lado a lado de conflicto; asistente por pasos; matriz de permisos; lista de auditoría con filtros; guía de instalación | — |
+
+### 3.8 Dirección visual premium (aprobación estética del 2026-12-02) — [CONF-EST]
+
+**Decisión del responsable (2026-12-02).** Aprueba la dirección visual premium presentada en las propuestas de **Inicio, Partidos, Posiciones y Detalle de partido** como **base visual de referencia** para completar la Fase 3. Es una aprobación **exclusivamente estética y de experiencia visual**: no aprueba los entregables de la Fase 3, no cierra D3-01 a D3-10 ni declara cumplido RNF-02. Los wireframes W-01 a W-06 se **conservan como referencias estructurales**; la dirección premium es su **evolución estética** (los wireframes siguen en baja fidelidad con superficies claras; su traducción al estilo premium está pendiente). Las imágenes de exploración **no se incorporan al repositorio** (sin autorización específica); existieron como archivos temporales de la sesión.
+
+**Elementos adoptados:** azul marino `#021943` (identidad), oro `#FFD701` (acciones y elementos destacados), blanco `#FCFEFE` (contenido principal), violeta `#7C5CFF` (acento secundario), naranja `#FF8A3D` («En juego»), verde `#7EE2A8` («Confirmado»); tipografías de Stitch como referencia (Red Hat Display, Instrument Sans, Red Hat Mono); tarjetas con profundidad, degradados y bordes luminosos discretos; navegación móvil flotante **siempre que respete accesibilidad y destinos obligatorios**.
+
+**Tokens que introduce la exploración** (valores de la propuesta, a consolidar al implementar; no son decisión de tokens definitivos):
+
+| Token | Valor de exploración | Uso |
+|---|---|---|
+| `--vio` / `--vio2` | `#7C5CFF` / `#B5A4FF` | Borde y halo / texto y enlaces sobre azul (7,95:1 [V-CALC]) |
+| `--ok` | `#7EE2A8` | «Confirmado» (texto + ícono + contorno) |
+| `--orange` | `#FF8A3D` | «En juego» (texto azul marino 7,32:1) |
+| `--glass` | blanco 6–9 % sobre azul marino | Fondo de tarjetas |
+| `--edge` / `--glow` | violeta 28 % / violeta 35 % | Borde y resplandor discretos |
+| Héroe | degradado `#4A44D9` → `#141B6B` | Marcador protagonista |
+| Radios | 14 / 18 / 22 px; 32 px (navegación) | Controles, tarjetas, héroe, píldora |
+| Navegación | píldora flotante con borde violeta y subrayado dorado | Inicio · Torneos · Posiciones · Partidos · Más |
+
+**Contraste calculado [V-CALC]** (de los tokens de la exploración): blanco sobre azul base 16,97:1; `#AFC0E3` sobre tarjeta 8,06:1; azul marino sobre oro 12,25:1; verde `#7EE2A8` sobre su chip 6,08:1; oro sobre la parte clara del degradado del héroe 4,80:1 (cumple AA con margen escaso); borde violeta frente a azul base 3,95:1 (no textual, ≥ 3:1). Es el contraste de combinaciones, **no** el de cada pantalla final (RNF-02 pendiente).
+
+**Condiciones de la aprobación (todas vigentes):**
+1. Mantener la legibilidad de tablas desde **360 px** [P-DISP].
+2. Sustituir los glifos provisionales por **iconografía consistente** [PROP].
+3. Validar contraste, foco de teclado, lectores de pantalla y movimiento reducido [P-DISP].
+4. Medir el rendimiento de degradados y `backdrop-filter` en **dispositivos reales** [P-DISP].
+5. Conservar las reglas de privacidad y protección de menores (PRV-02/PRV-04; «Jugador n.º»).
+6. No introducir funciones de tiempo real inexistentes ni modificar reglas deportivas (el orden y los datos de ejemplo de la tabla son ilustrativos).
+7. No dar por cerradas D3-01 a D3-10 (§12.1).
+
+**Comprobaciones técnicas pendientes [P-DISP / P-IMPL]:** tabla de posiciones a 360 px (columnas PJ, G, E, P, DG, Pts sin desbordamiento ni recortes del nombre del equipo) y a 200 % de zoom; textos de 12–13 px; anillo de foco visible sobre fondos oscuros y degradados; contraste del texto y del oro sobre **todos** los puntos del degradado y bajo resplandores; abreviaturas de columnas expuestas a lectores de pantalla (`abbr`/`title`); estados con texto e ícono (no solo color); `prefers-reduced-motion` (pulso de «En juego» y esqueletos); costo de varios degradados y de `backdrop-filter` en gama baja y alternativa sin desenfoque (`@supports`); áreas táctiles ≥ 44 px (incl. la píldora flotante) y que la barra no tape contenido ni el foco (WCAG 2.4.11).
+
+**Decisión D3-08 (aprobada expresamente el 2026-12-02) [CONF].** El MVP inicial tiene un **único tema visual oscuro**, basado en la dirección premium. **No** se desarrolla un selector de tema claro/oscuro durante el MVP; el tema claro queda como **posible mejora futura, sin compromiso de desarrollo**. Alcance:
+1. Azul marino `#021943` como base; oro `#FFD701` y violeta `#7C5CFF` conservan sus funciones (acciones/elementos destacados y acento secundario).
+2. El tema oscuro se aplica a **pantallas públicas, administrativas y formularios**.
+3. Las superficies **administrativas** (paneles, tablas densas y formularios) usan una versión **más sobria** (menos degradado y resplandor) cuando mejore la lectura; los **efectos luminosos se reservan para componentes destacados** (marcador, tarjeta destacada, acción principal, navegación).
+4. Se mantienen foco visible, contraste adecuado, compatibilidad con `prefers-reduced-motion`, rendimiento, legibilidad y adaptación responsive: **la decisión no elimina ningún requisito de accesibilidad** (WCAG 2.2 AA, §8) **ni acredita RNF-02**.
+5. **Precedencia:** D3-08 prevalece sobre la recomendación anterior de §12 («diferir»), sobre el criterio «sin modo oscuro» de la autorización de los wireframes y sobre las superficies claras de W-01 a W-06 y de `wireframes/README.md` (que no se modifican y se leen como referencia **estructural**; su traducción al tema oscuro está pendiente). Las superficies claras del prototipo V2 tampoco son referencia visual del MVP.
+6. Los tokens y el contraste de §3.3 para superficies claras siguen siendo válidos como cálculo, pero ya no son el tema del MVP; el contraste del tema oscuro de formularios y panel administrativo **debe calcularse y verificarse** [P-DISP].
 
 ---
 
@@ -388,7 +429,7 @@ Estas brechas **no invalidan** el prototipo como referencia visual; documentan l
 
 ---
 
-## 12. Decisiones pendientes del responsable (ninguna decidida)
+## 12. Decisiones del responsable (D3-08 cerrada; las demás permanecen abiertas)
 
 | ID | Decisión | Opciones | Recomendación [PROP] |
 |---|---|---|---|
@@ -399,17 +440,35 @@ Estas brechas **no invalidan** el prototipo como referencia visual; documentan l
 | D3-05 | Navegación inferior pública | Informe (Inicio, Torneos, Calendario, Equipos, Más) · Stitch (Inicio, Torneos, Posiciones, Partidos) | Definir con el resto de pantallas |
 | D3-06 | Semántica «en vivo» | «En vivo» (tiempo real, posterior) · «En juego» (estado con ≤ 60 s, RF-PUB-09) | **«En juego»** |
 | D3-07 | Inventario y wireframes | 13 + 6 derivadas · solo las 13; ¿generar wireframes de las 6 sin mockup? | Aprobar inventario consolidado; los wireframes de PA-05, 07, 08, 11, 12, 13 ya están preparados en borrador (§2.4) y **pendientes de revisión** |
-| D3-08 | Modo oscuro | MVP · diferido | **Diferir** |
+| D3-08 | Modo oscuro | MVP · diferido · tema oscuro único | **CERRADA (2026-12-02): tema oscuro único, sin selector; tema claro como posible mejora futura** (§3.8). La recomendación original («diferir») queda superada |
 | D3-09 | Ayuda/contacto coherente (WCAG 3.2.6) | Pie de página · menú «Más» | Pie + menú |
 | D3-10 | Confirmación de Q-14 pendiente | Aportar vectorial del logo, titularidad/licencia de lo generado con Stitch, confirmación de colores oficiales | Antes de cerrar el sistema visual |
+
+### 12.1 Orientación de la dirección premium sobre D3-01 a D3-10 (2026-12-02)
+
+La aprobación estética de §3.8 **no cierra** por sí sola ninguna decisión; indica cuáles quedan orientadas y cuáles requieren aprobación adicional. **D3-08 sí está cerrada** por decisión expresa posterior del mismo día; las demás permanecen **abiertas**:
+
+| ID | Efecto de la aprobación estética | Falta |
+|---|---|---|
+| D3-01 Base de tokens | **Orientada** a la opción C (Stitch + naranja de «En juego»), con oro `#FFD701`, violeta `#7C5CFF` y verde `#7EE2A8` | Aprobación expresa de los tokens definitivos (el Informe usa oro `#FBD804` y superficie `#0B2A63`; los tokens nuevos de §3.8) |
+| D3-02 Color de «en juego» | **Orientada**: naranja `#FF8A3D` | Aprobación formal |
+| D3-03 Tipografía | **Orientada**: tipografías de Stitch «como referencia» | Aprobación formal y licencias/autoalojamiento |
+| D3-04 Formato de fechas | No resuelta (las exploraciones usan `dd/mm/aaaa` y día abreviado) | Aprobación |
+| D3-05 Navegación inferior pública | **Parcialmente orientada**: navegación flotante de cinco destinos, sujeta a accesibilidad y destinos obligatorios | Aprobar destinos y el resto de pantallas |
+| D3-06 Semántica «en vivo» | **Orientada**: «En juego» sin tiempo real (condición 6) | Aprobación formal |
+| D3-07 Inventario y wireframes | No resuelta; los wireframes se conservan como referencia estructural | Revisión y aprobación del inventario y de W-01 a W-06 |
+| D3-08 Modo oscuro | **CERRADA (aprobada expresamente el 2026-12-02)**: tema oscuro único del MVP, sin selector; aplica a pantallas públicas, administrativas y formularios; tema claro como posible mejora futura | Nada de decisión; faltan el diseño de panel y formularios sobrios y la verificación de su contraste [P-DISP] |
+| D3-09 Ayuda coherente (WCAG 3.2.6) | No resuelta (las exploraciones incluyen ayuda y aviso de privacidad) | Aprobación |
+| D3-10 Evidencia de Q-14 | No resuelta | Vectorial del logo, titularidad/licencia de lo generado con Stitch y confirmación de colores oficiales |
+
 
 ---
 
 ## 13. Paquete de cierre de la Fase 3 (propuesto; **no presentado para aprobación**)
 
 - **Entregables (este documento):** inventario y cobertura (§2), sistema visual (§3), navegación (§4), recorridos (§5), responsive (§6), estados (§7), verificación de accesibilidad (§8), privacidad en la UI (§9), brechas (§10), ajustes previos a la Fase 4 (§11) y decisiones pendientes (§12).
-- **Decisiones:** ninguna de D3-01 a D3-10 está decidida. Se conservan Q-14 (referencias autorizadas), Q-40 (d) (opción B) y Q-20 (pendiente).
+- **Decisiones:** **D3-08 está cerrada** (tema oscuro único, 2026-12-02); D3-01, D3-02, D3-03, D3-04, D3-05, D3-06, D3-07, D3-09 y D3-10 **permanecen abiertas** (D3-01, D3-02, D3-03 y D3-06 quedan **orientadas** por la aprobación estética del 2026-12-02 (§3.8, §12.1)). Se conservan Q-14 (referencias autorizadas), Q-40 (d) (opción B) y Q-20 (pendiente).
 - **Evidencia disponible:** paquete de Stitch inspeccionado; contraste de tokens calculado; prototipo V2 (35/35 pruebas de humo y 0 violaciones axe en 12 rutas × 2 anchos, **parcial**).
-- **Pendientes:** revisión y aprobación de los wireframes de las 6 pantallas sin mockup (§2.4, preparados en borrador); resolución de D3-01 a D3-10; pruebas manuales y con dispositivos (§8); evidencia de Q-14 (§1, D3-10); RNF-02 sin acreditar.
+- **Pendientes:** comprobaciones técnicas de §3.8 (360 px, íconos, accesibilidad, rendimiento en dispositivos); traducción de los wireframes a la dirección premium; revisión y aprobación de los wireframes de las 6 pantallas sin mockup (§2.4, preparados en borrador); resolución de D3-01 a D3-07, D3-09 y D3-10 (D3-08 cerrada); diseño y verificación de contraste de panel y formularios en tema oscuro; pruebas manuales y con dispositivos (§8); evidencia de Q-14 (§1, D3-10); RNF-02 sin acreditar.
 - **Qué habilitaría aprobarla:** solicitar la Fase 4 (diseño técnico). **No habilitaría:** iniciar la Fase 4 ni la 5, implementar el MVP, usar `prototipo/` como código oficial, seleccionar infraestructura/proveedor/región, crear cuentas ni gastos, ni usar datos reales.
 - **Pregunta de aprobación:** **se formulará solo cuando el responsable solicite el cierre**; este archivo no la presenta.
