@@ -1,5 +1,12 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-02 — Fase 3 (UX/UI): aprobación agrupada de D3-01 a D3-07 y D3-09
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — APROBACIÓN AGRUPADA DE DECISIONES UX/UI» (consta en la conversación, no en archivos del repositorio).
+- **Aprobadas:** D3-01 (opción C; oro `#FFD701`), D3-02 (naranja «En juego», verde «Confirmado», con texto o ícono), D3-03 (tipografías de Stitch autoalojadas, licencias a verificar), D3-04 (`dd/mm/aaaa`, 24 h, sin excepciones de año), D3-05 (navegación flotante de cinco destinos; Calendario y Equipos desde el torneo), D3-06 («En juego» sin tiempo real; RF-PUB-09 pendiente de demostración), D3-07 (13 pantallas y W-01…W-06 como referencias estructurales; avatares con iniciales y colores, espacio para escudos futuros sin carga ni almacenamiento) y D3-09 (Ayuda y Aviso de privacidad en el pie y en «Más»). D3-08 ya estaba aprobada.
+- **Abiertas:** D3-10 (evidencia de Q-14), Q-20, PEND-JUR; contacto concreto y textos jurídicos.
+- **No implica:** aprobación de D3-10, cierre de la Fase 3, inicio de la Fase 4 o 5, RNF-02 acreditado, cambios a requisitos deportivos, a `00`, `01`, `02`, `prototipo/`, wireframes ni `main`. Versionado: pendiente (sin commit, push, PR ni merge). Último commit: `3b7461aa5a0292ab6776916825fb0e87346d8893`.
+
 ## 2026-12-02 — Fase 3 (UX/UI): decisión D3-08 (tema oscuro único)
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — DECISIÓN D3-08 Y CONSOLIDACIÓN VISUAL» (consta en la conversación, no en archivos del repositorio).

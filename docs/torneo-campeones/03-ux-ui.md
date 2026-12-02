@@ -1,6 +1,6 @@
 # Fase 3 — Diseño UX/UI de Torneo de Campeones (borrador documental)
 
-> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo la **dirección estética premium** y la decisión **D3-08** —tema oscuro único—, aprobadas el 2026-12-02: §3.8 y §12.1; no equivalen a aprobar los entregables ni a declarar RNF-02). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
+> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo la **dirección estética premium** y las decisiones **D3-01 a D3-09** —D3-08 tema oscuro único; D3-01 a D3-07 y D3-09 aprobadas de forma agrupada—, aprobadas el 2026-12-02: §3.8, §12 y §12.2; **D3-10 sigue abierta**; no equivalen a aprobar los entregables ni a declarar RNF-02). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
 > **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `4f0e3f1108caf425c9c88301840e9eb8c55a7511`. Documentos vinculantes: `00-descubrimiento.md`, `01-requisitos.md` (v1.3.1 con notas posteriores) y `02-arquitectura-adr.md` (Fase 2 aprobada documentalmente de forma condicionada). **Este archivo no modifica ninguno de ellos.**
 > **Qué NO es:** no es implementación, no convierte `prototipo/` en código del MVP, no selecciona proveedores, infraestructura ni región, no declara cumplidos controles técnicos ni RNF-02, y no incorpora datos personales reales.
 
@@ -117,7 +117,7 @@ Preparados bajo la autorización del 2026-12-02 («Completar diseño de Fase 3»
 
 - Aplican criterios **candidatos** (azul/oro/blanco, tipografías de Stitch, naranja «En juego», verde «Confirmado», fecha `dd/mm/aaaa`, navegación móvil del prototipo, sin tiempo real, ayuda integrada; el criterio «sin modo oscuro» de la autorización de los wireframes quedó **superado por D3-08**, §3.8). **No** se registran como decisiones D3-01 a D3-10, que siguen pendientes.
 - No añaden campos públicos ni funcionalidad; Q-20 sigue pendiente. El extracto de la matriz de permisos de W-06 es ilustrativo (la vigente es `01` §7).
-- Están **pendientes de revisión y aprobación** del responsable (D3-07); no acreditan RNF-02.
+- **Aprobados como referencias estructurales** por D3-07 (2026-12-02, §12.2); su apariencia debe adaptarse al tema oscuro (D3-08); no acreditan RNF-02.
 
 ---
 
@@ -185,7 +185,7 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 ### 3.6 Iconografía y voz
 
 Íconos Material Symbols Outlined (conjunto único, local); **sin emojis como íconos**. Terminología oficial: Jornada, Tabla de posiciones, Goleadores, Tarjetas, Delegado, Organizador, Editor, Dueño, Sin conexión, Pendiente de sincronización. Verbos de acción: «Registrar gol», «Guardar resultado», «Reintentar sincronización».
-**Fechas y horas:** `01` RNF-10 exige **dd/mm/aaaa y 24 h** (zona `America/Costa_Rica`); Stitch y el prototipo usan «Sáb 28 nov · 15:00» → **desajuste a resolver (D3-04)**.
+**Fechas y horas:** `01` RNF-10 exige **dd/mm/aaaa y 24 h** (zona `America/Costa_Rica`); Stitch y el prototipo usan «Sáb 28 nov · 15:00» → desajuste **resuelto por D3-04** (2026-12-02, §12.2): `dd/mm/aaaa` y 24 h, sin excepciones de año.
 
 ### 3.7 Catálogo de componentes
 
@@ -231,7 +231,7 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 4. Medir el rendimiento de degradados y `backdrop-filter` en **dispositivos reales** [P-DISP].
 5. Conservar las reglas de privacidad y protección de menores (PRV-02/PRV-04; «Jugador n.º»).
 6. No introducir funciones de tiempo real inexistentes ni modificar reglas deportivas (el orden y los datos de ejemplo de la tabla son ilustrativos).
-7. No dar por cerradas D3-01 a D3-10 (§12.1).
+7. No dar por cerradas D3-01 a D3-10 (§12.1) [condición vigente en esa fecha; D3-01 a D3-09 se cerraron después por §12.2; **D3-10 sigue abierta**].
 
 **Comprobaciones técnicas pendientes [P-DISP / P-IMPL]:** tabla de posiciones a 360 px (columnas PJ, G, E, P, DG, Pts sin desbordamiento ni recortes del nombre del equipo) y a 200 % de zoom; textos de 12–13 px; anillo de foco visible sobre fondos oscuros y degradados; contraste del texto y del oro sobre **todos** los puntos del degradado y bajo resplandores; abreviaturas de columnas expuestas a lectores de pantalla (`abbr`/`title`); estados con texto e ícono (no solo color); `prefers-reduced-motion` (pulso de «En juego» y esqueletos); costo de varios degradados y de `backdrop-filter` en gama baja y alternativa sin desenfoque (`@supports`); áreas táctiles ≥ 44 px (incl. la píldora flotante) y que la barra no tape contenido ni el foco (WCAG 2.4.11).
 
@@ -249,7 +249,7 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 
 | Zona | Estructura | Fuente |
 |---|---|---|
-| Pública (móvil) | Barra inferior. **Informe:** Inicio, Torneos, Calendario, Equipos, Más (instalar app, acceso de organizadores). **Stitch/V2:** Inicio, Torneos, Posiciones, Partidos → **desajuste (D3-05)** | Informe §8.2; Stitch; V2 |
+| Pública (móvil) | Barra inferior. **Informe:** Inicio, Torneos, Calendario, Equipos, Más (instalar app, acceso de organizadores). **Stitch/V2:** Inicio, Torneos, Posiciones, Partidos → desajuste **resuelto por D3-05** (2026-12-02, §12.2): Inicio, Torneos, Posiciones, Partidos y Más | Informe §8.2; Stitch; V2 |
 | Pública (escritorio) | Barra superior con las mismas secciones; botón «Acceso» | Stitch; V2 |
 | Torneo | Tabla · Calendario · Goleadores/Tarjetas · Plantillas · Reglamento (RF-PUB-02) → Partido → Equipo | `01` RF-PUB-02 |
 | Editor (móvil) | Mis partidos → Registrar resultado (estado, marcador, eventos, guardar) | Informe §8.2; RF-ADM-02 |
@@ -370,7 +370,7 @@ Textos [PROP] en español de Costa Rica; el sello «Actualizado a las hh:mm» us
 | **2.5.7 Movimientos de arrastre** | Ninguna función depende de arrastrar | [PROP] |
 | **2.5.8 Tamaño del objetivo (mín.)** | Diseño ≥ 44 px (supera 24 px) | [PROP] · [P-DISP] |
 | 3.2.3 / 3.2.4 Navegación e identificación coherentes | Componentes compartidos | [PROP] |
-| **3.2.6 Ayuda coherente** | Falta decidir dónde vive el enlace de ayuda/contacto | **[PEND]** |
+| **3.2.6 Ayuda coherente** | **D3-09 aprobada (§12.2)**: Ayuda y Aviso de privacidad en el pie de las vistas públicas y en «Más», en ubicación relativa coherente. El canal concreto de contacto y los textos jurídicos siguen pendientes | **[PEND]** (verificación en implementación) |
 | 3.3.1 / 3.3.2 Errores y etiquetas | Campos con etiqueta visible; mensajes por campo | [P-IMPL] |
 | **3.3.7 Entrada redundante** | Asistente de 5 pasos sin reintroducir datos | [P-IMPL] |
 | **3.3.8 Autenticación accesible (mín.)** | Login y segundo factor deben admitir pegar y gestores de contraseñas | [P-IMPL] |
@@ -417,36 +417,38 @@ Estas brechas **no invalidan** el prototipo como referencia visual; documentan l
 
 ## 11. Ajustes estrictamente necesarios antes de la Fase 4 [PROP]
 
-1. **Decidir el inventario consolidado** (PA + PD) y confirmar que PA-04 queda fuera (D3-07): de él depende qué pantallas necesitan datos y API.
-2. **Resolver las divergencias de tokens** que tocan datos o semántica: estado «en vivo» vs «en juego» (D3-02, D3-06) y formato de fechas (D3-04).
+1. **Decidir el inventario consolidado** (PA + PD) y confirmar que PA-04 queda fuera (D3-07, aprobada: §12.2): de él depende qué pantallas necesitan datos y API.
+2. **Resolver las divergencias de tokens** que tocan datos o semántica: estado «en vivo» vs «en juego» (D3-02, D3-06) y formato de fechas (D3-04), **resueltos en §12.2**.
 3. **Definir la interfaz de los 5 estados de operación** (incluidos «Enviando» y «Rechazada»), pues condicionan el modelo de la cola (OFF-03/04) en el diseño técnico.
 4. **Acordar el alcance de las 6 pantallas sin mockup** (PA-05, 07, 08, 11, 12, 13; wireframes en §2.4): al menos su especificación funcional (§2.3) debe estar aprobada para no diseñar la base de datos a ciegas.
 5. **Q-20 (campos públicos y edad de corte):** `01` la ubica «F3/F4»; sin decisión **no se añaden** campos y el diseño técnico parte de la minimización actual.
-6. **Alinear la navegación pública** (D3-05) para fijar las rutas.
+6. **Alinear la navegación pública** (D3-05, aprobada: §12.2) para fijar las rutas.
 7. **Confirmar la evidencia de Q-14** pendiente (§12) antes de cerrar el sistema visual.
 
 **No se modificó `01` ni `02`**: los ajustes que requieran cambiar requisitos o ADR se solicitarán por separado.
 
 ---
 
-## 12. Decisiones del responsable (D3-08 cerrada; las demás permanecen abiertas)
+## 12. Decisiones del responsable (D3-01 a D3-09 cerradas; D3-10 abierta)
+
+> La tabla conserva las opciones y recomendaciones originales; la columna de recomendación indica la aprobación posterior (alcance exacto en §12.2).
 
 | ID | Decisión | Opciones | Recomendación [PROP] |
 |---|---|---|---|
-| D3-01 | Base de tokens | A) Stitch (V2) · B) Informe · C) Stitch + naranja de «en juego» | **C** |
-| D3-02 | Color de «en vivo/en juego» | Naranja `#FF8A3D` (Informe) · verde (Stitch) | **Naranja**, para no solapar con «confirmado» |
-| D3-03 | Tipografía | Bebas Neue + Inter (Informe) · Red Hat Display + Instrument Sans + Red Hat Mono (Stitch) | Mantener Stitch si D3-01 = A o C |
-| D3-04 | Formato de fechas | dd/mm/aaaa (RNF-10) · «Sáb 28 nov» (Stitch) | **Cumplir RNF-10** (se admite día abreviado + dd/mm) |
-| D3-05 | Navegación inferior pública | Informe (Inicio, Torneos, Calendario, Equipos, Más) · Stitch (Inicio, Torneos, Posiciones, Partidos) | Definir con el resto de pantallas |
-| D3-06 | Semántica «en vivo» | «En vivo» (tiempo real, posterior) · «En juego» (estado con ≤ 60 s, RF-PUB-09) | **«En juego»** |
-| D3-07 | Inventario y wireframes | 13 + 6 derivadas · solo las 13; ¿generar wireframes de las 6 sin mockup? | Aprobar inventario consolidado; los wireframes de PA-05, 07, 08, 11, 12, 13 ya están preparados en borrador (§2.4) y **pendientes de revisión** |
+| D3-01 | Base de tokens | A) Stitch (V2) · B) Informe · C) Stitch + naranja de «en juego» | **C** — **APROBADA (opción C)** el 2026-12-02 (§12.2) |
+| D3-02 | Color de «en vivo/en juego» | Naranja `#FF8A3D` (Informe) · verde (Stitch) | **Naranja**, para no solapar con «confirmado» — **APROBADA** el 2026-12-02 (§12.2) |
+| D3-03 | Tipografía | Bebas Neue + Inter (Informe) · Red Hat Display + Instrument Sans + Red Hat Mono (Stitch) | Mantener Stitch si D3-01 = A o C — **APROBADA** el 2026-12-02 (§12.2) |
+| D3-04 | Formato de fechas | dd/mm/aaaa (RNF-10) · «Sáb 28 nov» (Stitch) | **Cumplir RNF-10** (se admite día abreviado + dd/mm) — **APROBADA** el 2026-12-02 (§12.2) |
+| D3-05 | Navegación inferior pública | Informe (Inicio, Torneos, Calendario, Equipos, Más) · Stitch (Inicio, Torneos, Posiciones, Partidos) | Definir con el resto de pantallas — **APROBADA** (cinco destinos) el 2026-12-02 (§12.2) |
+| D3-06 | Semántica «en vivo» | «En vivo» (tiempo real, posterior) · «En juego» (estado con ≤ 60 s, RF-PUB-09) | **«En juego»** — **APROBADA** el 2026-12-02 (§12.2) |
+| D3-07 | Inventario y wireframes | 13 + 6 derivadas · solo las 13; ¿generar wireframes de las 6 sin mockup? | Aprobar inventario consolidado; los wireframes de PA-05, 07, 08, 11, 12, 13 ya están preparados en borrador (§2.4) y **pendientes de revisión** — **APROBADA** el 2026-12-02 como referencias estructurales (§12.2) |
 | D3-08 | Modo oscuro | MVP · diferido · tema oscuro único | **CERRADA (2026-12-02): tema oscuro único, sin selector; tema claro como posible mejora futura** (§3.8). La recomendación original («diferir») queda superada |
-| D3-09 | Ayuda/contacto coherente (WCAG 3.2.6) | Pie de página · menú «Más» | Pie + menú |
-| D3-10 | Confirmación de Q-14 pendiente | Aportar vectorial del logo, titularidad/licencia de lo generado con Stitch, confirmación de colores oficiales | Antes de cerrar el sistema visual |
+| D3-09 | Ayuda/contacto coherente (WCAG 3.2.6) | Pie de página · menú «Más» | Pie + menú — **APROBADA** el 2026-12-02 (§12.2) |
+| D3-10 | Confirmación de Q-14 pendiente | Aportar vectorial del logo, titularidad/licencia de lo generado con Stitch, confirmación de colores oficiales | Antes de cerrar el sistema visual — **ABIERTA**: pendiente de evidencia (§12.2) |
 
 ### 12.1 Orientación de la dirección premium sobre D3-01 a D3-10 (2026-12-02)
 
-La aprobación estética de §3.8 **no cierra** por sí sola ninguna decisión; indica cuáles quedan orientadas y cuáles requieren aprobación adicional. **D3-08 sí está cerrada** por decisión expresa posterior del mismo día; las demás permanecen **abiertas**:
+La aprobación estética de §3.8 **no cierra** por sí sola ninguna decisión; indica cuáles quedan orientadas y cuáles requieren aprobación adicional. **D3-08 sí está cerrada** por decisión expresa posterior del mismo día; las demás se resolvieron después por §12.2 (tabla conservada como registro histórico de la orientación del momento):
 
 | ID | Efecto de la aprobación estética | Falta |
 |---|---|---|
@@ -462,13 +464,31 @@ La aprobación estética de §3.8 **no cierra** por sí sola ninguna decisión; 
 | D3-10 Evidencia de Q-14 | No resuelta | Vectorial del logo, titularidad/licencia de lo generado con Stitch y confirmación de colores oficiales |
 
 
+### 12.2 Aprobación agrupada de D3-01 a D3-07 y D3-09 (2026-12-02) [CONF]
+
+Decisión expresa del responsable («APROBACIÓN AGRUPADA DE DECISIONES UX/UI»). **D3-08** permanece aprobada. **D3-10 continúa abierta y no se declara cumplida.** Alcance exacto:
+
+| ID | Decisión aprobada | Condiciones y pendientes |
+|---|---|---|
+| D3-01 Tokens | **Opción C**: Stitch como base, complementado con los tokens de la dirección premium (§3.8). El oro `#FFD701` **sustituye** al `#FBD804` del Informe como referencia visual del MVP | Los ajustes finales deben conservar accesibilidad y coherencia |
+| D3-02 Estados de color | Naranja `#FF8A3D` para «En juego»; verde `#7EE2A8` para «Confirmado» | Todo estado se acompaña de texto o ícono, sin depender solo del color |
+| D3-03 Tipografía | Red Hat Display, Instrument Sans y Red Hat Mono, **autoalojadas** | Verificar sus licencias **antes de implementarlas** |
+| D3-04 Fechas | `dd/mm/aaaa` y horario de 24 h (RNF-10) | **Sin excepciones para omitir el año** en componentes de fecha (los selectores de día de las exploraciones, que mostraban `dd/mm`, deben incluir el año) |
+| D3-05 Navegación pública | Barra inferior flotante con cinco destinos: Inicio, Torneos, Posiciones, Partidos y Más. «Más» incluye Instalar la app, Acceso de organizadores, Ayuda y Aviso de privacidad. **Calendario y Equipos** se acceden desde el contexto del torneo | La barra no debe ocultar contenido ni impedir la navegación por teclado (verificar en implementación) |
+| D3-06 «En juego» | Denominación «En juego», **sin cronología ni transmisión en tiempo real**. Se conserva RF-PUB-09 (actualización dentro de 60 s) | **Pendiente de demostración técnica** en implementación |
+| D3-07 Inventario y wireframes | Inventario de **13 pantallas** y wireframes **W-01 a W-06** como **referencias estructurales**, con apariencia adaptada al tema oscuro (D3-08). Los **cinco pasos de W-04** y el **vencimiento de invitaciones de siete días de W-06 permanecen como propuestas**. **Avatares de equipo:** en el MVP muestran iniciales y colores; el diseño reserva espacio para escudos futuros | **No** se autoriza la carga ni el almacenamiento de escudos como funcionalidad nueva del MVP (RF-EQP-04 sigue vigente) |
+| D3-09 Ayuda | Ayuda y Aviso de privacidad en el pie de las vistas públicas y dentro de «Más», con ubicación relativa coherente (WCAG 3.2.6) | El canal concreto de contacto y los textos jurídicos quedan pendientes de sus decisiones (PEND-JUR) |
+| D3-10 Q-14 | **ABIERTA**: logo vectorial, titularidad/licencia de lo generado con Stitch y confirmación de colores oficiales | Sin evidencia, el logo y los recursos de Stitch son provisionales |
+
+**Sin cambios:** Q-20 y PEND-JUR siguen abiertos; RNF-02 no se declara cumplido; no se modifica ningún requisito deportivo; no se aprueba ninguna capacidad técnica no demostrada; la Fase 3 **no** se cierra. Las dos decisiones que difieren de propuestas anteriores son el oro (`#FFD701` sobre `#FBD804`) y la navegación (cinco destinos del prototipo/Stitch sobre los del Informe).
+
 ---
 
 ## 13. Paquete de cierre de la Fase 3 (propuesto; **no presentado para aprobación**)
 
 - **Entregables (este documento):** inventario y cobertura (§2), sistema visual (§3), navegación (§4), recorridos (§5), responsive (§6), estados (§7), verificación de accesibilidad (§8), privacidad en la UI (§9), brechas (§10), ajustes previos a la Fase 4 (§11) y decisiones pendientes (§12).
-- **Decisiones:** **D3-08 está cerrada** (tema oscuro único, 2026-12-02); D3-01, D3-02, D3-03, D3-04, D3-05, D3-06, D3-07, D3-09 y D3-10 **permanecen abiertas** (D3-01, D3-02, D3-03 y D3-06 quedan **orientadas** por la aprobación estética del 2026-12-02 (§3.8, §12.1)). Se conservan Q-14 (referencias autorizadas), Q-40 (d) (opción B) y Q-20 (pendiente).
+- **Decisiones:** **D3-01 a D3-09 están cerradas** (D3-08 el 2026-12-02 por separado; D3-01 a D3-07 y D3-09 por aprobación agrupada, §12.2). **D3-10 permanece abierta** (evidencia de Q-14). Se conservan Q-14 (referencias autorizadas), Q-40 (d) (opción B), Q-20 (pendiente) y PEND-JUR.
 - **Evidencia disponible:** paquete de Stitch inspeccionado; contraste de tokens calculado; prototipo V2 (35/35 pruebas de humo y 0 violaciones axe en 12 rutas × 2 anchos, **parcial**).
-- **Pendientes:** comprobaciones técnicas de §3.8 (360 px, íconos, accesibilidad, rendimiento en dispositivos); traducción de los wireframes a la dirección premium; revisión y aprobación de los wireframes de las 6 pantallas sin mockup (§2.4, preparados en borrador); resolución de D3-01 a D3-07, D3-09 y D3-10 (D3-08 cerrada); diseño y verificación de contraste de panel y formularios en tema oscuro; pruebas manuales y con dispositivos (§8); evidencia de Q-14 (§1, D3-10); RNF-02 sin acreditar.
+- **Pendientes:** D3-10 (evidencia de Q-14); comprobaciones técnicas de §3.8 y §12.2 (360 px, íconos, accesibilidad, demostración de RF-PUB-09, rendimiento en dispositivos, licencias tipográficas); traducción de los wireframes al tema oscuro; canal de contacto y textos jurídicos (PEND-JUR); diseño y verificación de contraste de panel y formularios; pruebas manuales y con dispositivos (§8); RNF-02 sin acreditar.
 - **Qué habilitaría aprobarla:** solicitar la Fase 4 (diseño técnico). **No habilitaría:** iniciar la Fase 4 ni la 5, implementar el MVP, usar `prototipo/` como código oficial, seleccionar infraestructura/proveedor/región, crear cuentas ni gastos, ni usar datos reales.
 - **Pregunta de aprobación:** **se formulará solo cuando el responsable solicite el cierre**; este archivo no la presenta.
