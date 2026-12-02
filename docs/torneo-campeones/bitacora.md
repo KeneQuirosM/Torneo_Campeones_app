@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-02 — Fase 3 (UX/UI): cierre documental condicionado
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — APROBACIÓN FORMAL DEL CIERRE CONDICIONADO DE FASE 3» (consta en la conversación, no en archivos del repositorio).
+- **Aprobado:** cierre documental condicionado de la Fase 3; navegación administrativa de `03` §4.1; suficiencia funcional de las seis pantallas de §2.3. Reconocidos: `03-ux-ui.md`, W-01 a W-06, inventario y especificaciones, D3-01 a D3-09, dirección visual premium pública y administrativa, tema oscuro único.
+- **Excepción expresa a Q-14:** solo modifica el plazo de cierre de la Fase 3; no acredita derechos ni elimina el requisito. **D3-10 abierta**; logo y recursos de Stitch provisionales, sin uso público hasta acreditar titularidad, licencia o autorización; uso privado en desarrollo sujeto a derechos.
+- **Propuestas (no requisitos):** los cinco pasos de W-04 y el vencimiento de siete días de W-06. PD-02 a PD-05 se detallan antes de implementar sus módulos.
+- **Condiciones trasladadas:** Q-20 antes de aprobar en la Fase 4 el modelo de datos de jugadores y las vistas públicas (nunca datos reales antes); PEND-JUR; variantes visuales de los cinco estados de operación; verificación de RNF-02, RF-PUB-09, accesibilidad, rendimiento, foco, movimiento reducido, licencias tipográficas y dispositivos en implementación; condiciones heredadas de las Fases 1 y 2; escudos fuera del MVP.
+- **Estado:** **Fase 3 cerrada documentalmente con condiciones; Fase 4 no iniciada y sujeta a autorización nominal separada**; Fase 5 no iniciada. No implica RNF-02 cumplido, D3-10 cumplida, derechos acreditados, proveedores, cuentas, gastos ni datos reales. Versionado: pendiente (sin commit, push, PR ni merge). Último commit: `6d269a179d51948c5f1016cd91fceaaffb4f355c`.
+
 ## 2026-12-02 — Fase 3 (UX/UI): aprobación visual administrativa y resumen de cierre condicionado
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — CONSOLIDACIÓN ADMINISTRATIVA Y PREPARACIÓN DE CIERRE DE FASE 3» (consta en la conversación, no en archivos del repositorio), tras los diseños del Panel del organizador y de Creación de torneo.

@@ -1,6 +1,6 @@
 # Fase 3 — Diseño UX/UI de Torneo de Campeones (borrador documental)
 
-> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo la **dirección estética premium** y las decisiones **D3-01 a D3-09** —D3-08 tema oscuro único; D3-01 a D3-07 y D3-09 aprobadas de forma agrupada— y la **dirección visual administrativa premium**, aprobadas el 2026-12-02: §3.8, §3.9, §12 y §12.2; **D3-10 sigue abierta**; no equivalen a aprobar los entregables ni a declarar RNF-02). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
+> **Estado: FASE 3 CERRADA DOCUMENTALMENTE CON CONDICIONES (aprobación formal del responsable, 2026-12-02; §13.2).** Incluye una **excepción expresa a Q-14**: **D3-10 permanece abierta** y el logo y los recursos de Stitch siguen siendo **provisionales**. Es un cierre **documental**: no acredita RNF-02, no acredita derechos sobre el logo ni los recursos, y **no autoriza la Fase 4 ni la 5** (la Fase 4 requiere **autorización nominal separada**). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)» y «Registro de cierre documental condicionado de la Fase 3»). [Estado anterior, conservado como histórico: «BORRADOR EN DESARROLLO. NO APROBADO».]
 > **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `4f0e3f1108caf425c9c88301840e9eb8c55a7511`. Documentos vinculantes: `00-descubrimiento.md`, `01-requisitos.md` (v1.3.1 con notas posteriores) y `02-arquitectura-adr.md` (Fase 2 aprobada documentalmente de forma condicionada). **Este archivo no modifica ninguno de ellos.**
 > **Qué NO es:** no es implementación, no convierte `prototipo/` en código del MVP, no selecciona proveedores, infraestructura ni región, no declara cumplidos controles técnicos ni RNF-02, y no incorpora datos personales reales.
 
@@ -277,9 +277,9 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 
 Reglas [PROP]: ruta estable y compartible por torneo/tabla/partido (RF-PUB-05); el foco pasa al título al cambiar de pantalla; enlace «Saltar al contenido»; un `404` idéntico para recursos no visibles o inexistentes.
 
-### 4.1 Navegación administrativa candidata (2026-12-02) — [PROP], **no aprobada**
+### 4.1 Navegación administrativa (aprobada el 2026-12-02) — [CONF]
 
-Candidata de barra inferior flotante para móvil en administración: **Panel · Equipos · Partidos · Usuarios · Más**. **No modifica** la navegación pública aprobada por D3-05. La navegación administrativa **se adapta por rol** (RF-ADM-01) y **solo muestra destinos autorizados**:
+**Aprobada expresamente** (2026-12-02; §13.2). Barra inferior flotante para móvil en administración: **Panel · Equipos · Partidos · Usuarios · Más**. **No modifica** la navegación pública aprobada por D3-05. La navegación administrativa **se adapta por rol** (RF-ADM-01) y **solo muestra destinos autorizados**:
 
 | Rol (matriz `01` §7) | Barra candidata | «Más» | Verificación |
 |---|---|---|---|
@@ -288,7 +288,7 @@ Candidata de barra inferior flotante para móvil en administración: **Panel · 
 | Editor | Mis partidos · Más (sin Equipos, Usuarios ni Historial) | Mi cola de operaciones, Ayuda, Aviso de privacidad, Cerrar sesión | RF-ADM-02 y RF-ADM-03: el editor ve solo sus partidos y su cola |
 | Delegado | Mi equipo (plantilla y calendario) · Más | Ayuda, Aviso de privacidad, Cerrar sesión | RF-ADM-01: delegado ve su equipo y su plantilla (filas 18–20) |
 
-**Destinos administrativos obligatorios** (§4: Panel, Torneos, Equipos y plantillas, Partidos, Usuarios y roles, Historial de cambios): todos son alcanzables —cinco desde la barra o «Más»; Torneos e Historial desde «Más»—, y para el editor «Mis partidos» sustituye a Partidos. **Pendiente de aprobación expresa** del responsable (no hay decisión D3 que la cubra) y de verificación de teclado, foco y de que la barra no oculte contenido.
+**Destinos administrativos obligatorios** (§4: Panel, Torneos, Equipos y plantillas, Partidos, Usuarios y roles, Historial de cambios): todos son alcanzables —cinco desde la barra o «Más»; Torneos e Historial desde «Más»—, y para el editor «Mis partidos» sustituye a Partidos. **Aprobada** por el responsable (dueño y organizador: Panel, Equipos, Partidos, Usuarios y Más, con opciones ajustadas a sus permisos; editor: Mis partidos y Más; delegado: Mi equipo y Más; destinos secundarios según los permisos de la Fase 1). **Pendiente de verificación en implementación:** teclado, foco y que la barra no oculte contenido.
 
 ---
 
@@ -517,18 +517,18 @@ Decisión expresa del responsable («APROBACIÓN AGRUPADA DE DECISIONES UX/UI»)
 
 ---
 
-## 13. Paquete de cierre de la Fase 3 (propuesto; **no presentado para aprobación**)
+## 13. Paquete de cierre de la Fase 3 (**aprobado como cierre documental condicionado el 2026-12-02**; ver §13.2)
 
 - **Entregables (este documento):** inventario y cobertura (§2), sistema visual (§3), navegación (§4), recorridos (§5), responsive (§6), estados (§7), verificación de accesibilidad (§8), privacidad en la UI (§9), brechas (§10), ajustes previos a la Fase 4 (§11) y decisiones pendientes (§12).
 - **Decisiones:** **D3-01 a D3-09 están cerradas** (D3-08 el 2026-12-02 por separado; D3-01 a D3-07 y D3-09 por aprobación agrupada, §12.2). **D3-10 permanece abierta** (evidencia de Q-14). Se conservan Q-14 (referencias autorizadas), Q-40 (d) (opción B), Q-20 (pendiente) y PEND-JUR.
 - **Evidencia disponible:** paquete de Stitch inspeccionado; contraste de tokens calculado; prototipo V2 (35/35 pruebas de humo y 0 violaciones axe en 12 rutas × 2 anchos, **parcial**).
 - **Pendientes** (detalle en §13.1): aprobación expresa de la navegación administrativa (§4.1); D3-10 (evidencia de Q-14); comprobaciones técnicas de §3.8 y §12.2 (360 px, íconos, accesibilidad, demostración de RF-PUB-09, rendimiento en dispositivos, licencias tipográficas); traducción de los wireframes al tema oscuro; canal de contacto y textos jurídicos (PEND-JUR); diseño y verificación de contraste de panel y formularios; pruebas manuales y con dispositivos (§8); RNF-02 sin acreditar.
-- **Qué habilitaría aprobarla:** solicitar la Fase 4 (diseño técnico). **No habilitaría:** iniciar la Fase 4 ni la 5, implementar el MVP, usar `prototipo/` como código oficial, seleccionar infraestructura/proveedor/región, crear cuentas ni gastos, ni usar datos reales.
-- **Pregunta de aprobación:** **se formulará solo cuando el responsable solicite el cierre**; este archivo no la presenta.
+- **Qué habilita la aprobación (§13.2):** solicitar la Fase 4 (diseño técnico), que requiere **autorización nominal separada**. **No habilitaría:** iniciar la Fase 4 ni la 5, implementar el MVP, usar `prototipo/` como código oficial, seleccionar infraestructura/proveedor/región, crear cuentas ni gastos, ni usar datos reales.
+- **Pregunta de aprobación:** formulada y **aprobada** por el responsable el 2026-12-02 como cierre documental condicionado (§13.2).
 
-### 13.1 Resumen de cierre condicionado (preparado el 2026-12-02; **no presentado para aprobación ni cierre**)
+### 13.1 Resumen de cierre condicionado (preparado el 2026-12-02; **registro histórico, superado por §13.2**)
 
-Este resumen **no cierra la Fase 3**, no inicia la Fase 4 y no cierra pendientes sin evidencia.
+Resumen preparado **antes** de la aprobación del cierre; se conserva como registro histórico. El cierre condicionado, la excepción a Q-14 y las condiciones trasladadas constan en §13.2. Este resumen no inicia la Fase 4 ni cierra pendientes sin evidencia.
 
 **A. Entregables terminados (documentales; el conjunto aún no está aprobado):** inventario de 13 pantallas y derivadas (§2; D3-07); seis wireframes estructurales W-01 a W-06 (versionados; apariencia clara por traducir al tema oscuro); sistema visual: tokens, tipografías, componentes y tema oscuro único (§3, §3.8, §3.9; D3-01, 02, 03 y 08); navegación pública (§4; D3-05); recorridos (§5); responsive (§6); estados (§7); matriz WCAG 2.2 AA con pendientes (§8); privacidad en la UI (§9); brechas del prototipo (§10); ajustes previos a la Fase 4 (§11); decisiones D3-01 a D3-09 (§12.2); dirección visual premium y administrativa como referencia visual (§3.8, §3.9).
 
@@ -549,3 +549,27 @@ Este resumen **no cierra la Fase 3**, no inicia la Fase 4 y no cierra pendientes
 3. **§11 punto 3** (estados de operación) y **punto 4** (confirmar que la especificación funcional de §2.3 de las seis pantallas sin mockup queda aprobada): condicionan el modelo de la cola y la base de datos; pueden resolverse por decisión sin nuevos mockups.
 4. **Q-20**: sin decisión, el diseño técnico parte de la minimización actual (no bloquea, pero debe asumirse expresamente).
 5. No se identifican otros bloqueadores de UX; las **condiciones heredadas de la Fase 2** (R1–R4, PEND-JUR, ADR-01/ADR-10, RNF-12 y P8) permanecen como constan en `aprobaciones.md` y no se alteran aquí.
+
+### 13.2 Aprobación formal del cierre documental condicionado de la Fase 3 (2026-12-02) — [CONF]
+
+**Decisión expresa del responsable (2026-12-02).** «APRUEBO EXPRESAMENTE el cierre documental condicionado de la Fase 3 — UX/UI.» Reconoce como **suficientes para este cierre**: `03-ux-ui.md`; los seis wireframes estructurales W-01 a W-06; el inventario y la especificación funcional de pantallas; las decisiones D3-01 a D3-09; la dirección visual premium pública y administrativa; y el tema oscuro único del MVP.
+
+**Excepción expresa a Q-14.** Se autoriza **excepcionalmente** cerrar la Fase 3 sin contar todavía con toda la evidencia de Q-14. La excepción **modifica únicamente el plazo de cierre documental de la Fase 3**; **no acredita derechos ni elimina el requisito de evidencia**. **D3-10 permanece abierta.** El logo y los recursos de Stitch **siguen siendo provisionales** y **no podrán utilizarse públicamente** hasta acreditar titularidad, licencia o autorización suficiente; podrán usarse referencias o elementos provisionales durante el **desarrollo privado**, sujetos a los derechos aplicables. (Lo que `01` Q-14 y el registro de Q-14 decían sobre «cerrar el sistema visual» queda así **exceptuado** por decisión del responsable; esos textos se conservan como históricos.)
+
+**Navegación administrativa (§4.1): aprobada.** Dueño y organizador: Panel, Equipos, Partidos, Usuarios y Más, con opciones ajustadas a sus permisos; editor: Mis partidos y Más; delegado: Mi equipo y Más; destinos secundarios según los permisos de la Fase 1.
+
+**Pantallas.** Se aprueba la **suficiencia funcional de las seis pantallas especificadas en §2.3** (PA-05, 07, 08, 11, 12 y 13). Los wireframes claros se conservan como **referencia estructural**; **prevalece el tema oscuro D3-08**. Las pantallas **PD-02 a PD-05 deberán detallarse antes de implementar sus módulos**. **Los cinco pasos de W-04 y el vencimiento de siete días de W-06 siguen siendo propuestas**, no requisitos aprobados.
+
+**Condiciones trasladadas (vigentes):**
+1. Resolver **Q-20** antes de aprobar, en la Fase 4, el modelo de datos de jugadores y las vistas públicas que usen esos datos; nunca usar datos personales reales antes de resolverla y de cumplir los requisitos jurídicos aplicables.
+2. Mantener **PEND-JUR** pendiente hasta obtener las definiciones legales correspondientes.
+3. Definir las **variantes visuales premium de los cinco estados de operación** en implementación, según la especificación existente (§7; OFF-04).
+4. Verificar **RNF-02, RF-PUB-09, accesibilidad, rendimiento, foco, movimiento reducido, licencias tipográficas y dispositivos** durante la implementación.
+5. Conservar los **hallazgos y condiciones heredados de las Fases 1 y 2**, con sus responsables y puertas de verificación.
+6. Mantener los **escudos de equipos fuera del MVP** (RF-EQP-04): iniciales y colores, con espacio reservado para una futura incorporación.
+
+**Pendientes heredados (no resueltos por este cierre):** las 18 preguntas abiertas de `01` (Q-10, 13, 14, 20, 21, 22, 23, 26 a 31, 33, 41, 42 y 43; Q-14 bajo la excepción anterior) y los 23 requisitos `COND`; las 14 ambigüedades abiertas; los hallazgos diferidos H-07, H-08 y H-09 (F4); las puertas jurídicas, de proveedores y de datos sintéticos (PRV-15, 17 y 18) previas a cualquier dato personal real; PEND-JUR; RK-15 como único riesgo expresamente aceptado; las condiciones y bloqueos de la Fase 2 (R1 a R4, ADR-01 y ADR-10, RNF-12 y P8 como constan en `aprobaciones.md`); RNF-02 sin acreditar.
+
+**Estado resultante.** **Fase 3: CERRADA DOCUMENTALMENTE CON CONDICIONES.** **Fase 4: NO INICIADA; requiere autorización nominal separada** (este cierre no la concede). Fase 5: NO INICIADA.
+
+**No implica:** autorización de la Fase 4 o 5; implementación oficial; que `prototipo/` sea código del MVP; RNF-02 cumplido; D3-10 cumplida; acreditación de titularidad o licencia del logo o de Stitch; selección de proveedores, infraestructura o región; cuentas, servicios o gastos; uso de datos personales reales; resolución de Q-20 o PEND-JUR; cambios en reglas deportivas; cambios a `00`, `01` o `02`.
