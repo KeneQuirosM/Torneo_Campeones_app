@@ -1,6 +1,6 @@
 # Fase 3 — Diseño UX/UI de Torneo de Campeones (borrador documental)
 
-> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo la **dirección estética premium** y las decisiones **D3-01 a D3-09** —D3-08 tema oscuro único; D3-01 a D3-07 y D3-09 aprobadas de forma agrupada—, aprobadas el 2026-12-02: §3.8, §12 y §12.2; **D3-10 sigue abierta**; no equivalen a aprobar los entregables ni a declarar RNF-02). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
+> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo la **dirección estética premium** y las decisiones **D3-01 a D3-09** —D3-08 tema oscuro único; D3-01 a D3-07 y D3-09 aprobadas de forma agrupada— y la **dirección visual administrativa premium**, aprobadas el 2026-12-02: §3.8, §3.9, §12 y §12.2; **D3-10 sigue abierta**; no equivalen a aprobar los entregables ni a declarar RNF-02). Fase 3 autorizada el 2026-12-02 (ver `aprobaciones.md`, «Registro de autorización de la Fase 3 (UX/UI)»). Este archivo reúne los entregables de la fase; **ningún entregable está aprobado**, la Fase 3 **no está cerrada**, y las Fases 4 y 5 **no están iniciadas**.
 > **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `4f0e3f1108caf425c9c88301840e9eb8c55a7511`. Documentos vinculantes: `00-descubrimiento.md`, `01-requisitos.md` (v1.3.1 con notas posteriores) y `02-arquitectura-adr.md` (Fase 2 aprobada documentalmente de forma condicionada). **Este archivo no modifica ninguno de ellos.**
 > **Qué NO es:** no es implementación, no convierte `prototipo/` en código del MVP, no selecciona proveedores, infraestructura ni región, no declara cumplidos controles técnicos ni RNF-02, y no incorpora datos personales reales.
 
@@ -243,6 +243,26 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 5. **Precedencia:** D3-08 prevalece sobre la recomendación anterior de §12 («diferir»), sobre el criterio «sin modo oscuro» de la autorización de los wireframes y sobre las superficies claras de W-01 a W-06 y de `wireframes/README.md` (que no se modifican y se leen como referencia **estructural**; su traducción al tema oscuro está pendiente). Las superficies claras del prototipo V2 tampoco son referencia visual del MVP.
 6. Los tokens y el contraste de §3.3 para superficies claras siguen siendo válidos como cálculo, pero ya no son el tema del MVP; el contraste del tema oscuro de formularios y panel administrativo **debe calcularse y verificarse** [P-DISP].
 
+### 3.9 Dirección visual administrativa premium (aprobación visual del 2026-12-02) — [CONF-EST]
+
+**Decisión del responsable (2026-12-02).** Aprueba la dirección visual administrativa premium, presentada en dos diseños de alta fidelidad (**Panel del organizador** y **Creación de torneo**, en móvil de 360/390 px y escritorio), como **referencia visual de la Fase 3**. Debe mantener el tema oscuro único (D3-08) con **superficies sobrias** para tablas y formularios. Es una aprobación **visual**: **no cierra la Fase 3**, no aprueba los cinco pasos de W-04 (el formulario explorado es una sola pantalla con secciones y los pasos siguen siendo una propuesta), no declara RNF-02 y no convierte nada en requisito nuevo. Las imágenes de exploración **no se incorporan al repositorio** (sin autorización específica).
+
+**Criterios aprobados:**
+1. Mantener **coherencia entre escritorio y móvil** (mismos componentes, estados y etiquetas).
+2. Usar **«Crear torneo en borrador»** como etiqueta de la acción principal **en todas las resoluciones**. (La exploración móvil mostró «Crear torneo»: debe corregirse en el diseño definitivo.)
+3. **Diferenciar visualmente** los **campos bloqueados** (borde punteado, ícono de candado y fondo atenuado; p. ej., formato «Liga»), los **valores fijos** (chip con candado y etiqueta «Fijo»; p. ej., puntos 3/1/0, primer y último criterio de desempate) y los **controles editables** (borde sólido, fondo de campo y foco dorado visible).
+4. **Mensajes de validación junto al campo afectado** (texto + ícono, no solo color) y **resumen de error** cuando corresponda (alerta «Revise n campo(s)»).
+5. **Equipos con iniciales y colores**, reservando espacio para escudos futuros **sin implementar su carga** (RF-EQP-04; D3-07).
+6. **Mostrar solo las acciones autorizadas para el rol** (p. ej., el organizador no ve acciones de dueño ni las acciones sujetas a decisión pendiente en `01` §7).
+7. Mantener los **resultados confirmados separados** de los partidos **en juego, programados o pendientes de validación** (estados distintos con texto e ícono).
+8. Conservar el **tema oscuro único** y **limitar los efectos luminosos** en las pantallas administrativas (superficies planas; brillo solo en el foco, la acción principal y los estados).
+
+**Qué mostraron las exploraciones (referencia, no requisitos):** Panel del organizador con resumen del torneo (jornada y resultados confirmados), equipos inscritos, partidos de la jornada, avisos («sin editor asignado», «pendiente de verificación», «jornada en borrador») y acciones autorizadas (inscribir equipo, invitar delegado y editor, asignar editores, ajustar fecha/hora/sede de partidos programados, publicar jornada, historial); reglamento de **solo lectura** con el torneo iniciado (cambiarlo es PEND Q-23 para el organizador). Creación de torneo con los campos de RF-TOR-01 y RD-REG (nombre, temporada, descripción opcional, formato bloqueado, vueltas 1 o 2, puntos fijos, orden de criterios, W.O. y marcador), validaciones de RD-REG-04 y panel lateral «Así se verá en la página pública» (RD-REG-05).
+
+**Contraste calculado [V-CALC]** (tokens de las exploraciones sobre la superficie `#0A2358`): blanco 14,9:1; `#AFC0E3` 8,2:1; enlace `#B5A4FF` 7,0:1; error `#FF9B9B` 7,5:1; aviso `#FFB27A` 7,2:1; verde `#7EE2A8` sobre su chip 6,6:1; azul marino sobre oro 12,3:1; borde de campo 5,2:1; foco dorado 10,7:1. No hubo desbordamiento horizontal a 360, 390 y 1280 px en las exploraciones. **Es evidencia de exploración**, no de producto (RNF-02 pendiente).
+
+**Pendiente de verificación [P-DISP / P-IMPL]:** foco, lectores de pantalla, teclado (incluido el reordenamiento de criterios), movimiento reducido y rendimiento en dispositivos reales; iconografía definitiva (los íconos de las exploraciones son un conjunto provisional coherente, a validar); tablas administrativas a 360 px y a 200 % de zoom.
+
 ---
 
 ## 4. Navegación
@@ -256,6 +276,19 @@ Titulares Red Hat Display (700/800: 40/46 escritorio, 28/34 móvil); cuerpo e in
 | Administración (escritorio) | Panel · Torneos (asistente de 5 pasos) · Equipos y plantillas · Partidos · Usuarios y roles · Historial de cambios; **adaptado por rol** (RF-ADM-01) | Informe §8.2; `01` §7 |
 
 Reglas [PROP]: ruta estable y compartible por torneo/tabla/partido (RF-PUB-05); el foco pasa al título al cambiar de pantalla; enlace «Saltar al contenido»; un `404` idéntico para recursos no visibles o inexistentes.
+
+### 4.1 Navegación administrativa candidata (2026-12-02) — [PROP], **no aprobada**
+
+Candidata de barra inferior flotante para móvil en administración: **Panel · Equipos · Partidos · Usuarios · Más**. **No modifica** la navegación pública aprobada por D3-05. La navegación administrativa **se adapta por rol** (RF-ADM-01) y **solo muestra destinos autorizados**:
+
+| Rol (matriz `01` §7) | Barra candidata | «Más» | Verificación |
+|---|---|---|---|
+| Dueño | Panel · Equipos · Partidos · Usuarios · Más | Torneos (lista y «Crear torneo en borrador»), Historial de cambios (todo), Organizadores/roles, Ayuda, Aviso de privacidad, Cerrar sesión | Ve todo (matriz filas 1–38) |
+| Organizador | Panel · Equipos · Partidos · Usuarios · Más | Torneos (los suyos y crear), Historial (sus torneos, RF-ADM-03), Ayuda, Aviso de privacidad, Cerrar sesión | «Usuarios» muestra los de sus torneos (fila 8); no ofrece invitar organizadores (fila 1) |
+| Editor | Mis partidos · Más (sin Equipos, Usuarios ni Historial) | Mi cola de operaciones, Ayuda, Aviso de privacidad, Cerrar sesión | RF-ADM-02 y RF-ADM-03: el editor ve solo sus partidos y su cola |
+| Delegado | Mi equipo (plantilla y calendario) · Más | Ayuda, Aviso de privacidad, Cerrar sesión | RF-ADM-01: delegado ve su equipo y su plantilla (filas 18–20) |
+
+**Destinos administrativos obligatorios** (§4: Panel, Torneos, Equipos y plantillas, Partidos, Usuarios y roles, Historial de cambios): todos son alcanzables —cinco desde la barra o «Más»; Torneos e Historial desde «Más»—, y para el editor «Mis partidos» sustituye a Partidos. **Pendiente de aprobación expresa** del responsable (no hay decisión D3 que la cubra) y de verificación de teclado, foco y de que la barra no oculte contenido.
 
 ---
 
@@ -489,6 +522,30 @@ Decisión expresa del responsable («APROBACIÓN AGRUPADA DE DECISIONES UX/UI»)
 - **Entregables (este documento):** inventario y cobertura (§2), sistema visual (§3), navegación (§4), recorridos (§5), responsive (§6), estados (§7), verificación de accesibilidad (§8), privacidad en la UI (§9), brechas (§10), ajustes previos a la Fase 4 (§11) y decisiones pendientes (§12).
 - **Decisiones:** **D3-01 a D3-09 están cerradas** (D3-08 el 2026-12-02 por separado; D3-01 a D3-07 y D3-09 por aprobación agrupada, §12.2). **D3-10 permanece abierta** (evidencia de Q-14). Se conservan Q-14 (referencias autorizadas), Q-40 (d) (opción B), Q-20 (pendiente) y PEND-JUR.
 - **Evidencia disponible:** paquete de Stitch inspeccionado; contraste de tokens calculado; prototipo V2 (35/35 pruebas de humo y 0 violaciones axe en 12 rutas × 2 anchos, **parcial**).
-- **Pendientes:** D3-10 (evidencia de Q-14); comprobaciones técnicas de §3.8 y §12.2 (360 px, íconos, accesibilidad, demostración de RF-PUB-09, rendimiento en dispositivos, licencias tipográficas); traducción de los wireframes al tema oscuro; canal de contacto y textos jurídicos (PEND-JUR); diseño y verificación de contraste de panel y formularios; pruebas manuales y con dispositivos (§8); RNF-02 sin acreditar.
+- **Pendientes** (detalle en §13.1): aprobación expresa de la navegación administrativa (§4.1); D3-10 (evidencia de Q-14); comprobaciones técnicas de §3.8 y §12.2 (360 px, íconos, accesibilidad, demostración de RF-PUB-09, rendimiento en dispositivos, licencias tipográficas); traducción de los wireframes al tema oscuro; canal de contacto y textos jurídicos (PEND-JUR); diseño y verificación de contraste de panel y formularios; pruebas manuales y con dispositivos (§8); RNF-02 sin acreditar.
 - **Qué habilitaría aprobarla:** solicitar la Fase 4 (diseño técnico). **No habilitaría:** iniciar la Fase 4 ni la 5, implementar el MVP, usar `prototipo/` como código oficial, seleccionar infraestructura/proveedor/región, crear cuentas ni gastos, ni usar datos reales.
 - **Pregunta de aprobación:** **se formulará solo cuando el responsable solicite el cierre**; este archivo no la presenta.
+
+### 13.1 Resumen de cierre condicionado (preparado el 2026-12-02; **no presentado para aprobación ni cierre**)
+
+Este resumen **no cierra la Fase 3**, no inicia la Fase 4 y no cierra pendientes sin evidencia.
+
+**A. Entregables terminados (documentales; el conjunto aún no está aprobado):** inventario de 13 pantallas y derivadas (§2; D3-07); seis wireframes estructurales W-01 a W-06 (versionados; apariencia clara por traducir al tema oscuro); sistema visual: tokens, tipografías, componentes y tema oscuro único (§3, §3.8, §3.9; D3-01, 02, 03 y 08); navegación pública (§4; D3-05); recorridos (§5); responsive (§6); estados (§7); matriz WCAG 2.2 AA con pendientes (§8); privacidad en la UI (§9); brechas del prototipo (§10); ajustes previos a la Fase 4 (§11); decisiones D3-01 a D3-09 (§12.2); dirección visual premium y administrativa como referencia visual (§3.8, §3.9).
+
+**B. Evidencias que faltan:**
+- **D3-10 / Q-14:** logo vectorial, titularidad o licencia de lo generado con Stitch y confirmación de colores oficiales.
+- **Evidencia visual versionable:** los mockups de alta fidelidad (premium y administrativos) **no están en el repositorio**; solo constan su descripción y cálculos. Incorporarlos requiere autorización específica.
+- **Cobertura de alta fidelidad:** no existen mockups premium de Instalar la app, Inicio de sesión, Equipos y plantillas ni Usuarios y roles (solo wireframes claros): el responsable debe decidir si se exigen antes del cierre o si bastan los wireframes traducidos.
+- **Navegación administrativa (§4.1):** candidata, sin aprobación expresa.
+- **Textos:** canal concreto de contacto (D3-09) y textos jurídicos (PEND-JUR).
+- **Interfaz de los 5 estados de operación** (OFF-03/04: pendiente, enviando, confirmada, en conflicto, rechazada) en el estilo premium (§11 punto 3; el prototipo V2 muestra 3 de 5).
+- **Q-20** (campos públicos y edad de corte): sigue pendiente; no se añaden campos.
+
+**C. Verificaciones que corresponden a implementación (no son evidencia de Fase 3):** WCAG 2.2 AA y RNF-02 con herramientas, teclado, lectores de pantalla y dispositivos; foco visible y que la barra flotante no oculte el foco (2.4.11); movimiento reducido; rendimiento de degradados y `backdrop-filter` en dispositivos reales; demostración de RF-PUB-09 (60 s); verificación de licencias y autoalojamiento de las tipografías; iconografía definitiva; tablas a 360 px y 200 % de zoom; textos de 12–13 px.
+
+**D. Bloqueadores reales para comenzar la Fase 4:**
+1. **Aprobación del cierre de la Fase 3 por el responsable** (puerta formal; hoy no solicitada).
+2. **Decisión sobre D3-10**: aportar la evidencia de Q-14 o aceptar expresamente que el sistema visual se cierre con logo y recursos provisionales.
+3. **§11 punto 3** (estados de operación) y **punto 4** (confirmar que la especificación funcional de §2.3 de las seis pantallas sin mockup queda aprobada): condicionan el modelo de la cola y la base de datos; pueden resolverse por decisión sin nuevos mockups.
+4. **Q-20**: sin decisión, el diseño técnico parte de la minimización actual (no bloquea, pero debe asumirse expresamente).
+5. No se identifican otros bloqueadores de UX; las **condiciones heredadas de la Fase 2** (R1–R4, PEND-JUR, ADR-01/ADR-10, RNF-12 y P8) permanecen como constan en `aprobaciones.md` y no se alteran aquí.

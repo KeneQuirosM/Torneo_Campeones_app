@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-02 — Fase 3 (UX/UI): aprobación visual administrativa y resumen de cierre condicionado
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — CONSOLIDACIÓN ADMINISTRATIVA Y PREPARACIÓN DE CIERRE DE FASE 3» (consta en la conversación, no en archivos del repositorio), tras los diseños del Panel del organizador y de Creación de torneo.
+- **Aprobado (solo visual):** dirección administrativa premium como referencia de la Fase 3, con tema oscuro único, superficies sobrias y los ocho criterios de `03-ux-ui.md` §3.9 (incluido «Crear torneo en borrador» en todas las resoluciones). Los cinco pasos de W-04 no se aprueban.
+- **Candidata, sin aprobar:** navegación administrativa Panel · Equipos · Partidos · Usuarios · Más, adaptada por rol (§4.1); no modifica la navegación pública (D3-05).
+- **Preparado:** resumen de cierre condicionado (§13.1) que separa entregables terminados, evidencias que faltan, verificaciones de implementación y bloqueadores reales para la Fase 4. **No** se presenta para aprobación.
+- **Abiertas:** D3-10 (Q-14), Q-20, PEND-JUR, estados de operación en estilo premium, contacto concreto.
+- **No implica:** cierre de la Fase 3, aprobación de D3-10 o de la navegación administrativa, inicio de la Fase 4 o 5, RNF-02 acreditado, cambios a `00`, `01`, `02`, `prototipo/`, wireframes ni `main`. Versionado: pendiente (sin commit, push, PR ni merge). Último commit: `8c43bc3eeaaab1a61e195a3783c948cb2eb3778c`.
+
 ## 2026-12-02 — Fase 3 (UX/UI): aprobación agrupada de D3-01 a D3-07 y D3-09
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — APROBACIÓN AGRUPADA DE DECISIONES UX/UI» (consta en la conversación, no en archivos del repositorio).
