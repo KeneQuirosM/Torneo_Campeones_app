@@ -1,5 +1,23 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-02 — Fase 3 (UX/UI): wireframes de las 6 pantallas sin mockup (borrador)
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — COMPLETAR DISEÑO DE FASE 3» (consta en la conversación, no en archivos del repositorio).
+- **Preparado:** `wireframes/W-01…W-06` (SVG de baja fidelidad, datos ficticios) y `wireframes/README.md` con notas numeradas, estados, teclado, privacidad y requisitos; `03-ux-ui.md` solo se actualizó para referenciarlos (§2.4, filas D3-07 y §13).
+- **Criterios visuales candidatos** (no registrados como decisiones D3): D3-01…D3-10 siguen pendientes; Q-20 pendiente (sin campos nuevos); protección de menores y Q-40 (d) opción B conservadas.
+- **No implica:** aprobación de los wireframes, cierre de la Fase 3, inicio de la Fase 4 o 5, RNF-02 acreditado, cambios a `00`, `01`, `02` o `prototipo/`.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios. Último commit: `4f0e3f1108caf425c9c88301840e9eb8c55a7511`.
+
+## 2026-12-02 — Fase 3 (UX/UI): autorización de inicio y entregables en borrador
+
+- **Fuente (2026-12-02; fecha real del sistema, 03:58Z):** mensaje «TORNEO DE CAMPEONES — AUTORIZACIÓN FORMAL DE FASE 3 (UX/UI)» (consta en la conversación, **no en archivos del repositorio**): autoriza el inicio de la Fase 3, **sin aprobar** entregables ni fases posteriores; sin commit ni push.
+- **Preparado (borrador, `03-ux-ui.md`):** inventario de las **13 pantallas del Informe** y su relación con los 13 mockups de Stitch (**6 con mockup; 6 de las 12 pantallas del MVP sin mockup; 13 mockups ≠ 13 pantallas**; Llaves fuera del MVP, Q-18) y 6 pantallas derivadas; sistema visual con **contraste de tokens calculado**; navegación; recorridos de público, organizador, delegado, dueño y editor; responsive; estados vacío, carga, error, sin conexión y conflicto (incluidos los 5 estados de operación de `01` §9.2); verificación de **WCAG 2.2 AA** con lo pendiente de implementación y dispositivos; privacidad y menores en la interfaz; brechas del prototipo V2; ajustes previos a la Fase 4.
+- **Hallazgos para decisión (D3-01…D3-10):** los **tokens del Informe difieren de los de Stitch** (oro, superficie, color de «en vivo», tipografía); el verde de «en vivo» se solapa con «confirmado»; las fechas del diseño no siguen RNF-10; la navegación inferior difiere del Informe; «en vivo» (tiempo real) es posterior al MVP.
+- **Conservado:** Q-20 pendiente (sin campos nuevos ni edad de corte); protección de menores; Q-40 (d) opción B; sin datos reales; `prototipo/` no es código del MVP; sin proveedores, infraestructura ni región.
+- **No implica:** aprobación de entregables o cierre de la Fase 3; inicio de la Fase 4 o 5; RNF-02 acreditado; cambios a `00`, `01`, `02` o `prototipo/`; cuentas, gastos o datos reales.
+- **Estados:** Fase 2 aprobada documentalmente de forma condicionada; **Fase 3 EN DESARROLLO, SIN APROBACIÓN**; Fases 4 y 5 NO INICIADAS. Último commit: `4f0e3f1108caf425c9c88301840e9eb8c55a7511`.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-12-01 — Fase 2 → Fase 3: formalización de Q-14 y Q-40 (d)
 
 - **Fuente (2026-12-01; fecha real del sistema, 23:48Z):** mensaje «TORNEO DE CAMPEONES — FORMALIZACIÓN Q-14 Y Q-40(d) PREVIA A FASE 3» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar las decisiones en `01-requisitos.md` (notas de actualización), `aprobaciones.md` y `bitacora.md`, sin commit ni push.
