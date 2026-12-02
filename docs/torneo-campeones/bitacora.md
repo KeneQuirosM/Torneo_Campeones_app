@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-01 — Fase 2 → Fase 3: formalización de Q-14 y Q-40 (d)
+
+- **Fuente (2026-12-01; fecha real del sistema, 23:48Z):** mensaje «TORNEO DE CAMPEONES — FORMALIZACIÓN Q-14 Y Q-40(d) PREVIA A FASE 3» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar las decisiones en `01-requisitos.md` (notas de actualización), `aprobaciones.md` y `bitacora.md`, sin commit ni push.
+- **Q-14:** los **13 mockups de Stitch**, el **logo entregado** y el **sistema de diseño del prototipo V2** quedan como **materiales de referencia autorizados** para desarrollar la Fase 3 (candidatos; no aprueban el diseño definitivo ni acreditan RNF-02). Recursos registrados con su SHA-256 (paquete `14d9523544e5…`; no copiado al repositorio). **Pendiente:** formato vectorial del logo, titularidad y licencia de lo generado con Stitch, confirmación organizacional de colores oficiales y contraste RNF-02. Se excluye el collage de terceros del paquete.
+- **Q-40 (d):** **opción B confirmada** (archivados visibles al público solo en consulta; sin edición ni datos personales reales; PRV-02, PRV-04, ADR-17, revocación, anonimización, retención y PEND-JUR; distinto de la importación histórica, Q-11). **Q-20:** pendiente.
+- **No implica:** inicio ni autorización de la Fase 3, 4 o 5; diseño UX/UI finalizado; materiales nuevos en el repositorio; datos personales reales; infraestructura, cuentas o gastos.
+- **Estados:** Fase 2 aprobada documentalmente de forma condicionada; **Fase 3 NO INICIADA.** Último commit: `d1722e6ea56c1bd9c30ae13af96cc9d18a0fcbb6`.
+- **Versionado:** pendiente; sin commit, push, PR ni merge; `main` sin cambios.
+
 ## 2026-12-01 — Fase 2: aprobación documental condicionada
 
 - **Fuente (2026-12-01; fecha real del sistema, 22:05Z):** mensaje «TORNEO DE CAMPEONES — REGISTRO DE APROBACIÓN CONDICIONADA DE FASE 2» (consta en la conversación, **no en archivos del repositorio**), con autorización limitada a registrar la aprobación en los tres archivos, sin commit ni push.
