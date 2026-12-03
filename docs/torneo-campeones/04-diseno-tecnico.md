@@ -1,6 +1,6 @@
 # Fase 4 — Diseño técnico de Torneo de Campeones (borrador documental)
 
-> **Estado: BORRADOR EN DESARROLLO. NO APROBADO.** Fase 4 autorizada nominalmente el 2026-12-03 (mensaje «AUTORIZACIÓN NOMINAL DE FASE 4»; el registro en `aprobaciones.md` y `bitacora.md` está **pendiente de autorización**). Alcance: analizar, diseñar y documentar la implementación del MVP aprobado. **No autoriza la Fase 5, no crea código oficial, cuentas, bases de datos, despliegues, servicios ni gastos, y no usa datos personales reales.**
+> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo **D4-01, D4-02, D4-04 y D4-10**, aprobadas el 2026-12-03 **con alcance limitado a la preparación técnica del módulo 5A**: §12.0; **las demás decisiones D4 siguen abiertas**). Fase 4 autorizada nominalmente el 2026-12-03 (mensaje «AUTORIZACIÓN NOMINAL DE FASE 4»; el registro en `aprobaciones.md` y `bitacora.md` está **pendiente de autorización**). Alcance: analizar, diseñar y documentar la implementación del MVP aprobado. **No autoriza la Fase 5, no crea código oficial, cuentas, bases de datos, despliegues, servicios ni gastos, y no usa datos personales reales.**
 > **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `90c0285b680abd7bcd84a5b2350fbe79003e56a5`. Fases 0 a 3 cerradas documentalmente con sus condiciones. Este archivo **no modifica** `00`, `01`, `02`, `03`, `prototipo/` ni los wireframes.
 > **Revisión 2026-12-03:** incorpora las correcciones de la revisión técnica focalizada (servidor mínimo, entorno de desarrollo sin Docker, reglas deportivas híbridas acotadas, separación de los cuatro mecanismos de autenticación, pruebas de seguridad y de dispositivos, D4-10 y D4-11). **Ninguna decisión D4 está aprobada.**
 > **Qué NO es:** no es la aprobación definitiva de ADR-01, ADR-10 ni de ningún ADR; no selecciona proveedor ni región; no declara cumplido ningún requisito técnico (RNF-02, RF-PUB-09, RNF-12, P8…); no resuelve Q-20, PEND-JUR ni D3-10. Los diseños premium y los wireframes son **referencias**, no código.
@@ -39,18 +39,18 @@ Los datos de proveedores (precios, límites, términos) provienen de `02` §25 (
 
 ## 2. Decisiones técnicas propuestas (resumen)
 
-Todas son **[PROP]** y requieren aprobación (detalle en §12.1).
+**D4-01, D4-02, D4-04 y D4-10 fueron aprobadas el 2026-12-03 con alcance limitado** (§12.0); las demás son **[PROP]** y requieren aprobación (detalle en §12.1).
 
 | ID | Propuesta | Alternativas descartadas por ahora |
 |---|---|---|
-| D4-01 | **Arquitectura candidata «Postgres primero con servidor mínimo»**: invariantes, permisos, transiciones y atomicidad en la base (funciones SQL + RLS + restricciones); cliente PWA estático; **servidor mínimo para operaciones privilegiadas** (credenciales de servicio) **sin reglas de permiso**. No se elige proveedor ni tecnología definitiva del servidor | Servidor de aplicación con reglas de negocio (más código y superficie); «sin servidor propio» (inexacto: las operaciones privilegiadas lo exigen) |
-| D4-02 | **Entorno de desarrollo en Claude Code Cloud, sin Docker**: PostgreSQL y pgTAP desde paquetes del entorno, **pasarela de desarrollo** y emisor de tokens solo de desarrollo, todo por scripts versionables (§10.1); nada en la computadora del responsable. **Solo documentado: no se ejecutó ninguna instalación ni se creó ningún script** | Contenedores (la sesión no tiene demonio de Docker); desarrollar contra servicios gestionados (exigiría cuentas, P8 y RNF-12) |
+| D4-01 **(aprobada, §12.0)** | **Arquitectura candidata «Postgres primero con servidor mínimo»**: invariantes, permisos, transiciones y atomicidad en la base (funciones SQL + RLS + restricciones); cliente PWA estático; **servidor mínimo para operaciones privilegiadas** (credenciales de servicio) **sin reglas de permiso**. No se elige proveedor ni tecnología definitiva del servidor | Servidor de aplicación con reglas de negocio (más código y superficie); «sin servidor propio» (inexacto: las operaciones privilegiadas lo exigen) |
+| D4-02 **(aprobada, §12.0)** | **Entorno de desarrollo en Claude Code Cloud, sin Docker**: PostgreSQL y pgTAP desde paquetes del entorno, **pasarela de desarrollo** y emisor de tokens solo de desarrollo, todo por scripts versionables (§10.1); nada en la computadora del responsable. **Solo documentado: no se ejecutó ninguna instalación ni se creó ningún script** | Contenedores (la sesión no tiene demonio de Docker); desarrollar contra servicios gestionados (exigiría cuentas, P8 y RNF-12) |
 | D4-03 | **Reglas deportivas: híbrido acotado (alternativa preferida; D4-03 sigue pendiente)**: TypeScript para generar el calendario y calcular la clasificación; PostgreSQL para invariantes, permisos, transiciones y atomicidad; **una implementación autoritativa por algoritmo**; pruebas que detectan discrepancias entre cálculos y datos persistidos (§5.3) | Todo en SQL (A); doble implementación con prueba de equivalencia (C) |
-| D4-04 | **Frontend**: TypeScript + Vite + Preact, CSS propio con variables (tokens) y componentes propios; sin biblioteca visual pesada | Frameworks más grandes; Tailwind como dependencia obligatoria |
+| D4-04 **(aprobada, §12.0)** | **Frontend**: TypeScript + Vite + Preact, CSS propio con variables (tokens) y componentes propios; sin biblioteca visual pesada | Frameworks más grandes; Tailwind como dependencia obligatoria |
 | D4-05 | **Sincronización**: envío por **lote contiguo por partido**, aplicado operación por operación con idempotencia en servidor (ADR-05 opción B) | Una petición por operación (A); sesión con manifiesto y cursor (C) |
 | D4-06 | **Lectura pública**: proyecciones con lista blanca por torneo, caché de borde con TTL corto y **sondeo** del cliente (ADR-06 ALT-A, ADR-07 ALT-A); sin tiempo real | Suscripciones en tiempo real (fuera del MVP) |
 | D4-07 | **Infraestructura**: no se selecciona; se mantiene como línea preliminar la configuración CFG-C3 (hosting estático + Postgres gestionado gratuito) y se evalúan alternativas (§10) | — |
-| D4-10 | **Contrato de autenticación**: separar cuatro mecanismos (autenticidad del token, vigencia de sesión, segundo factor, revocación) y exigir un **contrato del proveedor comprobado y documentado** antes de fijar la solución definitiva (§7.1) | Dar por supuestas capacidades del proveedor (descartado) |
+| D4-10 **(aprobada solo para desarrollo, §12.0)** | **Contrato de autenticación**: separar cuatro mecanismos (autenticidad del token, vigencia de sesión, segundo factor, revocación) y exigir un **contrato del proveedor comprobado y documentado** antes de fijar la solución definitiva (§7.1) | Dar por supuestas capacidades del proveedor (descartado) |
 | D4-11 | **Integración continua** en GitHub Actions: se propone como mejora, **sin bloquear 5A** si existen verificaciones equivalentes ejecutables en la sesión (§9.7) | Solo verificación manual por sesión |
 
 ---
@@ -251,7 +251,7 @@ Correo transaccional solo para invitaciones y recuperación, **sin datos de juga
 
 ## 7. Autenticación, autorización y aislamiento
 
-### 7.1 Identidad y los cuatro mecanismos de autenticación [PROP; D4-10 pendiente]
+### 7.1 Identidad y los cuatro mecanismos de autenticación [D4-10 aprobada **solo** como contrato provisional de desarrollo (§12.0); la solución definitiva sigue pendiente]
 
 Cuentas **solo por invitación** (autorregistro deshabilitado en el proveedor **y** rechazado en la base; RF-ACC-01). **2FA (TOTP)** obligatorio para dueño y organizador; opcional y recomendado para editor y delegado (RF-ACC-10, Q-39 B); la política efectiva considera **todos los roles de la cuenta**. Capa de identidad aislada (`app.identity`) para poder cambiar de proveedor.
 
@@ -266,7 +266,7 @@ Cuentas **solo por invitación** (autorregistro deshabilitado en el proveedor **
 
 Reglas comunes: **ninguna decisión usa afirmaciones del cliente** (cabeceras, cuerpo, indicadores de 2FA, roles); los roles no viajan en el token; el alta de dueño/organizador no es efectiva hasta enrolar el segundo factor; desactivar o cambiar el segundo factor es una operación sensible.
 
-**Solución definitiva condicionada (D4-10):** depende de un **contrato del proveedor de autenticación comprobado y documentado** (algoritmo y rotación de claves, *claims* de nivel de garantía y método con hora, comportamiento ante cierre de sesión y cambio de contraseña, duración de tokens, cómo consultar una sesión). Hasta entonces, el desarrollo usa un **contrato de desarrollo** definido por el proyecto con un emisor solo de desarrollo (§10.1); **el comportamiento real del proveedor se verifica antes de seleccionarlo y no se asume**.
+**Alcance de la aprobación de D4-10 (2026-12-03):** únicamente una interfaz de autenticación **para desarrollo, con datos y tokens sintéticos**; el emisor de tokens de desarrollo **no se usa jamás en entornos públicos ni de producción**. **Solución definitiva condicionada:** depende de un **contrato del proveedor de autenticación comprobado y documentado** (algoritmo y rotación de claves, *claims* de nivel de garantía y método con hora, comportamiento ante cierre de sesión y cambio de contraseña, duración de tokens, cómo consultar una sesión). Hasta entonces, el desarrollo usa un **contrato de desarrollo** definido por el proyecto con un emisor solo de desarrollo (§10.1); **el comportamiento real del proveedor se verifica antes de seleccionarlo y no se asume**.
 
 ### 7.2 Autorización (ADR-02.C como borrador)
 
@@ -392,7 +392,7 @@ Se propone integración continua en GitHub Actions (pgTAP, pruebas unitarias, E2
 
 **Recomendación técnica [PROP]:** desarrollar íntegramente sobre **D** (§10.1) durante la Fase 5; mantener **A** como línea preliminar para staging/piloto y **B/C** como alternativas; decidir con **ADR-01/ADR-10**, P8, RNF-12 y PEND-JUR **antes** de crear cuentas. **Criterios de pausa y límites** de P3-A (integridad, vigencia de permisos, captura offline y sincronización segura, consulta con fecha de actualización, errores y recuperación) se evalúan **antes de seleccionar**; las pausas se mitigan primero con medidas gratuitas documentadas.
 
-### 10.1 Entorno de desarrollo propuesto (D4-02; **solo documentado, no creado**)
+### 10.1 Entorno de desarrollo (D4-02 aprobada con alcance limitado, §12.0; **solo documentado: no se ha ejecutado ninguna instalación ni creado ningún script**)
 
 **Comprobado en la sesión del 2026-12-03 (solo lectura):** Ubuntu 24.04; Node 22, pnpm, bun, Python y `psql` (cliente) disponibles; **Docker sin demonio** (contenedores no viables); **Postgres 16 y pgTAP 1.3.2 disponibles en el repositorio de paquetes** y accesibles; registros de npm y PyPI accesibles; **descargas desde las páginas de lanzamientos de GitHub bloqueadas (403)**, por lo que no se puede contar con binarios publicados allí (p. ej. herramientas locales de proveedores); Chromium y Playwright preinstalados. El contenedor es **efímero**: todo debe reconstruirse desde el repositorio.
 
@@ -431,14 +431,27 @@ Se propone integración continua en GitHub Actions (pgTAP, pruebas unitarias, E2
 
 ## 12. Decisiones pendientes
 
-### 12.1 Técnicas (**todas propuestas; ninguna aprobada**)
+### 12.0 Aprobaciones del 2026-12-03 (alcance limitado a la preparación técnica del módulo 5A) [CONF]
+
+**Fuente.** Mensaje «APROBACIÓN DE DECISIONES TÉCNICAS MÍNIMAS» (consta en la conversación, no en archivos del repositorio): el responsable aprueba expresamente cuatro decisiones de la Fase 4, **limitadas a la preparación técnica del primer módulo 5A**. **No autorizan iniciar 5A, la Fase 5 ni código oficial.**
+
+| ID | Aprobado (texto del responsable, resumido) | Límites expresos |
+|---|---|---|
+| **D4-01** Arquitectura base | La arquitectura propuesta, con **PostgreSQL como autoridad de persistencia, invariantes y permisos** y una **capa servidora mínima** para operaciones privilegiadas | **No se selecciona** proveedor de infraestructura ni tecnología definitiva de esa capa. La estructura del repositorio (§3.2) es andamiaje de preparación; el reparto de las reglas deportivas (`packages/domain`) depende de **D4-03, que sigue pendiente** |
+| **D4-02** Entorno de desarrollo | Desarrollo **reproducible en Claude Code Cloud y GitHub**, **sin depender de Docker ni de instalaciones en la computadora del responsable**; **PostgreSQL 16 y pgTAP cuando estén disponibles en el entorno**, con scripts reproducibles y herramientas de desarrollo locales a la sesión | **No se autorizan** cuentas, servicios externos ni gastos. Hasta ahora **no se ejecutó ninguna instalación ni se creó ningún script**. La pasarela de desarrollo se entiende como herramienta de desarrollo local a la sesión [INF; a confirmar al autorizar 5A]. El CI (D4-11), el staging y las pruebas en dispositivos reales siguen pendientes |
+| **D4-04** Frontend | **TypeScript, Vite y Preact**, con componentes accesibles y estilos propios basados en la dirección visual premium de la Fase 3 | **No** cambia requisitos funcionales ni incorpora características fuera del MVP; la marca provisional sigue aislada (D3-10); los escudos siguen fuera del MVP |
+| **D4-10** Contrato de autenticación | **Exclusivamente** una interfaz de autenticación **para desarrollo, con datos y tokens sintéticos** | La **autenticación real, la vigencia de sesiones, el segundo factor y la revocación siguen pendientes de validación con el proveedor definitivo**. **Prohibido** usar el emisor de tokens de desarrollo en entornos públicos o de producción. **No se declara verificada la seguridad real del sistema** |
+
+**Condiciones vigentes.** Q-20, PEND-JUR, D3-10, P8 y RNF-12 **mantienen su estado actual**; **no se aprueban las demás decisiones D4** (**D4-03, D4-05, D4-06, D4-07, D4-08, D4-09 y D4-11 siguen abiertas**); no se seleccionan proveedores; no se crean servicios ni gastos; no se usan datos personales reales.
+
+### 12.1 Técnicas (**D4-01, D4-02, D4-04 y D4-10 aprobadas con alcance limitado el 2026-12-03; las demás, propuestas**)
 
 | ID | Decisión | Necesaria antes de | Recomendación [PROP] |
 |---|---|---|---|
-| D4-01 | Arquitectura candidata «Postgres primero con servidor mínimo» y estructura del repositorio (§3) | **5A** | Aprobar |
-| D4-02 | Entorno de desarrollo en Claude Code Cloud sin Docker, con PostgreSQL y pgTAP por paquetes y pasarela de desarrollo (§10.1) | **5A** | Aprobar |
-| D4-04 | Stack de frontend (TypeScript + Vite + Preact + CSS con tokens) | **5A** | Aprobar |
-| D4-10 | Contrato de autenticación: M1–M4 separados y contrato del proveedor comprobado (§7.1). **Para 5A basta el contrato de desarrollo**; la solución definitiva se decide con el proveedor | **5A** (alcance de desarrollo); definitiva antes de seleccionar proveedor | Aprobar el alcance de desarrollo |
+| D4-01 | Arquitectura candidata «Postgres primero con servidor mínimo» y estructura del repositorio (§3) | **5A** | **APROBADA (alcance limitado; §12.0)** |
+| D4-02 | Entorno de desarrollo en Claude Code Cloud sin Docker, con PostgreSQL y pgTAP por paquetes y pasarela de desarrollo (§10.1) | **5A** | **APROBADA (alcance limitado; §12.0)** |
+| D4-04 | Stack de frontend (TypeScript + Vite + Preact + CSS con tokens) | **5A** | **APROBADA (alcance limitado; §12.0)** |
+| D4-10 | Contrato de autenticación: M1–M4 separados y contrato del proveedor comprobado (§7.1). **Para 5A basta el contrato de desarrollo**; la solución definitiva se decide con el proveedor | **5A** (alcance de desarrollo); definitiva antes de seleccionar proveedor | **APROBADA solo para desarrollo (§12.0)** |
 | D4-03 | Reglas deportivas: híbrido acotado (§5.3) frente a SQL o doble implementación | **5D** | Híbrido acotado |
 | D4-05 | Estrategia de sincronización (ADR-05): lote contiguo por partido | **5E** | Lote contiguo con idempotencia |
 | D4-06 | Lectura pública: caché + sondeo, sin tiempo real (ADR-06/07) | **5F** | Aprobar; fijar TTL y sondeo tras medir |
@@ -479,11 +492,17 @@ Cada módulo requiere su **autorización específica** (plan vigente); orden pro
 
 ## 14. Bloqueadores verdaderos para la Fase 5
 
-**Para empezar el módulo 5A (desarrollo en Claude Code Cloud, sintético, costo $0):**
-1. **Autorización nominal de la Fase 5** (y de cada módulo) por el responsable.
-2. **Aprobación expresa de D4-01, D4-02, D4-04 y D4-10 (alcance de desarrollo)**, o de este diseño técnico en su conjunto (cierre de la Fase 4, acto separado).
+**Decisiones técnicas para 5A: aprobadas con alcance limitado el 2026-12-03 (D4-01, D4-02, D4-04 y D4-10; §12.0).** Siguen abiertas, y **no bloquean 5A**, las demás D4.
 
-**No bloquean 5A:** D4-11 (hay verificaciones equivalentes en la sesión, §9.7); D4-03, D4-05, D4-06, D4-08, D4-09; la preparación del entorno por script aprobado (puede hacerse por sesión); D3-10 (desarrollo privado); RNF-02, RF-PUB-09, rendimiento y licencias tipográficas (se verifican en la implementación).
+**Requisitos formales que faltan para autorizar el inicio de 5A (desarrollo en Claude Code Cloud, sintético, costo $0):**
+1. **Autorización nominal del módulo 5A** (y de la Fase 5), con su alcance exacto; el plan vigente exige una autorización propia por módulo.
+2. **Levantamiento expreso de la restricción del «Alcance general»** de `aprobaciones.md` («sin código, sin migraciones, sin instalación de dependencias») para el alcance de 5A, como se hizo de forma acotada con el prototipo.
+3. **Decisión del responsable sobre el estado de la Fase 4:** su **cierre documental condicionado** (acto separado) o una decisión expresa que permita iniciar 5A con la Fase 4 en desarrollo.
+4. **Autorización expresa de las instalaciones del entorno** (paquetes del sistema y dependencias de npm) y de la creación de los scripts de `dev/`, solo en la sesión y sin cuentas ni servicios; confirmar que la pasarela de desarrollo queda comprendida.
+5. **Lugar del código oficial** (rama y ruta en el repositorio) y norma de versionado de 5A: cada commit o push requiere su autorización.
+6. **Alcance y salida de 5A:** qué incluye (repositorio, entorno, esquema base, identidad por invitación, 2FA y sesión **con la interfaz de desarrollo**), qué excluye (jugadores por Q-20, reglas deportivas por D4-03, proveedores, datos reales) y las pruebas de salida (§13).
+
+**No bloquean 5A:** D4-11 (hay verificaciones equivalentes en la sesión, §9.7); D4-03, D4-05, D4-06, D4-07, D4-08 y D4-09; un script de preparación del entorno (requiere autorización; puede hacerse por sesión); D3-10 (desarrollo privado); RNF-02, RF-PUB-09, rendimiento y licencias tipográficas (se verifican en la implementación).
 
 **Para módulos posteriores:** D4-08, D4-09 y Q-42 → 5C; D4-03 y Q-10 → 5D; D4-05 y Q-21/30/42/43 → 5E; D4-06 y Q-22/27/28/29 → 5F; **Q-20 → jugadores, plantillas, eventos con jugador y vistas públicas de jugador**.
 

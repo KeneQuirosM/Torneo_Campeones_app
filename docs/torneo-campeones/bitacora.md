@@ -1,5 +1,13 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-03 — Fase 4 (diseño técnico): decisiones técnicas mínimas D4-01, D4-02, D4-04 y D4-10
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — APROBACIÓN DE DECISIONES TÉCNICAS MÍNIMAS» (consta en la conversación, no en archivos del repositorio).
+- **Aprobadas (alcance limitado a la preparación técnica de 5A):** D4-01 (PostgreSQL como autoridad de persistencia, invariantes y permisos; capa servidora mínima para operaciones privilegiadas; sin seleccionar proveedor ni tecnología definitiva), D4-02 (desarrollo reproducible en Claude Code Cloud y GitHub sin Docker ni instalaciones en la computadora del responsable; PostgreSQL 16 y pgTAP cuando estén disponibles; sin cuentas, servicios externos ni gastos), D4-04 (TypeScript, Vite y Preact; componentes accesibles; estilos propios de la dirección premium; sin cambiar requisitos) y D4-10 (solo interfaz de autenticación para desarrollo con datos y tokens sintéticos; prohibido el emisor de desarrollo en entornos públicos o de producción).
+- **Abiertas:** D4-03, D4-05, D4-06, D4-07, D4-08, D4-09 y D4-11; autenticación real, sesiones, segundo factor y revocación pendientes del proveedor definitivo; Q-20, PEND-JUR, D3-10, P8 y RNF-12 en sus estados.
+- **Registrado en:** `04-diseno-tecnico.md` §12.0, §12.1 y §14 (requisitos formales pendientes para autorizar 5A).
+- **No implica:** inicio de 5A o de la Fase 5, código oficial, cierre de la Fase 4, seguridad real verificada, proveedores, cuentas, servicios, gastos ni datos reales. Versionado: pendiente (sin commit, push, PR ni merge). Último commit: `29c0bf0eefdd71f516fce7278eb506528dde3065`.
+
 ## 2026-12-03 — Fase 4 (diseño técnico): autorización nominal y borrador
 
 - **Fuente:** mensajes «TORNEO DE CAMPEONES — AUTORIZACIÓN NOMINAL DE FASE 4» y «REGISTRO DE FASE 4 Y REVISIÓN TÉCNICA FOCALIZADA» (constan en la conversación, no en archivos del repositorio).
