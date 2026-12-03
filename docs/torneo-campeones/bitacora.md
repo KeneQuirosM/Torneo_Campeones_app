@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-03 — Fase 4 (diseño técnico): autorización nominal y borrador
+
+- **Fuente:** mensajes «TORNEO DE CAMPEONES — AUTORIZACIÓN NOMINAL DE FASE 4» y «REGISTRO DE FASE 4 Y REVISIÓN TÉCNICA FOCALIZADA» (constan en la conversación, no en archivos del repositorio).
+- **Autorizado:** inicio de la Fase 4 — Diseño técnico, exclusivamente para analizar, diseñar y documentar la implementación del MVP aprobado. **No** autoriza la Fase 5 ni programar la aplicación oficial.
+- **Preparado:** `docs/torneo-campeones/04-diseno-tecnico.md` (borrador **sin aprobar**, sin seguimiento en Git): puertas heredadas, arquitectura, frontend y componentes, API, modelo de datos preliminar (campos de jugador reservados por Q-20), autenticación y permisos, offline y sincronización, pruebas, infraestructura de costo $0 sin selección de proveedor, riesgos, decisiones D4 y plan por módulos 5A–5G.
+- **Revisión técnica focalizada y ajustes al borrador:** reglas deportivas (SQL frente a híbrido), autenticación reforzada, entorno de desarrollo en Claude Code Cloud y GitHub, frontera de confianza sin servidor propio. Por el mensaje «AJUSTES FINALES AL BORRADOR TÉCNICO DE FASE 4» se actualizó `04-diseno-tecnico.md`: servidor mínimo para operaciones privilegiadas (sin elegir proveedor), entorno sin Docker con PostgreSQL y pgTAP por paquetes y pasarela de desarrollo (**solo documentado; sin instalaciones ni scripts**), híbrido acotado para reglas deportivas, cuatro mecanismos de autenticación separados sin afirmar validación de firmas por PostgreSQL ni revocación inmediata de sesiones, pruebas de seguridad, credenciales públicas y de servicio, pruebas en dispositivos reales sujetas a un entorno autorizado, y D4-10 y D4-11 como propuestas. **Ninguna decisión D4 aprobada.**
+- **Condiciones vigentes:** Q-20 antes de aprobar el modelo de datos de jugadores y las vistas públicas; PEND-JUR; D3-10 abierta; P8 y RNF-12 antes de cuentas, servicios o datos reales; escudos fuera del MVP; RNF-02 y RF-PUB-09 en implementación.
+- **Estado:** Fase 3 cerrada con condiciones; **Fase 4 en desarrollo, sin aprobación**; Fase 5 no iniciada. No implica decisiones D4 aprobadas, proveedores, cuentas, servicios, gastos ni datos reales. Versionado: pendiente (sin commit, push, PR ni merge). Último commit: `90c0285b680abd7bcd84a5b2350fbe79003e56a5`.
+
 ## 2026-12-02 — Fase 3 (UX/UI): cierre documental condicionado
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — APROBACIÓN FORMAL DEL CIERRE CONDICIONADO DE FASE 3» (consta en la conversación, no en archivos del repositorio).

@@ -1,0 +1,494 @@
+# Fase 4 — Diseño técnico de Torneo de Campeones (borrador documental)
+
+> **Estado: BORRADOR EN DESARROLLO. NO APROBADO.** Fase 4 autorizada nominalmente el 2026-12-03 (mensaje «AUTORIZACIÓN NOMINAL DE FASE 4»; el registro en `aprobaciones.md` y `bitacora.md` está **pendiente de autorización**). Alcance: analizar, diseñar y documentar la implementación del MVP aprobado. **No autoriza la Fase 5, no crea código oficial, cuentas, bases de datos, despliegues, servicios ni gastos, y no usa datos personales reales.**
+> **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `90c0285b680abd7bcd84a5b2350fbe79003e56a5`. Fases 0 a 3 cerradas documentalmente con sus condiciones. Este archivo **no modifica** `00`, `01`, `02`, `03`, `prototipo/` ni los wireframes.
+> **Revisión 2026-12-03:** incorpora las correcciones de la revisión técnica focalizada (servidor mínimo, entorno de desarrollo sin Docker, reglas deportivas híbridas acotadas, separación de los cuatro mecanismos de autenticación, pruebas de seguridad y de dispositivos, D4-10 y D4-11). **Ninguna decisión D4 está aprobada.**
+> **Qué NO es:** no es la aprobación definitiva de ADR-01, ADR-10 ni de ningún ADR; no selecciona proveedor ni región; no declara cumplido ningún requisito técnico (RNF-02, RF-PUB-09, RNF-12, P8…); no resuelve Q-20, PEND-JUR ni D3-10. Los diseños premium y los wireframes son **referencias**, no código.
+
+## 0. Cómo leer este documento
+
+| Etiqueta | Significado |
+|---|---|
+| **[CONF]** / **[DOC]** | Decisión confirmada o dato documentado en `01`, `02` o `aprobaciones.md` (se cita la fuente). |
+| **[PROP]** | Propuesta de este borrador; **no es decisión** hasta que el responsable la apruebe (se numeran D4-xx, §12). |
+| **[PEND]** | Pendiente de decisión, evidencia o verificación. Nada marcado [PEND] se da por cumplido. |
+| **[VERIF]** | Se comprobará con pruebas durante la implementación; **ninguna prueba se ha ejecutado**. |
+
+Los datos de proveedores (precios, límites, términos) provienen de `02` §25 (fuentes del 2026-11-22) y **deben reverificarse con fuentes oficiales antes de seleccionar** (P3-A, RNF-12).
+
+---
+
+## 1. Puertas heredadas que afectan las decisiones técnicas
+
+| Puerta o condición | Efecto técnico en este diseño | Cuándo se resuelve |
+|---|---|---|
+| **Q-20** (campos públicos de jugador y edad de corte) [CONF: pendiente] | **No se diseñan ni aprueban** campos de jugador ni vistas públicas de jugador. Tabla `jugador` y proyecciones de goleadores/plantillas quedan **reservadas** (§6.4). Los menores siguen como «Jugador n.º» (PRV-02/04). | Antes de aprobar el modelo de datos de jugadores y las vistas públicas (condición de la aprobación de Fase 3) |
+| **PEND-JUR**, PRV-13/15/17/18 | Ningún dato real; datos sintéticos; sin edad de corte, plazos ni ubicación definitiva de datos. | Antes de datos reales / contratar / lanzar |
+| **P8** y **RNF-12** (simplificación del 2026-12-01) | Desarrollo **solo local, sintético, a costo $0**. Designación administrativa y confirmación del costo/límite de gasto son **puerta previa** a crear cuentas de la organización, contratar, comprar dominio o usar datos/usuarios reales. | Antes de cualquier cuenta o servicio |
+| **ADR-01 / ADR-10** sin selección ni región | Se diseña **portable** (Postgres estándar + capa de identidad aislada). Ninguna decisión de este documento depende de un proveedor. | Antes de contratar o desplegar |
+| **ADR-02.C y ADR-09.C** siguen como **propuesta** (BL4F-05) | El diseño de permisos y auditoría (§7) implementa las capacidades de `02` como **borrador**; no se vuelven definitivos aquí. | Antes del módulo 5C |
+| **DR4F-3 a DR4F-7**, DR14-x (identidades de servicio, tareas, pipelines, restauraciones, custodia) | No se crean identidades de servicio, tareas programadas multitorneo ni pipelines en la nube. **P6-B**: identidades de servicio acotadas a un torneo; multitorneo solo con autorización controlada, temporal y auditada. | Antes de implementar tareas/pipelines (BL4F-11, BL4F-12) |
+| **P5-A**: recuperación real solo en entorno nuevo y aislado, con acceso cerrado hasta validar integridad, permisos, revocaciones y anonimizaciones | El diseño de respaldos (§9.5) prevé reaplicar revocaciones/anonimizaciones (BK-13) antes de abrir el acceso. | Diseño de restauración, antes del piloto |
+| **D-2 / RF-ACC-07** (revocación ≤ 60 s) con **excepción DR4F-8/A** | La evidencia empírica se obtiene **antes del piloto**; el diseño lee los permisos de la base en cada operación (§7.1, M4); que las **sesiones** dejen de aceptarse a tiempo **no está demostrado** y depende de un mecanismo a decidir (§7.4). | Antes del piloto con usuarios reales |
+| **RNF-02, RF-PUB-09**, rendimiento, licencias tipográficas, dispositivos | Se verifican **durante la implementación** (§9). | Fase 5 y piloto |
+| **D3-10** abierta | Logo y recursos de Stitch **provisionales**: no se incorporan a un entorno público ni a una publicación hasta acreditar titularidad/licencia. En desarrollo privado se usa un **marcador de posición** reemplazable (§4.3). | Antes de cualquier uso público |
+| **Escudos de equipos fuera del MVP** (RF-EQP-04) | Sin subida ni almacenamiento de imágenes; avatar por iniciales y colores con espacio reservado. | — |
+| Q-21, 22, 23, 26–31, 33, 40–43, Q-10, Q-13 (COND) | Se asumen los **valores por defecto recomendados en `01`** solo como hipótesis de diseño; ninguno se da por decidido (§12.2). | Según su plazo (`01` §13.8) |
+
+---
+
+## 2. Decisiones técnicas propuestas (resumen)
+
+Todas son **[PROP]** y requieren aprobación (detalle en §12.1).
+
+| ID | Propuesta | Alternativas descartadas por ahora |
+|---|---|---|
+| D4-01 | **Arquitectura candidata «Postgres primero con servidor mínimo»**: invariantes, permisos, transiciones y atomicidad en la base (funciones SQL + RLS + restricciones); cliente PWA estático; **servidor mínimo para operaciones privilegiadas** (credenciales de servicio) **sin reglas de permiso**. No se elige proveedor ni tecnología definitiva del servidor | Servidor de aplicación con reglas de negocio (más código y superficie); «sin servidor propio» (inexacto: las operaciones privilegiadas lo exigen) |
+| D4-02 | **Entorno de desarrollo en Claude Code Cloud, sin Docker**: PostgreSQL y pgTAP desde paquetes del entorno, **pasarela de desarrollo** y emisor de tokens solo de desarrollo, todo por scripts versionables (§10.1); nada en la computadora del responsable. **Solo documentado: no se ejecutó ninguna instalación ni se creó ningún script** | Contenedores (la sesión no tiene demonio de Docker); desarrollar contra servicios gestionados (exigiría cuentas, P8 y RNF-12) |
+| D4-03 | **Reglas deportivas: híbrido acotado (alternativa preferida; D4-03 sigue pendiente)**: TypeScript para generar el calendario y calcular la clasificación; PostgreSQL para invariantes, permisos, transiciones y atomicidad; **una implementación autoritativa por algoritmo**; pruebas que detectan discrepancias entre cálculos y datos persistidos (§5.3) | Todo en SQL (A); doble implementación con prueba de equivalencia (C) |
+| D4-04 | **Frontend**: TypeScript + Vite + Preact, CSS propio con variables (tokens) y componentes propios; sin biblioteca visual pesada | Frameworks más grandes; Tailwind como dependencia obligatoria |
+| D4-05 | **Sincronización**: envío por **lote contiguo por partido**, aplicado operación por operación con idempotencia en servidor (ADR-05 opción B) | Una petición por operación (A); sesión con manifiesto y cursor (C) |
+| D4-06 | **Lectura pública**: proyecciones con lista blanca por torneo, caché de borde con TTL corto y **sondeo** del cliente (ADR-06 ALT-A, ADR-07 ALT-A); sin tiempo real | Suscripciones en tiempo real (fuera del MVP) |
+| D4-07 | **Infraestructura**: no se selecciona; se mantiene como línea preliminar la configuración CFG-C3 (hosting estático + Postgres gestionado gratuito) y se evalúan alternativas (§10) | — |
+| D4-10 | **Contrato de autenticación**: separar cuatro mecanismos (autenticidad del token, vigencia de sesión, segundo factor, revocación) y exigir un **contrato del proveedor comprobado y documentado** antes de fijar la solución definitiva (§7.1) | Dar por supuestas capacidades del proveedor (descartado) |
+| D4-11 | **Integración continua** en GitHub Actions: se propone como mejora, **sin bloquear 5A** si existen verificaciones equivalentes ejecutables en la sesión (§9.7) | Solo verificación manual por sesión |
+
+---
+
+## 3. Arquitectura propuesta
+
+### 3.1 Vista general (zonas de `02` §5.1)
+
+```
+Z0 Dispositivo           Z1 Borde público        Z2 Aplicación                    Z3 Datos                  Z4 Auxiliares
+┌───────────────┐        ┌──────────────┐       ┌───────────────────────────┐    ┌─────────────────────┐   ┌───────────────┐
+│ PWA (Preact)  │─GET──▶ │ CDN + caché  │─────▶ │ Pasarela HTTP (valida     │    │ PostgreSQL          │   │ Correo SMTP   │
+│  · shell SW   │        │ solo         │       │ el token y fija claims)   │──▶ │  · funciones (RPC)  │   │ (sin datos de │
+│  · IndexedDB  │        │ proyecciones │       │  [candidata: ver §5.1]    │    │  · RLS + restricc.  │   │  jugadores)   │
+│  · cola ops   │─RPC──────────────────────────▶│                           │    │  · auditoría        │   │ Monitoreo     │
+└───────────────┘  (token con 2FA)              ├───────────────────────────┤    │    append-only      │   │ (sin datos    │
+  solo credenciales PÚBLICAS                    │ Servidor mínimo           │──▶ │  · proyecciones     │   │  personales)  │
+                                                │ (credenciales de SERVICIO)│    └──────────┬──────────┘   └───────────────┘
+                                                │ cuentas · correo ·        │               └─ respaldos cifrados (fuera del proveedor de datos)
+                                                │ proyecciones · tareas     │
+                                                └───────────────────────────┘
+```
+
+**Servidor mínimo [PROP]:** única pieza que posee credenciales de servicio; ejecuta solo las operaciones que las exigen (crear cuenta al aceptar una invitación, enviar correo, regenerar proyecciones —incluido el cálculo de la clasificación—, caché de borde y tareas autorizadas). **No decide permisos**: invoca funciones de la base con un rol de base de datos limitado y acotado a un torneo (P6-B). **No se elige proveedor ni tecnología definitiva** (funciones de borde, proceso propio u otro).
+
+Reglas [CONF de `02`]: la autorización definitiva se comprueba **en servidor y en base de datos** (RT-02, RT-13); **lo local nunca es público** (OFF-15); el cliente **no escribe directo en tablas** (NE-1); credenciales privilegiadas solo del lado servidor (RT-09).
+
+### 3.2 Estructura del proyecto [PROP]
+
+```
+/                       (monorepo con pnpm workspaces; un solo repositorio)
+├─ apps/web/            PWA pública + panel (rutas separadas; carga diferida del panel)
+├─ packages/ui/         tokens + componentes del sistema visual premium (§4)
+├─ packages/client/     tipos generados del esquema, cliente RPC, validación (zod), cola offline
+├─ packages/domain/     TypeScript puro y sin dependencias: generación del calendario y clasificación (§5.3)
+├─ apps/server-min/     servidor mínimo para operaciones privilegiadas (tecnología sin definir; §3.1)
+├─ dev/                 [propuesto, no creado] pasarela y emisor de tokens de desarrollo, scripts de preparación del entorno (§10.1)
+├─ db/
+│  ├─ migrations/       SQL versionado (reversible según el caso, RNF-16)
+│  ├─ policies/         RLS y permisos por rol (un archivo por tabla)
+│  ├─ functions/        operaciones atómicas y reglas deportivas
+│  ├─ seeds/            datos 100 % sintéticos (RNF: sin datos reales)
+│  └─ tests/            pgTAP: matriz rol × tabla × operación, invariantes, reglas, fixtures
+├─ e2e/                 Playwright (flujos, offline, accesibilidad, rendimiento)
+├─ scripts/             utilidades locales (sin secretos)
+└─ docs/                documentación existente (no se mueve)
+```
+
+Dependencias permitidas: `apps/web → packages/ui, packages/client, packages/domain` (solo para vistas previas); `apps/server-min → packages/domain`; `packages/client → (tipos del esquema)`; **`packages/ui` no depende de datos**; `packages/domain` no depende de nada; `db/` no depende de nada del cliente; **`dev/` no se incluye en ningún artefacto de producción**. Los **recursos de marca** (logo) viven en un único módulo reemplazable (§4.3). `prototipo/` **no** se reutiliza como código.
+
+### 3.3 Módulos funcionales y dependencias
+
+| Módulo (plan de `aprobaciones.md`) | Contenido | Depende de |
+|---|---|---|
+| **5A** Infraestructura local y autenticación privada | Repositorio, entorno de desarrollo, esquema base, identidad por invitación, 2FA, sesión | D4-01, 02, 04, 10 (acotada al contrato de desarrollo) |
+| **5B** Torneos, equipos e inscripciones | Torneo (borrador→…), reglamento versionado, inscripciones, delegados | 5A |
+| **5C** Roles/RLS y administración de accesos | Roles, invitaciones, asignaciones, revocación, auditoría | 5A, ADR-02.C/09.C |
+| **5D** Calendario de liga y jornadas | Generación (círculo), vista previa, confirmación atómica, publicación por jornada | 5B, D4-03, Q-10 |
+| **5E** Captura y corrección de resultados | Estados del partido, marcador, eventos, operaciones, sincronización | 5C, 5D, D4-05, Q-21/30/42/43, **Q-20 para eventos con jugador** |
+| **5F** Tabla y calendario públicos | Clasificación, proyecciones, caché, vistas públicas | 5E, Q-22/27/28 |
+| **5G** PWA, red débil, E2E y piloto | Instalación, offline, rendimiento, accesibilidad, piloto | todas |
+
+---
+
+## 4. Frontend y sistema visual
+
+### 4.1 Estrategia
+
+- **PWA estática** con rutas públicas (`/`, `/torneos`, `/torneo/:id/posiciones`, `/partido/:id`, `/instalar`) y panel (`/admin/*`) cargado de forma diferida; **ruta estable y compartible** (RF-PUB-05) y **404 idéntico** para recursos no visibles (RF-PUB-01/04).
+- **Service worker (Workbox)**: precache del *shell*; caché de lectura de proyecciones públicas con **«Actualizado a las hh:mm»** tomado del propio documento; **no se depende de Background Sync** (iOS) (OFF-05).
+- Estado: datos del servidor en cliente ligero (sin biblioteca global de estado); formularios con validación compartida (zod) **y** validación definitiva en la base.
+- Localización **es-CR**, `America/Costa_Rica`, **dd/mm/aaaa** y 24 h, sin excepciones de año (D3-04); utilidades de fecha únicas.
+
+### 4.2 Componentes reutilizables (de `03` §3.7–§3.9) [PROP]
+
+Todos accesibles por teclado, con foco visible, objetivos ≥ 44 px y **texto/ícono además del color**.
+
+| Componente | Variantes / notas |
+|---|---|
+| `Tokens` (CSS) | Navy `#021943`, oro `#FFD701`, blanco `#FCFEFE`, violeta `#7C5CFF`, naranja `#FF8A3D`, verde `#7EE2A8`; radios, sombras discretas; **dos densidades**: *pública* (profundidad, degradados) y *administrativa* (superficies planas) |
+| `Button`, `IconButton` | primaria (oro, una por vista), contorno, peligro |
+| `Chip` de estado | En juego (naranja), Confirmado (verde), Programado, Finalizado, Borrador, Sin editor… |
+| `OperationChip` | **cinco estados** pendiente / enviando / confirmada / en conflicto / rechazada + resumen por partido (OFF-04) |
+| `Card` / `Panel` | vidrio (público) y sobria (admin) |
+| `TeamAvatar` | **iniciales + colores**; ranura `escudo` reservada **sin lógica de carga** |
+| `ScoreHero`, `MatchRow` | marcador protagonista; sin cronología ni tiempo real |
+| `StandingsTable` | `scope`, `abbr`, orden dado por el servidor; líder con texto «Líder» |
+| `Field` | editable / **bloqueado** (punteado + candado) / **fijo** (chip «Fijo»); error junto al campo; ayuda |
+| `FormErrorSummary`, `Banner` | resumen «Revise n campos»; info/aviso/error con ícono |
+| `NavBottom` (público y admin) | píldora flotante; **destinos según rol/permisos**; no oculta contenido ni foco |
+| `AppBar`, `Segmented`, `Dialog`, `Skeleton`, `Toast` (región viva) | `Dialog` para revocaciones con efecto explicado |
+| `OfflineBanner`, `UpdatedAt` | estados de §7 de `03` |
+| `Icon` | **un único conjunto de íconos** con licencia verificada, sprite SVG local (sustituye los glifos provisionales) [PEND: elegir y verificar licencia] |
+
+### 4.3 Marca provisional (D3-10)
+
+Módulo `brand/` con **un marcador de posición** (iniciales «TC») y el logo provisional **solo en el entorno privado**; ningún build público lo incluye hasta acreditar derechos. Tipografías **autoalojadas** (subconjunto latino, `font-display: swap`) con **licencias verificadas antes de implementarlas** (D3-03).
+
+---
+
+## 5. Backend y API
+
+### 5.1 Estrategia
+
+- **Operaciones ordinarias sin lógica servidora propia:** el cliente llama a **funciones SQL (RPC)** a través de una **pasarela HTTP** que valida el token (§7.1); **cada operación que modifica** es una función que **autoriza y aplica en la misma transacción** (RT-13) y **registra la auditoría**. La pasarela puede ser un componente gestionado del proveedor o uno propio mínimo: **no se decide**.
+- **Lecturas administrativas** vía vistas/funciones con RLS; **lecturas públicas** solo vía proyecciones de lista blanca (§5.4).
+- **Servidor mínimo** (§3.1) únicamente para lo que exige **credenciales de servicio**: crear cuentas al aceptar invitaciones, enviar correo, regenerar proyecciones públicas y tareas autorizadas; **sin reglas de permiso ni de negocio propias**: llama a funciones de la base con un rol limitado.
+- **Credenciales públicas frente a credenciales de servicio:** el cliente solo conoce la URL y la clave **pública**; las credenciales de servicio **nunca** llegan al navegador, a la cola local ni a un repositorio (RT-09) y se separan por entorno y por alcance (§7.6).
+- Contrato de API **versionado** y probado **sin usar la interfaz** (RT-02). Los errores devuelven **códigos propios** (conflicto de aplicación, rechazo por permiso/asignación/validación), nunca detalles internos.
+
+### 5.2 Catálogo mínimo de operaciones (RPC)
+
+| Dominio | Operaciones (todas auditadas) |
+|---|---|
+| Acceso | `aceptar_invitacion`, `invitar`, `revocar`, `asignar_editor`, `designar_dueno` (autenticación reforzada) |
+| Torneo | `crear_torneo` (asigna organizador en la misma tx, RF-ACC-12), `editar_torneo`, `cambiar_estado_torneo`, `editar_reglamento` (antes de iniciar) |
+| Equipos | `inscribir_equipo`, `retirar_equipo`, `invitar_delegado` |
+| Calendario | `previsualizar_calendario` (no persiste), `confirmar_calendario` (todo o nada), `ajustar_partido`, `publicar_jornada` |
+| Partidos | `aplicar_operaciones(lote)` (captura), `corregir_partido`, `declarar_wo` (sujeto a Q-21) |
+| Lectura | `publico_*` (proyecciones), `panel_*` (por rol) |
+
+### 5.3 Reglas deportivas: híbrido acotado (alternativa preferida; D4-03 pendiente)
+
+**Reparto [PROP]:**
+
+| Responsabilidad | Dónde | Autoridad |
+|---|---|---|
+| **Generar el calendario** (método del círculo, descanso por impar, semilla, localías; RD-CAL-01/03/09) y **calcular la clasificación** con desempates (RD-TAB-02…08, incluido el enfrentamiento directo recalculado por subgrupos) | `packages/domain` (TypeScript puro). Se ejecuta en el cliente (solo vista previa) y en el servidor mínimo (cálculo que se persiste) | **Una implementación autoritativa por algoritmo**: la del paquete `domain` |
+| **Invariantes**, permisos, **transiciones de estado**, atomicidad, validación estructural del calendario y del resultado, conflicto de interés (RT-14) | PostgreSQL | La base **rechaza** lo inválido; **no genera** el calendario ni ordena la tabla |
+
+Flujo del calendario: `previsualizar` (cálculo en `domain`; no persiste) → `confirmar_calendario(filas, semilla, versión del algoritmo)`: la base **valida** cada propiedad estructural (cada pareja exactamente una vez por vuelta, un partido por equipo y jornada, n−1 o n jornadas según paridad, sin equipo contra sí mismo, todo del mismo torneo) y persiste **todo o nada** (RD-CAL-02).
+
+**Pruebas que detectan discrepancias [VERIF; ninguna ejecutada]:**
+1. Ejemplos de calendario para n = 2…16 y **propiedades** (generar → validar en la base: debe aceptar; mutar una fila → debe rechazar); misma semilla ⇒ mismo calendario.
+2. **Recálculo independiente en SQL** de los totales simples (PJ, G, E, P, GF, GC, DG, Pts) desde los partidos persistidos, **comparado** con la proyección guardada; cualquier diferencia falla la prueba.
+3. Ejemplos con empates múltiples, W.O. y enfrentamiento directo entre subgrupos para el **orden** (la base no lo recalcula: queda cubierto por los ejemplos; el orden ≠ integridad y los empates sin resolver se muestran como tales, RD-TAB-08).
+4. La proyección guarda un identificador de los partidos de origen (versión): una prueba verifica que no se publica una clasificación calculada sobre datos distintos de los persistidos.
+
+**Alternativas:** *(A)* todo en SQL (una sola capa, pero algoritmos difíciles de leer y probar en SQL); *(C)* doble implementación con prueba de equivalencia (mayor costo de mantenimiento). **Riesgo del híbrido:** parte del cálculo corre fuera de la base; se acota con la validación de la base y las pruebas anteriores. **ADR-08 no está seleccionado**; esta es una propuesta que requiere aprobación (D4-03, antes de 5D).
+
+### 5.4 Proyecciones públicas y caché (D4-06)
+
+- Esquema `publico` con **lista blanca de columnas** por torneo: torneo, jornadas **publicadas**, partidos visibles, resultados **confirmados**, tabla y reglamento (RF-PUB-04, RD-REG-05). **Goleadores, tarjetas y plantillas quedan fuera hasta resolver Q-20**; el detalle de partido mostraría solo marcador y estado hasta entonces.
+- Un **documento por torneo** (coherencia: tabla y resultados del mismo instante), regenerado por el servidor mínimo cuando una operación confirma un cambio; sello `generado_en`.
+- **Presupuesto de actualización** [PROP; RF-PUB-09 ≤ 60 s en p95 sin recargar más de una vez]: TTL de borde 20 s + sondeo del cliente 30 s con variación aleatoria, espera exponencial ante fallos y pausa con la pestaña oculta. **Sin Realtime** (500 lectores superan el límite gratuito y el tiempo real queda fuera del MVP). [VERIF en staging].
+- Contenido sensible a privacidad **no se sirve obsoleto** (PU-16); el retiro de un dato por revocación/anonimización debe regenerar la proyección.
+
+### 5.5 Correo y tareas
+
+Correo transaccional solo para invitaciones y recuperación, **sin datos de jugadores** (Z4); proveedor SMTP **sin seleccionar** (ADR-15; Resend o Brevo siguen siendo candidatos). Tareas programadas mínimas: vencimiento de invitaciones, regeneración de proyecciones y respaldos; **no se crean** hasta resolver DR14-x/P6-B.
+
+---
+
+## 6. Modelo de datos preliminar
+
+> **Preliminar y sin aprobar.** Los campos de **jugador** y todo lo que dependa de **Q-20** están **reservados** y **no se aprueban** (§6.4).
+
+### 6.1 Entidades
+
+**Globales:** `usuario` (perfil ligado a la identidad; estado), `rol_global` (dueño), `invitacion`, `auditoria_global`.
+**Por torneo** (todas con `torneo_id`; RT-08, RF-TOR-04):
+
+| Entidad | Campos principales (preliminares) | Relaciones / notas |
+|---|---|---|
+| `torneo` | id, nombre, temporada, descripcion?, estado (`borrador`·`publicado`·`en_curso`·`finalizado`·`archivado`), vueltas (1\|2), creado_por | `archivado` visible solo en consulta (Q-40 d) |
+| `reglamento_version` | torneo_id, version, puntos (3/1/0), criterios[] (orden), wo_activo, wo_marcador, motivo, actor, creado_en, vigente | versionado; cambios con torneo iniciado: Q-23 |
+| `inscripcion` (equipo en el torneo) | id, torneo_id, nombre, abreviatura, color_principal, color_secundario?, estado (`inscrito`·`retirado`) | **no existe equipo global en el MVP** (Q-37 B; vínculo diferido, RF-EQP-06); `(torneo_id, id)` único; abreviatura única por torneo; **sin imagen/escudo** |
+| `jornada` | id, torneo_id, numero, vuelta, estado (`borrador`·`publicada`) | |
+| `partido` | id, torneo_id, jornada_id, local_id, visita_id, fecha_hora?, sede?, estado (`programado`·`en_juego`·`finalizado`·`wo`·`suspendido`), marcador_local?, marcador_visita?, **version**, calendario_modificado | FKs **compuestas** `(torneo_id, …)`; marcador entero ≥ 0 (tope técnico propuesto 99); local ≠ visita |
+| `asignacion_editor` | partido_id, usuario_id, asignado_por, desde, hasta? | solo anexado; el editor no se autoasigna; sin conflicto de interés (RT-05/14) |
+| `rol_torneo` | usuario_id, torneo_id, rol (`organizador`·`editor`·`delegado`), inscripcion_id? (delegado), estado, origen | un delegado por equipo y torneo (RF-ACC-13); historial solo anexado |
+| `invitacion` | id, correo, rol, ámbito, invitador, vence_en (propuesta 7 días), usada_en?, estado | un solo uso; el ámbito nunca excede al del invitador |
+| `operacion_recibida` | **op_id (PK)**, torneo_id, partido_id, usuario_id, seq, tipo, estado (`aplicada`·`conflicto`·`rechazada`), motivo?, recibida_en | idempotencia (OFF-06) y metadatos mínimos (OFF-20); sin datos de jugadores |
+| `evento_partido` | id, torneo_id, partido_id, tipo (`gol`·`autogol`·`amarilla`·`roja`), inscripcion_id, minuto?, anulado, op_id, **jugador_id [reservado: Q-20]** | anular, no borrar (RD-EVT-05); `wo` no admite eventos |
+| `auditoria` | id, torneo_id?, actor, rol, accion, entidad, entidad_id, antes, despues, hora_servidor, origen | **solo anexado**; sin datos personales de menores (RF-AUD-04) |
+| `proyeccion_publica` | torneo_id, tipo, contenido, version, generado_en | solo lista blanca |
+| *(reservadas)* `jugador_inscripcion`, `autorizacion_publicacion` | ver §6.4 | **no se crean hasta resolver Q-20** |
+
+### 6.2 Relaciones clave
+
+`torneo 1—N reglamento_version, inscripcion, jornada, partido`; `jornada 1—N partido`; `partido N—1 inscripcion (local) y N—1 inscripcion (visita)`; `partido 1—N evento_partido, asignacion_editor`; `usuario 1—N rol_torneo`; todo `torneo_id` se **replica y se valida en cada clave foránea compuesta** para impedir referencias entre torneos (RT-08).
+
+### 6.3 Invariantes que aplica la base (no solo la aplicación; RNF-06)
+
+1. Toda referencia entre entidades de torneo resuelve al **mismo torneo**.
+2. Transiciones de estado solo por la **tabla de transiciones** (RD-RES-01); `wo` sin eventos.
+3. **Último dueño activo** protegido de forma atómica (RT-06); **nadie se concede roles a sí mismo** (RT-04).
+4. Resultado confirmado **no se pierde** por concurrencia ni reintento: **versión** por partido y `op_id` único (RD-RES-04/05).
+5. Auditoría y asignaciones de rol **solo se anexan** (RF-AUD-03, RF-ACC-11).
+6. Calendario: ningún equipo dos veces en la misma jornada (RD-CAL-06); confirmación **todo o nada** (RD-CAL-02).
+7. Los puntos 3/1/0 se leen del reglamento (única fuente; Q-33 A como hipótesis).
+
+### 6.4 Reservado por Q-20 (no aprobado)
+
+`jugador_inscripcion` (por inscripción; RD-JUG-01) y `autorizacion_publicacion` (metadatos; PRV-05) **no se diseñan en detalle**: no se fijan campos públicos nuevos ni edad de corte, y no hay proyecciones públicas de jugador. Se conservan los principios ya vigentes: sin fecha de nacimiento, documento, teléfono, correo, dirección ni foto; menores como «Jugador n.º»; el dato local **no** incluye nombres internos (PRV-11). **El módulo de plantillas, los eventos con jugador y los goleadores/tarjetas se difieren hasta resolver Q-20.** Mientras tanto 5B/5D/5E pueden avanzar sin jugadores (marcador, estados, calendario).
+
+---
+
+## 7. Autenticación, autorización y aislamiento
+
+### 7.1 Identidad y los cuatro mecanismos de autenticación [PROP; D4-10 pendiente]
+
+Cuentas **solo por invitación** (autorregistro deshabilitado en el proveedor **y** rechazado en la base; RF-ACC-01). **2FA (TOTP)** obligatorio para dueño y organizador; opcional y recomendado para editor y delegado (RF-ACC-10, Q-39 B); la política efectiva considera **todos los roles de la cuenta**. Capa de identidad aislada (`app.identity`) para poder cambiar de proveedor.
+
+**Cuatro mecanismos distintos, que no deben confundirse ni darse por supuestos:**
+
+| Mecanismo | Pregunta que responde | Quién lo verifica (diseño propuesto) | Qué **no** se afirma |
+|---|---|---|---|
+| **M1. Autenticidad del token** | ¿Lo emitió el proveedor y no está alterado ni vencido? | La **pasarela/servidor** valida firma, emisor, audiencia y expiración con el material que el proveedor publique, y entrega a la base los *claims* ya validados mediante ajustes de sesión de una conexión de confianza | **PostgreSQL no valida firmas por sí mismo.** La base solo confía en claims que lleguen por esa conexión de confianza y nunca en datos del cliente |
+| **M2. Vigencia de la sesión** | ¿La sesión sigue activa o fue cerrada? | Un mecanismo **a decidir**: token de vida corta, consulta del estado de la sesión al proveedor o lista local de sesiones revocadas | Que un token firmado siga siendo válido hasta su expiración **no implica** que la sesión esté vigente |
+| **M3. Segundo factor** | ¿La autenticación incluyó 2FA y es reciente? | Nivel de garantía y método (con su hora) **si el contrato del proveedor los incluye en el token firmado**; para operaciones sensibles se exige un **segundo factor reciente** (ventana a decidir) o un paso de reautenticación; sin ello, la base responde «requiere reautenticación» | Que el proveedor ofrezca TOTP **no hace obligatorio** el segundo factor (RC-11): la obligatoriedad la imponen la pasarela y la base |
+| **M4. Revocación** | ¿Perdió el usuario sus permisos? | **Permisos:** la base los lee de sus tablas (`rol_torneo`, estado de usuario) **en cada operación**, de modo que quitar un rol o asignación afecta de inmediato a toda operación **que pase por la base** (demostrable con pruebas pgTAP). **Sesiones/tokens:** depende de M2 | **No se afirma** que la revocación de sesiones sea inmediata ni que cumpla ≤ 60 s (D-2) sin un mecanismo demostrado; se mide **antes del piloto** (DR4F-8/A) |
+
+Reglas comunes: **ninguna decisión usa afirmaciones del cliente** (cabeceras, cuerpo, indicadores de 2FA, roles); los roles no viajan en el token; el alta de dueño/organizador no es efectiva hasta enrolar el segundo factor; desactivar o cambiar el segundo factor es una operación sensible.
+
+**Solución definitiva condicionada (D4-10):** depende de un **contrato del proveedor de autenticación comprobado y documentado** (algoritmo y rotación de claves, *claims* de nivel de garantía y método con hora, comportamiento ante cierre de sesión y cambio de contraseña, duración de tokens, cómo consultar una sesión). Hasta entonces, el desarrollo usa un **contrato de desarrollo** definido por el proyecto con un emisor solo de desarrollo (§10.1); **el comportamiento real del proveedor se verifica antes de seleccionarlo y no se asume**.
+
+### 7.2 Autorización (ADR-02.C como borrador)
+
+- Permisos por **usuario × rol × torneo × equipo × partido** (RT-01), evaluados **por rol y en su ámbito** y unidos (RT-11); matriz de `01` §7 como fuente de pruebas.
+- Una **función única de permiso** por acción (`app.puede(accion, ctx)`), usada **tanto en las funciones RPC como en las políticas RLS** (dos capas, NE-5); las operaciones privilegiadas **no saltan** la autorización.
+- Conflicto de interés RT-05/RT-14 verificado al asignar, al otorgar rol de delegado y al ejecutar.
+- **Sin permisos en el token:** los roles se leen de la base en cada operación; quitar un rol o asignación afecta a toda operación posterior que pase por la base (la vigencia de la **sesión** es otro mecanismo, M2/M4 en §7.1).
+
+### 7.3 Aislamiento entre torneos
+
+Reglas de `02` §6.1: todo dato de torneo pertenece a un torneo; **FKs compuestas**; políticas por `torneo_id`; proyecciones, caché y señales **por torneo**; metadatos y auditoría consultables **solo dentro del torneo**; identidades de servicio de operaciones ordinarias **limitadas a un torneo** (P6-B).
+
+### 7.4 Sesión y revocación
+
+Ver M2 y M4 (§7.1). Qué sí es demostrable en desarrollo: toda operación sin autorización vigente **en la base** se rechaza al instante [VERIF con pgTAP]. Qué **no** está demostrado: que las **sesiones/tokens** dejen de aceptarse en ≤ 60 s; requiere un mecanismo de M2 elegido y **medición antes del piloto** [VERIF; criterios de medición aún sin formalizar].
+
+### 7.5 Seguridad transversal
+
+CSP estricta y cabeceras de seguridad; validación en el límite; límites de intentos y de tasa; dependencias fijadas y revisadas; **sin datos personales en registros ni observabilidad** (PRV-12); correo sin datos de jugadores; exportación limitada de rechazos (OFF-24, sin eventos mientras Q-43 esté abierta). Pruebas en §9.2.
+
+### 7.6 Credenciales públicas frente a credenciales de servicio
+
+| Tipo | Ejemplos | Dónde puede estar | Dónde **nunca** |
+|---|---|---|---|
+| **Pública** | URL de la API, clave pública de cliente | Cliente, repositorio, caché | — (se asume conocida por cualquiera; no concede nada por sí sola) |
+| **De servicio** | Clave de servicio del proveedor, contraseña de base de datos, claves de cifrado de respaldos, credenciales SMTP | Bóveda de secretos del servidor mínimo y de las tareas autorizadas | Navegador, cola local, bundle, repositorio, registros, correo |
+
+Cada credencial de servicio tiene **alcance acotado** (rol de base limitado; por torneo para operaciones ordinarias, P6-B), **rotación** definida y custodio designado (BL4F-12, DR4F-3 a 7). Las operaciones privilegiadas **no saltan** la autorización y quedan auditadas.
+
+## 8. Offline y sincronización
+
+### 8.1 Preparación y almacenamiento local (OFF-02, OFF-12, OFF-17)
+
+Con conexión se descargan los **partidos asignados de los próximos 7 días y los en juego**, con etiquetas de equipos y **sin datos internos de jugadores**. Almacén: **IndexedDB** con esquema versionado (`partidos_preparados`, `cola_operaciones`, `meta`). Se solicita **almacenamiento persistente** y se **advierte** que el navegador puede borrarlo (iOS especialmente). Cerrar sesión con pendientes exige confirmación; los datos se borran tras sincronizar.
+
+### 8.2 Cola de operaciones (OFF-03, OFF-13)
+
+Cada operación: `op_id` (UUID generado en el cliente), `partido_id`, **`seq` por partido**, `tipo`, `payload`, `version_base`, `dispositivo`, `usuario`, hora local (informativa). **El orden lo da la secuencia, no el reloj.** El formato de la cola está **versionado y se migra**; una actualización de la app **no descarta** la cola; si el formato no es compatible, se bloquea la actualización hasta sincronizar (OFF-16, RF-PWA-03).
+
+### 8.3 Estados y protocolo
+
+```
+pendiente ──envío──▶ enviando ──┬─▶ confirmada
+                                ├─▶ en_conflicto  (se conserva; reintentar/descartar con confirmación/exportar)
+                                └─▶ rechazada     (motivo: permiso, asignación, validación, revocación)
+```
+- **Disparadores:** recuperar conexión, abrir/volver a la app, botón «Sincronizar ahora» y reintento con espera creciente (OFF-05).
+- **Servidor (`aplicar_operaciones`)** por lote contiguo de un partido: valida **autorización vigente** (rol, asignación, sesión; OFF-11/22), aplica **en orden de secuencia** contra el estado resultante de las anteriores aceptadas (OFF-25), **idempotente por `op_id`** (el reenvío devuelve el resultado original sin repetir efectos ni auditoría; OFF-06) y **atómica por operación** (OFF-08). Si una falla, las siguientes **del mismo partido** quedan «bloqueadas por operación anterior».
+- **Finalizar sin conexión** = «finalización pendiente»: solo es oficial y pública cuando el servidor confirma (OFF-21). **Sesión vencida** con pendientes: se sigue capturando localmente lo previamente autorizado; para sincronizar hay que iniciar sesión (OFF-23).
+
+### 8.4 Conflictos (OFF-09/10, tabla §9.4 de `01`)
+
+Regla general: **lo confirmado por el servidor nunca se sobrescribe en silencio** y **ninguna captura local se pierde en silencio**. Detección por **versión del partido** (`version_base` ≠ versión del servidor → código de conflicto de aplicación). La interfaz muestra la **comparación lado a lado** y las opciones; el marcador local se muestra junto al confirmado cuando difieren. Protección contra doble toque (≤ 500 ms), «Deshacer» 10 s y aviso de posible duplicado (OFF-14).
+
+### 8.5 Lo público
+
+El público solo ve operaciones **confirmadas** de partidos visibles; «En juego» muestra el último marcador confirmado **sin tiempo real** (RD-RES-08, OFF-15).
+
+---
+
+## 9. Pruebas, seguridad, rendimiento, accesibilidad y respaldos
+
+> Todo lo siguiente es un **plan**; **ninguna prueba se ha ejecutado**.
+
+### 9.1 Pruebas
+
+| Nivel | Qué cubre | Herramienta propuesta |
+|---|---|---|
+| Base de datos | Invariantes, reglas deportivas con fixtures (ligas de 6 y 8 equipos, empates múltiples, W.O.), matriz **rol × tabla × operación** (anónimo, sin rol, delegado, editor, organizador, dueño), RT-04/06/08, auditoría append-only | pgTAP contra PostgreSQL real |
+| API/contrato | Permisos y errores **sin usar la interfaz** (RT-02), acceso cruzado entre torneos, anti-escalada | Pruebas de contrato (Vitest) |
+| Unidad cliente | Cola, migración de formato, utilidades de fecha, componentes | Vitest |
+| E2E | Flujos por rol, offline de punta a punta (3 goles, 2 tarjetas, finalizar), reintentos, conflictos, actualización de la app con cola | Playwright |
+| Concurrencia | Reenvío 1, 2 y 10 veces (secuencial y simultáneo) ⇒ 1 efecto y 1 auditoría | Scripts en BD |
+| Discrepancias de reglas | Calendario generado vs. validación de la base; totales recalculados en SQL vs. proyección (§5.3) | pgTAP + Vitest |
+
+### 9.2 Seguridad [VERIF; ninguna prueba ejecutada]
+
+| Área | Pruebas propuestas |
+|---|---|
+| **Privilegios** | pgTAP: `authenticated` sin `INSERT/UPDATE/DELETE` directos en ninguna tabla; `anon` solo `SELECT` sobre el esquema público; **RLS habilitada en todas las tablas**; el rol del servidor mínimo no es superusuario ni omite RLS |
+| **Funciones expuestas** | **Lista de referencia** de funciones con `EXECUTE` para cada rol: cualquier función nueva o permiso nuevo rompe la prueba hasta revisión; las funciones con privilegios elevados fijan `search_path`, no usan SQL dinámico con datos del cliente y se prueban contra escalada |
+| **RLS y permisos** | Matriz **rol × tabla × operación** (anónimo, sin rol, delegado, editor, organizador, dueño) y variantes de nivel de garantía; prueba de **mutación**: quitar una política debe hacer fallar la matriz |
+| **Aislamiento entre torneos** | Usuario del torneo A contra datos de B (lectura y escritura); referencias cruzadas por claves compuestas; proyecciones y metadatos por torneo; sin acceso por vínculo de equipo (RT-12) |
+| **Operaciones offline manipuladas** | Carga con `torneo`, `usuario` o `rol` falsificados (se ignoran: se derivan del token y de la base); `op_id` repetido con **otra carga** (se rechaza por huella distinta); secuencia desordenada, duplicada o con huecos; `version_base` falsa; usuario revocado o desasignado; marcador fuera de rango; eventos en partido `wo`; lote que mezcla partidos o torneos |
+| **Tokens** | Token alterado, vencido, con firma de otro emisor, con nivel de garantía rebajado, reutilizado tras cierre de sesión o cambio de contraseña, y ausencia de 2FA reciente en operaciones sensibles (M1–M4, §7.1) |
+| **Secretos** | Revisión del *bundle* y de la cola local (sin credenciales de servicio), búsqueda de secretos en el repositorio, separación de credenciales públicas y de servicio (§7.6) |
+| **Cabeceras y dependencias** | CSP y cabeceras de seguridad; escaneo de dependencias |
+
+Modelo de amenazas de `02` §16/§24 como lista de verificación.
+
+### 9.3 Rendimiento [VERIF; presupuestos propuestos, no aprobados]
+
+RNF-01 (LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 en 3G rápida, gama media); RNF-04 (500 lectores, errores ≤ 1 %, p95 ≤ 1 s); OFF-19 (50 operaciones en ≤ 15 s en 3G lenta). **Presupuestos propuestos:** JS inicial público ≤ 120 KB gzip, CSS ≤ 30 KB, fuentes subconjunto latino con una precarga. Efectos visuales: `backdrop-filter` **limitado a la barra flotante** con alternativa sin desenfoque (`@supports`), degradados en CSS (sin imágenes), pocas capas con sombra; medición en dispositivos reales (condición de la aprobación premium).
+
+### 9.4 Accesibilidad [VERIF; RNF-02 sin acreditar]
+
+axe en CI para cada ruta y estado; pruebas manuales de teclado, foco (incl. WCAG 2.4.11 con la barra flotante), lector de pantalla (TalkBack, VoiceOver), zoom 200 %, `prefers-reduced-motion` y tablas a 360 px; matriz de `03` §8 como lista.
+
+### 9.5 Respaldos y recuperación (RNF-08, P5-A)
+
+Volcado lógico diario **cifrado** a almacenamiento **externo al proveedor de datos y al de hosting** (BK-xx de `02` §25.7), retención acotada, restauración **en un entorno nuevo, aislado y con acceso cerrado** hasta validar integridad, permisos, revocaciones y anonimizaciones (BK-13); **RPO 24 h y RTO propuestos en `01` RNF-08 siguen sin confirmar** (DR12-1). **Restauración probada antes del piloto** [VERIF]. Hasta resolver DR14-x no se crean pipelines en la nube: en desarrollo, scripts locales.
+
+### 9.6 Pruebas en dispositivos reales
+
+RNF-07 exige comprobar **al menos un Android con Chrome y un iPhone con Safari reales** (y RF-PWA-01, instalación). La sesión de desarrollo en la nube **no puede** hacerlo: solo emula con navegador sin interfaz, **lo que no sustituye** las pruebas reales. Estas requieren un **entorno accesible desde los dispositivos** (una URL de vista previa o staging). **Cualquier staging o vista previa compartida permanece sujeta a las autorizaciones y puertas correspondientes** (P8, RNF-12, PEND-JUR, ADR-01/ADR-10, D3-10, cuentas y servicios) y **no se crea** con este documento. Hasta entonces, RNF-07, RF-PWA-01, rendimiento en gama media y accesibilidad con lectores de pantalla reales permanecen **sin verificar**.
+
+### 9.7 Verificación continua (D4-11, propuesta)
+
+Se propone integración continua en GitHub Actions (pgTAP, pruebas unitarias, E2E, axe). **D4-11 no bloquea 5A:** para el alcance autorizado bastan **verificaciones equivalentes ejecutables en la sesión de desarrollo** (los mismos comandos del repositorio contra Postgres y navegador sin interfaz), con su resultado registrado en el mensaje del cambio. Un *pipeline* en la nube cuenta como pipeline (BL4F-11): requiere su decisión previa y no maneja secretos ni datos reales.
+
+---
+
+## 10. Opciones de infraestructura con costo mensual inicial $0
+
+> **No se selecciona proveedor ni región.** Datos de `02` §25 (2026-11-22): **reverificar** con fuentes oficiales y condiciones comerciales antes de decidir. **El costo de $0 no está demostrado** en ninguna opción; ningún gasto está autorizado.
+
+| Opción | Composición | Fortalezas | Riesgos / condiciones |
+|---|---|---|---|
+| **A. CFG-C3 (preliminar)** | Hosting estático y borde gratuitos (Cloudflare) + Postgres gestionado con plan gratuito (Supabase) + respaldos propios | Mejor puntaje de `02` (4,30); estáticos ilimitados; contenido del cliente bajo su control; Postgres estándar | Plan gratuito de datos **se pausa tras 7 días de baja actividad**, **sin respaldos gestionados**, 500 MB, términos terminables; Realtime gratuito (200 conexiones) **no usar**; dominio y almacenamiento de respaldos sin costo verificado |
+| **B. CFG-C1** | Vercel Hobby + Supabase | Integración sencilla | Hobby: «uso personal/no comercial» e **inscripción por defecto a entrenamiento de IA** (exclusión autogestionada); depende de elegibilidad |
+| **C. CFG-C2** | Neon Free + autenticación propia (p. ej. Better Auth) | Postgres con restauración de hasta 6 h en gratuito; identidad portable | **Autenticación propia** (más código y riesgo: sesiones, CSRF, 2FA); suspensión a los 5 min |
+| **D. Desarrollo reproducible en Claude Code Cloud (sin Docker)** | PostgreSQL y pgTAP por paquetes del entorno + pasarela y emisor de tokens de desarrollo (§10.1) | **$0, sin cuentas, sin datos reales**; no depende de instalaciones en la computadora del responsable | No es producción ni piloto; la pasarela de desarrollo puede diferir del proveedor real |
+
+**Recomendación técnica [PROP]:** desarrollar íntegramente sobre **D** (§10.1) durante la Fase 5; mantener **A** como línea preliminar para staging/piloto y **B/C** como alternativas; decidir con **ADR-01/ADR-10**, P8, RNF-12 y PEND-JUR **antes** de crear cuentas. **Criterios de pausa y límites** de P3-A (integridad, vigencia de permisos, captura offline y sincronización segura, consulta con fecha de actualización, errores y recuperación) se evalúan **antes de seleccionar**; las pausas se mitigan primero con medidas gratuitas documentadas.
+
+### 10.1 Entorno de desarrollo propuesto (D4-02; **solo documentado, no creado**)
+
+**Comprobado en la sesión del 2026-12-03 (solo lectura):** Ubuntu 24.04; Node 22, pnpm, bun, Python y `psql` (cliente) disponibles; **Docker sin demonio** (contenedores no viables); **Postgres 16 y pgTAP 1.3.2 disponibles en el repositorio de paquetes** y accesibles; registros de npm y PyPI accesibles; **descargas desde las páginas de lanzamientos de GitHub bloqueadas (403)**, por lo que no se puede contar con binarios publicados allí (p. ej. herramientas locales de proveedores); Chromium y Playwright preinstalados. El contenedor es **efímero**: todo debe reconstruirse desde el repositorio.
+
+**Propuesta:**
+- **Scripts versionables** en `dev/` (no creados): instalar PostgreSQL y pgTAP con los paquetes del entorno, crear el clúster, los roles y el esquema desde `db/migrations`, cargar `db/seeds` **sintéticos** y ejecutar las pruebas; idempotentes, sin secretos.
+- **Pasarela de desarrollo** que imita el **contrato de la API** (valida el token, fija los *claims*, ejecuta la función con el rol correspondiente) y **emisor de tokens solo de desarrollo** (incluido TOTP simulado); **jamás** se incluyen en un artefacto de producción.
+- Preparar cada sesión con esos scripts, o —si el responsable lo aprueba— con un **script de preparación del entorno** (requiere autorización expresa para editar el entorno; **no se ha solicitado**).
+- GitHub se usa para el repositorio y las ramas; el CI es D4-11 (§9.7).
+- **Nada se instala ni configura en la computadora del responsable.**
+
+**Riesgos:** la pasarela y el emisor de desarrollo **no demuestran** el comportamiento del proveedor real (M1–M4): se verifica con el contrato documentado y en staging **cuando exista y esté autorizado**; ver RT4-11 y RT4-12.
+
+---
+
+## 11. Riesgos principales
+
+| ID | Riesgo | Mitigación propuesta |
+|---|---|---|
+| RT4-01 | Pausa/limitaciones del plan gratuito de datos durante el piloto | Evaluar P3-A antes de elegir; actividad programada documentada; respaldo externo; decisión expresa si hiciera falta gasto |
+| RT4-02 | Lógica de reglas e invariantes en SQL difícil de mantener | Archivos pequeños por tabla/función, fixtures, pruebas pgTAP desde 5A; opción B documentada como respaldo |
+| RT4-03 | Acoplamiento a un proveedor de identidad | Capa `app.identity`, contrato de desarrollo propio y pruebas de contrato independientes |
+| RT4-04 | iOS borra el almacenamiento local o no ofrece Background Sync | Sin dependencia de Background Sync; advertencia OFF-17; exportación limitada |
+| RT4-05 | Rendimiento de degradados/`backdrop-filter` en gama baja | Presupuestos, alternativa sin desenfoque, medición en dispositivos reales |
+| RT4-06 | Identificación indirecta de menores (equipo + dorsal + eventos) | Q-20/PEND-JUR/PRV-18 antes de goleadores y plantillas públicas; sin eventos en exportaciones |
+| RT4-07 | Autorización inconsistente entre RPC y RLS | Función única de permiso y matriz de pruebas rol × tabla × operación |
+| RT4-08 | Retraso por decisiones COND acumuladas | Calendarizar decisiones por módulo (§12.2) |
+| RT4-09 | Uso accidental de logo o recursos con derechos no acreditados | Módulo de marca aislado y sin recursos provisionales en builds públicos |
+| RT4-10 | Costo oculto (dominio, almacenamiento de respaldos, correo) | Puerta RNF-12/P8 antes de cuentas; verificar con fuentes oficiales |
+| RT4-11 | Contrato del proveedor de autenticación **no comprobado** (firma, nivel de garantía, sesión, revocación) | D4-10: no fijar la solución definitiva sin contrato documentado; pruebas de tokens (§9.2) |
+| RT4-12 | La pasarela y el emisor de desarrollo difieren del proveedor real | Contrato de desarrollo explícito; verificación en staging cuando esté autorizado; no declarar demostrado nada antes |
+| RT4-13 | Mezcla de credenciales públicas y de servicio, o servidor mínimo con demasiado alcance | §7.6: separación, alcance acotado, rotación y pruebas de secretos |
+| RT4-14 | Sin dispositivos reales hasta que exista un entorno accesible y autorizado | §9.6: RNF-07 y RF-PWA-01 siguen sin verificar |
+| RT4-15 | Parte del cálculo deportivo corre fuera de la base | §5.3: validación en la base y pruebas de discrepancia |
+
+---
+
+## 12. Decisiones pendientes
+
+### 12.1 Técnicas (**todas propuestas; ninguna aprobada**)
+
+| ID | Decisión | Necesaria antes de | Recomendación [PROP] |
+|---|---|---|---|
+| D4-01 | Arquitectura candidata «Postgres primero con servidor mínimo» y estructura del repositorio (§3) | **5A** | Aprobar |
+| D4-02 | Entorno de desarrollo en Claude Code Cloud sin Docker, con PostgreSQL y pgTAP por paquetes y pasarela de desarrollo (§10.1) | **5A** | Aprobar |
+| D4-04 | Stack de frontend (TypeScript + Vite + Preact + CSS con tokens) | **5A** | Aprobar |
+| D4-10 | Contrato de autenticación: M1–M4 separados y contrato del proveedor comprobado (§7.1). **Para 5A basta el contrato de desarrollo**; la solución definitiva se decide con el proveedor | **5A** (alcance de desarrollo); definitiva antes de seleccionar proveedor | Aprobar el alcance de desarrollo |
+| D4-03 | Reglas deportivas: híbrido acotado (§5.3) frente a SQL o doble implementación | **5D** | Híbrido acotado |
+| D4-05 | Estrategia de sincronización (ADR-05): lote contiguo por partido | **5E** | Lote contiguo con idempotencia |
+| D4-06 | Lectura pública: caché + sondeo, sin tiempo real (ADR-06/07) | **5F** | Aprobar; fijar TTL y sondeo tras medir |
+| D4-08 | Aprobar o ajustar ADR-02.C y ADR-09.C (BL4F-05) | **5C** | Revisar y aprobar |
+| D4-09 | DR4F-3 a DR4F-7 y DR14-x: responsables, custodia de secretos, identidades de servicio | Antes de tareas, pipelines o cuentas | Designar |
+| D4-11 | Integración continua en GitHub Actions (§9.7) | **No bloquea 5A** | Decidir cuando convenga; mientras tanto, verificaciones equivalentes en la sesión |
+
+### 12.2 De negocio (COND de `01`), según su plazo
+
+| Antes de | Decisiones (hipótesis recomendada por `01`) |
+|---|---|
+| **5B** | Q-26 equipo que se retira (**D**: configurable por torneo antes de iniciar) · Q-31 plantillas (fecha de cierre; sin mínimos/máximos) · Q-41 sin traspasos |
+| **5C** | Q-42 facultades del organizador (marcador/estados; anonimizar/exportar) |
+| **5D** | Q-10 alerta de partido sin editor (**A**: indicador en el panel) |
+| **5E** | Q-21 W.O. (**A**, sin sanciones automáticas) · Q-30 marcador–eventos (**B**: finalizar con aviso) · Q-42 · Q-43 (sin eventos en el resumen exportable) |
+| **5F** | Q-22 resolución manual · Q-27 enfrentamiento directo (**A**) · Q-28 catálogo de criterios · Q-29 efecto de suspendido/aplazado/cancelado |
+| **Antes de cerrar la Fase 4** | Q-23 cambios de reglamento (**solo dueño**) · Q-33 puntos fijos (**A**) · Q-40 (a)(b)(c) archivar/reabrir |
+| **Antes de aprobar jugadores y vistas públicas de jugador** | **Q-20** (campos públicos y edad de corte) · PEND-JUR |
+| Antes de datos reales/uso público | PEND-JUR, PRV-13/15/17/18, D3-10, P8, RNF-12 |
+
+---
+
+## 13. Plan de implementación por módulos (para la Fase 5, **no iniciada**)
+
+Cada módulo requiere su **autorización específica** (plan vigente); orden propuesto igual al de `aprobaciones.md`.
+
+| Módulo | Entregables | Pruebas de salida | Puertas |
+|---|---|---|---|
+| **5A** | Repositorio, entorno local, CI local, esquema base, identidad por invitación, 2FA, sesión, tokens y componentes base, marca provisional aislada | pgTAP del esquema base; RF-ACC-01 (0 cuentas sin invitación); axe de componentes | D4-01/02/04 |
+| **5B** | Torneo y reglamento versionado, inscripciones (iniciales y colores), invitar delegado, formulario «Crear torneo en borrador» | RT-08 (cruce entre torneos), RF-ACC-12 atómico, validaciones RD-REG-04 | Q-26, Q-31, Q-41; **sin jugadores (Q-20)** |
+| **5C** | Roles, RLS, invitaciones, asignaciones, revocación, auditoría append-only, navegación administrativa por rol | Matriz rol × tabla × operación; RT-04/06; efecto de quitar un rol sobre las operaciones siguientes (pgTAP) | D4-08, D4-09, Q-42 |
+| **5D** | Calendario (círculo), vista previa, confirmación atómica, ajustes, publicación por jornada, alertas | Fixtures n = 2…16; RD-CAL-02/05/06/07 | D4-03, Q-10 |
+| **5E** | Estados del partido, marcador, operaciones, cola offline y sincronización, conflictos, corrección; **eventos con jugador cuando Q-20 se resuelva** | OFF-06/07/08/11/21/22/25; offline de punta a punta; concurrencia | D4-05, Q-21/30/42/43 |
+| **5F** | Proyecciones públicas, tabla y calendario públicos, caché y sondeo | RD-TAB (fixtures), RF-PUB-04/09 (staging), RNF-01/04 | D4-06, Q-22/27/28/29; **sin goleadores/plantillas hasta Q-20** |
+| **5G** | PWA instalable, red débil, E2E, accesibilidad, rendimiento, piloto | RNF-02/07/15, RF-PWA-01…03, restauración probada, D-2 medido | P8, RNF-12, PEND-JUR, D3-10, datos reales |
+
+---
+
+## 14. Bloqueadores verdaderos para la Fase 5
+
+**Para empezar el módulo 5A (desarrollo en Claude Code Cloud, sintético, costo $0):**
+1. **Autorización nominal de la Fase 5** (y de cada módulo) por el responsable.
+2. **Aprobación expresa de D4-01, D4-02, D4-04 y D4-10 (alcance de desarrollo)**, o de este diseño técnico en su conjunto (cierre de la Fase 4, acto separado).
+
+**No bloquean 5A:** D4-11 (hay verificaciones equivalentes en la sesión, §9.7); D4-03, D4-05, D4-06, D4-08, D4-09; la preparación del entorno por script aprobado (puede hacerse por sesión); D3-10 (desarrollo privado); RNF-02, RF-PUB-09, rendimiento y licencias tipográficas (se verifican en la implementación).
+
+**Para módulos posteriores:** D4-08, D4-09 y Q-42 → 5C; D4-03 y Q-10 → 5D; D4-05 y Q-21/30/42/43 → 5E; D4-06 y Q-22/27/28/29 → 5F; **Q-20 → jugadores, plantillas, eventos con jugador y vistas públicas de jugador**.
+
+**Para cualquier cuenta, servicio, dominio, gasto, dato real, vista previa compartida, staging, pruebas en dispositivos reales, piloto o uso público:** P8 (designación), RNF-12 (costo y límite), PEND-JUR/PRV-13/15/17/18, ADR-01/ADR-10 (selección y región), **D3-10**, DR4F-3 a DR4F-7, contrato del proveedor de autenticación comprobado (D4-10 definitiva), medición de D-2 y restauración probada antes del piloto.
+
+## 15. Qué no hace este borrador
+
+No cierra la Fase 4; no inicia la Fase 5; no escribe código de la aplicación oficial; no crea cuentas, bases de datos, despliegues, servicios ni gastos; no selecciona proveedor, región ni plataforma; no aprueba campos de jugador ni resuelve Q-20; no declara cumplidos RNF-02, RF-PUB-09, RNF-12, P8, D-2 ni los respaldos; no modifica los documentos aprobados de las Fases 0 a 3 ni `prototipo/`.
