@@ -1,6 +1,6 @@
 # Fase 4 — Diseño técnico de Torneo de Campeones (borrador documental)
 
-> **Estado: BORRADOR EN DESARROLLO. NO APROBADO** (salvo **D4-01, D4-02, D4-04 y D4-10**, aprobadas el 2026-12-03 **con alcance limitado a la preparación técnica del módulo 5A**: §12.0; **las demás decisiones D4 siguen abiertas**). Fase 4 autorizada nominalmente el 2026-12-03 (mensaje «AUTORIZACIÓN NOMINAL DE FASE 4»; el registro en `aprobaciones.md` y `bitacora.md` está **pendiente de autorización**). Alcance: analizar, diseñar y documentar la implementación del MVP aprobado. **No autoriza la Fase 5, no crea código oficial, cuentas, bases de datos, despliegues, servicios ni gastos, y no usa datos personales reales.**
+> **Estado: FASE 4 CERRADA DOCUMENTALMENTE CON CONDICIONES (2026-12-03; §16).** Este documento conserva su carácter de diseño técnico **propuesto**, salvo lo aprobado expresamente: **D4-01, D4-02, D4-04 y D4-10** (alcance limitado, §12.0) y las decisiones y excepciones del cierre (§16). **Las demás decisiones D4 siguen abiertas, sujetas a las puertas de sus módulos.** **Fase 5 autorizada exclusivamente para el módulo 5A** (opción A, §16). [Estado anterior, conservado como histórico: «BORRADOR EN DESARROLLO. NO APROBADO».] Fase 4 autorizada nominalmente el 2026-12-03 (mensaje «AUTORIZACIÓN NOMINAL DE FASE 4»; el registro en `aprobaciones.md` y `bitacora.md` está **pendiente de autorización**). Alcance: analizar, diseñar y documentar la implementación del MVP aprobado. **No autoriza la Fase 5, no crea código oficial, cuentas, bases de datos, despliegues, servicios ni gastos, y no usa datos personales reales.**
 > **Base:** rama `claude/fase-2-arquitectura-amenazas`, HEAD `90c0285b680abd7bcd84a5b2350fbe79003e56a5`. Fases 0 a 3 cerradas documentalmente con sus condiciones. Este archivo **no modifica** `00`, `01`, `02`, `03`, `prototipo/` ni los wireframes.
 > **Revisión 2026-12-03:** incorpora las correcciones de la revisión técnica focalizada (servidor mínimo, entorno de desarrollo sin Docker, reglas deportivas híbridas acotadas, separación de los cuatro mecanismos de autenticación, pruebas de seguridad y de dispositivos, D4-10 y D4-11). **Ninguna decisión D4 está aprobada.**
 > **Qué NO es:** no es la aprobación definitiva de ADR-01, ADR-10 ni de ningún ADR; no selecciona proveedor ni región; no declara cumplido ningún requisito técnico (RNF-02, RF-PUB-09, RNF-12, P8…); no resuelve Q-20, PEND-JUR ni D3-10. Los diseños premium y los wireframes son **referencias**, no código.
@@ -492,6 +492,8 @@ Cada módulo requiere su **autorización específica** (plan vigente); orden pro
 
 ## 14. Bloqueadores verdaderos para la Fase 5
 
+**[Actualización 2026-12-03: los requisitos formales de esta sección se atendieron con la autorización de §16; el texto siguiente se conserva como histórico.]**
+
 **Decisiones técnicas para 5A: aprobadas con alcance limitado el 2026-12-03 (D4-01, D4-02, D4-04 y D4-10; §12.0).** Siguen abiertas, y **no bloquean 5A**, las demás D4.
 
 **Requisitos formales que faltan para autorizar el inicio de 5A (desarrollo en Claude Code Cloud, sintético, costo $0):**
@@ -510,4 +512,38 @@ Cada módulo requiere su **autorización específica** (plan vigente); orden pro
 
 ## 15. Qué no hace este borrador
 
+*(Texto anterior al cierre de la Fase 4: la Fase 4 se cerró documentalmente con condiciones y la Fase 5 se autorizó solo para 5A el 2026-12-03, §16. Lo siguiente se conserva como histórico y sigue vigente salvo lo autorizado expresamente en §16.)*
+
 No cierra la Fase 4; no inicia la Fase 5; no escribe código de la aplicación oficial; no crea cuentas, bases de datos, despliegues, servicios ni gastos; no selecciona proveedor, región ni plataforma; no aprueba campos de jugador ni resuelve Q-20; no declara cumplidos RNF-02, RF-PUB-09, RNF-12, P8, D-2 ni los respaldos; no modifica los documentos aprobados de las Fases 0 a 3 ni `prototipo/`.
+
+---
+
+## 16. Cierre documental condicionado de la Fase 4 y autorización nominal de la Fase 5 (solo 5A) — 2026-12-03 [CONF]
+
+**Fuente.** Mensaje «CIERRE DE FASE 4 E INICIO CONTROLADO DE 5A» (consta en la conversación, no en archivos del repositorio). El responsable **aprueba las decisiones siguientes, autoriza el cierre documental condicionado de la Fase 4 y el inicio nominal de la Fase 5 exclusivamente para el módulo 5A**. **No permite iniciar otros módulos.**
+
+**Decisiones de la Fase 4.**
+
+| Decisión | Resolución |
+|---|---|
+| **Q-23** | **Aprobada** la recomendación de `01` (RD-REG-03): cambios de reglamento con el torneo iniciado, facultad **exclusiva del dueño**, con motivo, vista previa, notificación y las restricciones deportivas documentadas (puntos 3/1/0 y vueltas no cambian; criterios recalculados; W.O. solo hacia adelante). El mecanismo de notificación se define en su módulo |
+| **Q-29** | **Diferida expresamente.** Hasta resolverla rigen las restricciones provisionales de `01`: se **rechazan** `cancelado` y `aplazado` y se **excluyen** los `suspendido` de la tabla. **No se implementan** transiciones pendientes de Q-42 o Q-46 |
+| **Q-33** | **Opción A**: puntuación 3/1/0 **leída del reglamento y sin edición** |
+| **Q-40 (a)(b)(c)** | **Diferida expresamente.** **No se construyen** funcionalidades de archivado ni desarchivado hasta resolverla (Q-40 (d) opción B sigue vigente) |
+| **H-08** | **Opción 1**: **RF-AUD-05 se eleva a prioridad M**, incluido el registro de seguridad de intentos denegados en el MVP, **conservando** controles de acceso, minimización y retención conforme a las decisiones de privacidad aplicables. `01` **no se modifica**: el cambio consta en este registro y su actualización en `01` requiere autorización aparte |
+
+**Excepción limitada a `01` §7.3.** Se traslada a **antes de 5C**: la matriz CRUD completa de las operaciones restantes, sus contratos y el catálogo de auditoría RF-AUD-02. Los **contratos, permisos y pruebas específicos de las operaciones de 5A deben definirse y revisarse antes de implementarlas**. La excepción **no elimina ningún control de seguridad ni modifica la matriz aprobada de la Fase 1**.
+
+**Alcance autorizado de 5A — opción A (alcance del plan original).** Infraestructura de desarrollo reproducible; base inicial del proyecto oficial; autenticación privada con identidades y datos sintéticos; interfaces de sesión y segundo factor **simuladas exclusivamente para desarrollo**; componentes y tokens base del diseño premium; pruebas de esquema, permisos, autenticación y accesibilidad aplicables a 5A. **No se adelanta** la administración completa de invitaciones, la revocación de roles ni la auditoría de 5C. **La creación del primer dueño real y los mecanismos reales del proveedor siguen pendientes**; se permite una identidad de dueño **sintética exclusivamente en pruebas**.
+
+**Restricciones levantadas exclusivamente para 5A.** Código oficial, migraciones de desarrollo, pruebas y scripts reproducibles; dependencias de desarrollo con versiones fijadas; PostgreSQL 16 y pgTAP por paquetes disponibles en la sesión de Claude Code Cloud; pasarela y emisor de tokens sintéticos **locales al entorno de desarrollo**, **sin secretos reales** y **sin uso fuera de ese entorno**.
+
+**Rama de programación oficial.** `claude/fase-5a-base-oficial`, a partir del HEAD verificado de la rama de documentación (`ed70704b74ec13e7186aae8039998b38552f7a5a`); **no se modifica `main` ni `prototipo/`**.
+
+**Ejecución.** Antes de implementar operaciones de autenticación se **presentan y validan** los contratos y permisos específicos de 5A; solo se implementa lo ya aprobado; se mantienen **separadas** las simulaciones de desarrollo y los mecanismos reales; **no se afirma** demostrado el segundo factor real, la revocación de sesiones ni la seguridad de producción.
+
+**Condiciones y pendientes que se conservan.** D4-03, D4-05, D4-06, D4-07, D4-08, D4-09 y D4-11 siguen abiertas con las puertas de sus módulos (D4-03 → 5D; D4-05 → 5E; D4-06 → 5F; D4-08 → 5C; D4-09 → antes de tareas, pipelines o cuentas); Q-20 (antes de aprobar el modelo de datos de jugadores y las vistas públicas), PEND-JUR, D3-10, P8 y RNF-12 en sus estados; Q-10, Q-21, Q-22, Q-26, Q-27, Q-28, Q-30, Q-31, Q-41, Q-42 y Q-43 según sus plazos por módulo; autenticación real, vigencia de sesiones, segundo factor y revocación pendientes del proveedor definitivo; ADR-01/ADR-10 sin selección.
+
+**Estados.** **Fase 4: CERRADA DOCUMENTALMENTE CON CONDICIONES.** **Fase 5: autorizada exclusivamente para 5A** (en desarrollo, sin aprobación); **5B a 5G: NO INICIADOS**.
+
+**Prohibiciones vigentes.** No iniciar 5B a 5G; no crear cuentas externas, proveedores, servicios ni despliegues públicos; no generar gastos; no usar datos personales reales; no resolver automáticamente Q-20, PEND-JUR, D3-10, P8 ni RNF-12; **ningún commit, push, PR ni merge sin autorización específica posterior**.

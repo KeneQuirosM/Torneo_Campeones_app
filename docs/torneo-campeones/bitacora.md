@@ -1,5 +1,14 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-03 — Fase 4 cerrada con condiciones; Fase 5 autorizada solo para 5A
+
+- **Fuente:** mensaje «TORNEO DE CAMPEONES — CIERRE DE FASE 4 E INICIO CONTROLADO DE 5A» (consta en la conversación, no en archivos del repositorio).
+- **Decisiones:** Q-23 aprobada (facultad exclusiva del dueño; motivo, vista previa, notificación y restricciones deportivas); Q-29 diferida con las restricciones provisionales de `01`; Q-33 opción A; Q-40 (a)(b)(c) diferida (sin archivado ni desarchivado); H-08 opción 1 (RF-AUD-05 a prioridad M, con registro de seguridad de intentos denegados, minimización y retención conforme a privacidad). `01` no se modifica.
+- **Excepción limitada a `01` §7.3:** matriz CRUD completa, contratos y catálogo RF-AUD-02 antes de 5C; contratos y permisos de 5A antes de implementarlos; sin eliminar controles de seguridad.
+- **5A (opción A):** infraestructura de desarrollo reproducible, base oficial, autenticación privada con identidades sintéticas, sesión y segundo factor simulados solo para desarrollo, componentes y tokens base, pruebas de esquema, permisos, autenticación y accesibilidad; sin administración de invitaciones, revocación ni auditoría de 5C. Restricciones de código, migraciones y dependencias levantadas solo para 5A; PostgreSQL 16 y pgTAP por paquetes de la sesión; pasarela y emisor sintéticos locales.
+- **Rama oficial:** `claude/fase-5a-base-oficial`, desde `ed70704b74ec13e7186aae8039998b38552f7a5a`; sin tocar `main` ni `prototipo/`.
+- **Estado:** **Fase 4 cerrada documentalmente con condiciones; Fase 5 autorizada solo para 5A**; 5B a 5G no iniciados. No implica cuentas, proveedores, servicios, despliegues, gastos ni datos reales; Q-20, PEND-JUR, D3-10, P8 y RNF-12 sin cambios. Versionado: pendiente (sin commit, push, PR ni merge).
+
 ## 2026-12-03 — Fase 4 (diseño técnico): decisiones técnicas mínimas D4-01, D4-02, D4-04 y D4-10
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — APROBACIÓN DE DECISIONES TÉCNICAS MÍNIMAS» (consta en la conversación, no en archivos del repositorio).
