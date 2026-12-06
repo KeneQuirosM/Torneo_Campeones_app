@@ -27,8 +27,9 @@ async function principal(): Promise<void> {
   asegurarPaquetesYServidor();
   prepararRoles(env);
   const tests = readdirSync(join(RAIZ, "db", "tests")).filter((f) => f.endsWith(".sql")).sort().map((f) => join(RAIZ, "db", "tests", f));
-  const completas = tests.filter((t) => !t.includes("_solo_app"));
-  const soloApp = tests.filter((t) => t.includes("_solo_app"));
+  const filtro = process.env["PGTAP_FILTRO"];   // opcional: ejecuta solo los archivos cuyo nombre contenga este texto
+  const completas = tests.filter((t) => !t.includes("_solo_app") && (!filtro || t.includes(filtro)));
+  const soloApp = tests.filter((t) => t.includes("_solo_app") && !filtro);
 
   await recrearBase(env, "torneo_test_bd");
   await asegurarBase(env, "torneo_test_bd");

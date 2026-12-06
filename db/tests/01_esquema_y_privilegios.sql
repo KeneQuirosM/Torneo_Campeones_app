@@ -43,10 +43,10 @@ SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FR
           'registrar_cuenta', 'anon: solo registrar_cuenta (siempre rechaza)');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-          'acceso_panel,aceptar_invitacion,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A, 14 de 5B y 8 de 5C');
+          'acceso_panel,aceptar_invitacion,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A, 14 de 5B y 8 de 5C');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')),
-          'canjear_invitacion_nueva,registrar_evento', 'app_gateway: solo registrar_evento y canjear_invitacion_nueva (5C)');
+          'canjear_invitacion_nueva,cerrar_intento,registrar_evento', 'app_gateway: solo registrar_evento y canjear_invitacion_nueva (5C)');
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname IN ('app', 'dev', 'app_adapter') AND has_function_privilege('anon', p.oid, 'EXECUTE')
              AND NOT (n.nspname = 'app' AND p.proname = 'registrar_cuenta')),

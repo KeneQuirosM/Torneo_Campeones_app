@@ -8,6 +8,7 @@ import { BaseDatos } from "./db.ts";
 import { AUDIENCIA, EMISOR, TokenInvalido, firmar, verificar, type Reclamos } from "./jwt.ts";
 import { base32, generarSecreto, verificarCodigo } from "./totp.ts";
 import { EntradaInvalida, OPERACIONES_5B, sqlOperacion, validar } from "./rutas5b.ts";
+import { OperacionRechazada } from "./intentos.ts";
 import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
@@ -282,8 +283,14 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
       if (e instanceof ErrorHttp) { estado = e.estado; cuerpo = { codigo: e.codigo, ...e.extra }; }
       else {
         const code = (e as { code?: string }).code, msg = (e as Error).message;
-        if (code === "TC401") { estado = 401; cuerpo = { codigo: msg }; }
-        else if (code === "TC403") { estado = 403; cuerpo = { codigo: msg }; }
+        if (e instanceof OperacionRechazada) { estado = e.sqlstate === "TC403" ? 403 : 409; cuerpo = { codigo: e.message, motivo: e.detalle }; }
+        else if (code === "TC401") { estado = 401; cuerpo = { codigo: msg }; }
+        else if (code === "TC403") {
+          estado = 403; cuerpo = { codigo: msg };
+          // Solo el motivo de acceso (códigos cerrados de la base) se devuelve; nunca detalle SQL.
+          const det = (e as { detail?: string }).detail;
+          if ((msg === "acceso_denegado" || msg === "conflicto_interes") && typeof det === "string" && /^[a-z0-9_]{1,64}$/.test(det)) cuerpo = { codigo: msg, motivo: det };
+        }
         else if (code === "TC409") { estado = 409; cuerpo = { codigo: msg }; }   // conflicto: códigos propios de la base, sin detalle SQL
         else if (code === "TC422") { estado = 422; cuerpo = { codigo: "entrada_invalida" }; }
         // TC501 (dependencia contractual pendiente) y cualquier otro error: 500 genérico, sin revelar información de la base.

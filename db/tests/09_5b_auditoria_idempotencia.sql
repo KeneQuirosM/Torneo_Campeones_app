@@ -10,8 +10,8 @@ INSERT INTO app.reglamento_version (torneo_id, version, criterios, motivo, actor
 
 -- ===== Catálogo de auditoría: solo los eventos mínimos de 5B; RF-AUD-02 NO se declara completo =====
 SELECT is((SELECT string_agg(accion, ',' ORDER BY accion) FROM app.tipo_auditoria WHERE activo),
-          'dueno.designado,dueno.revocado,inscripcion.creada,inscripcion.modificada,invitacion.aceptada,invitacion.creada,invitacion.revocada,reglamento.version_creada,rol.concedido,rol.revocado,torneo.creado,torneo.organizador_asignado,torneo.organizador_revocado', 'seis acciones de 5B y siete de 5C activas');
-SELECT is((SELECT count(*)::int FROM app.tipo_auditoria WHERE modulo NOT IN ('5B','5C')), 0, 'ninguna acción de módulos posteriores a 5C');
+          'conflicto.rechazado,dueno.designado,dueno.revocado,inscripcion.creada,inscripcion.modificada,invitacion.aceptada,invitacion.creada,invitacion.revocada,reglamento.version_creada,rol.concedido,rol.revocado,torneo.creado,torneo.organizador_asignado,torneo.organizador_revocado', 'seis acciones de 5B y siete de 5C activas');
+SELECT is((SELECT count(*)::int FROM app.tipo_auditoria WHERE modulo NOT IN ('5B','5C','5D')), 0, 'ninguna acción de módulos posteriores a 5C');
 SELECT throws_ok($$INSERT INTO app.tipo_auditoria VALUES ('mal formato', '5B', true, 'x')$$, '23514', NULL, 'formato de acción');
 SELECT lives_ok($$INSERT INTO app.tipo_auditoria VALUES ('partido.cerrado', '5E', false, 'reservada para 5E: extensible sin tocar 5B/5C')$$, 'el catálogo es extensible por módulo');
 

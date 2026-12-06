@@ -36,5 +36,25 @@ export class BaseDatos {
     }
   }
 
+  /**
+   * Transacción con el rol de la pasarela (sin SET ROLE) y la identidad YA validada: solo para funciones reservadas a la pasarela,
+   * como el registro del rechazo de P-A (`app.cerrar_intento`). Es siempre una transacción NUEVA, independiente de la operación.
+   */
+  async conPasarela<T>(reclamos: Reclamos, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+    const c = await this.pool.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SELECT set_config('app.claims', $1, true)", [JSON.stringify(reclamos)]);
+      const r = await fn(c);
+      await c.query("COMMIT");
+      return r;
+    } catch (e) {
+      await c.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+
   async cerrar(): Promise<void> { await this.pool.end(); }
 }
