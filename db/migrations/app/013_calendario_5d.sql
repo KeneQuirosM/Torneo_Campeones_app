@@ -360,6 +360,33 @@ EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow OR invalid_tex
   RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
 END $$;
 
+-- Validación estructural pura (sin tablas temporales): RD-CAL-01, RD-CAL-02. La base no confía en el cálculo del servidor de aplicación.
+CREATE FUNCTION app.estructura_calendario_valida_5d(p_partidos jsonb, p_orden uuid[], p_n integer, p_vueltas integer) RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE v_porvuelta integer := CASE WHEN p_n % 2 = 0 THEN p_n - 1 ELSE p_n END; v_jornadas integer; v_total integer; v_distintas integer;
+BEGIN
+  v_jornadas := v_porvuelta * p_vueltas;
+  v_total := (p_n * (p_n - 1) / 2) * p_vueltas;
+  RETURN
+    (SELECT count(*) FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid)) = v_total
+    AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid)
+                     WHERE f.jornada IS NULL OR f.vuelta IS NULL OR f.local IS NULL OR f.visitante IS NULL OR f.local = f.visitante
+                        OR f.jornada NOT BETWEEN 1 AND v_jornadas OR f.vuelta NOT BETWEEN 1 AND p_vueltas
+                        OR ((f.jornada - 1) / v_porvuelta) + 1 <> f.vuelta
+                        OR NOT (f.local = ANY (p_orden)) OR NOT (f.visitante = ANY (p_orden)))
+    AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid)
+                     GROUP BY f.vuelta, LEAST(f.local, f.visitante), GREATEST(f.local, f.visitante) HAVING count(*) <> 1)
+    AND (SELECT count(*) FROM (SELECT 1 FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid)
+                                GROUP BY f.vuelta, LEAST(f.local, f.visitante), GREATEST(f.local, f.visitante)) q) = v_total
+    AND NOT EXISTS (SELECT 1 FROM (SELECT f.jornada, v.e FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid),
+                                    LATERAL (VALUES (f.local), (f.visitante)) AS v(e)) q GROUP BY q.jornada, q.e HAVING count(*) > 1)
+    AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid) GROUP BY f.jornada HAVING count(*) <> p_n / 2)
+    AND (p_vueltas <> 2 OR NOT EXISTS (
+          SELECT 1 FROM jsonb_to_recordset(p_partidos) AS f1(jornada integer, vuelta integer, local uuid, visitante uuid) WHERE f1.vuelta = 1 AND NOT EXISTS (
+            SELECT 1 FROM jsonb_to_recordset(p_partidos) AS f2(jornada integer, vuelta integer, local uuid, visitante uuid)
+             WHERE f2.vuelta = 2 AND f2.local = f1.visitante AND f2.visitante = f1.local AND f2.jornada = f1.jornada + v_porvuelta)));
+END $$;
+
 -- ============ 7. Confirmar y regenerar (P-A + RT-14 sobre TODOS los equipos; el cálculo viene del servidor y se REVALIDA aquí) ============
 CREATE FUNCTION app.confirmar_calendario(p_intento uuid, p_torneo uuid, p_regenerar boolean, p_modo text, p_semilla bigint, p_orden uuid[],
                                          p_algoritmo text, p_vueltas integer, p_partidos jsonb, p_acepta boolean, p_motivo text)
@@ -404,19 +431,7 @@ BEGIN
   v_porvuelta := CASE WHEN v_n % 2 = 0 THEN v_n - 1 ELSE v_n END;
   v_jornadas := v_porvuelta * p_vueltas;
   v_total := (v_n * (v_n - 1) / 2) * p_vueltas;
-  CREATE TEMP TABLE pg_temp.cal_filas ON COMMIT DROP AS
-    SELECT x.jornada, x.vuelta, x.local, x.visitante FROM jsonb_to_recordset(p_partidos) AS x(jornada integer, vuelta integer, local uuid, visitante uuid);
-  IF (SELECT count(*) FROM pg_temp.cal_filas) <> v_total
-     OR EXISTS (SELECT 1 FROM pg_temp.cal_filas f WHERE f.jornada IS NULL OR f.vuelta IS NULL OR f.local IS NULL OR f.visitante IS NULL
-                  OR f.local = f.visitante OR f.jornada NOT BETWEEN 1 AND v_jornadas OR f.vuelta NOT BETWEEN 1 AND p_vueltas
-                  OR ((f.jornada - 1) / v_porvuelta) + 1 <> f.vuelta
-                  OR NOT (f.local = ANY (p_orden)) OR NOT (f.visitante = ANY (p_orden)))
-     OR EXISTS (SELECT 1 FROM pg_temp.cal_filas f GROUP BY f.vuelta, LEAST(f.local, f.visitante), GREATEST(f.local, f.visitante) HAVING count(*) <> 1)
-     OR (SELECT count(*) FROM (SELECT 1 FROM pg_temp.cal_filas f GROUP BY f.vuelta, LEAST(f.local, f.visitante), GREATEST(f.local, f.visitante)) q) <> v_total
-     OR EXISTS (SELECT 1 FROM (SELECT f.jornada, e FROM pg_temp.cal_filas f, LATERAL (VALUES (f.local), (f.visitante)) AS v(e)) q GROUP BY q.jornada, q.e HAVING count(*) > 1)
-     OR EXISTS (SELECT 1 FROM pg_temp.cal_filas f GROUP BY f.jornada HAVING count(*) <> v_n / 2)
-     OR (p_vueltas = 2 AND EXISTS (SELECT 1 FROM pg_temp.cal_filas f1 WHERE f1.vuelta = 1 AND NOT EXISTS (
-            SELECT 1 FROM pg_temp.cal_filas f2 WHERE f2.vuelta = 2 AND f2.local = f1.visitante AND f2.visitante = f1.local AND f2.jornada = f1.jornada + v_porvuelta))) THEN
+  IF NOT app.estructura_calendario_valida_5d(p_partidos, p_orden, v_n, p_vueltas) THEN
     RAISE EXCEPTION 'calendario_invalido' USING ERRCODE = 'TC422';
   END IF;
   IF v_ant.id IS NOT NULL THEN
@@ -428,7 +443,7 @@ BEGIN
   INSERT INTO app.jornada (torneo_id, calendario_id, numero, vuelta)
   SELECT p_torneo, v_nuevo.id, g, ((g - 1) / v_porvuelta) + 1 FROM generate_series(1, v_jornadas) g;
   INSERT INTO app.partido (torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id)
-  SELECT p_torneo, v_nuevo.id, j.id, f.vuelta, f.local, f.visitante FROM pg_temp.cal_filas f JOIN app.jornada j ON j.calendario_id = v_nuevo.id AND j.numero = f.jornada;
+  SELECT p_torneo, v_nuevo.id, j.id, f.vuelta, f.local, f.visitante FROM jsonb_to_recordset(p_partidos) AS f(jornada integer, vuelta integer, local uuid, visitante uuid) JOIN app.jornada j ON j.calendario_id = v_nuevo.id AND j.numero = f.jornada;
   v_huella := encode(sha256(convert_to(p_partidos::text, 'UTF8')), 'hex');
   PERFORM app.registrar_auditoria(CASE WHEN p_regenerar THEN 'calendario.regenerado' ELSE 'calendario.generado' END, v_uid, v_rol, 'calendario', v_nuevo.id, p_torneo,
     CASE WHEN p_regenerar THEN jsonb_build_object('calendario_anterior', v_ant.id, 'version_anterior', v_ant.version, 'consecuencias', v_cons) END,
