@@ -1005,3 +1005,7 @@
 ## 2026-12-06 — Integración de 5A–5D en `main`
 
 - *Fast-forward* de `main` a `b3134c2e1fe4388bee7fe886024ccbe426f11c47` (historia íntegra, `prototipo/` incluido), con pruebas verdes: pgTAP 754/0, Vitest 142/0, Playwright 41/41 ×2, secretos y migraciones 001–015 sin hallazgos. Configuraciones externas confirmadas por el responsable. **Sin despliegue**, sin migraciones en bases reales, sin 5E. La aplicación sigue solo en desarrollo.
+
+## 2026-12-06 — 5E-1 (resultados en línea) implementado en desarrollo
+
+- Rama `claude/fase-5e-resultados`: migración 016, rutas de pasarela con P-A y RT-14, interfaz de resultados y de editor, pruebas pgTAP/Vitest/Playwright y evidencia visual en `evidencia-5e/`. Pruebas: pgTAP 904/0, Vitest 156/156, Playwright 50/50. **Sin aprobación, sin merge, sin PR, sin despliegue.** 5E-2 y 5E-3 no iniciadas.

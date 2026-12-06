@@ -261,7 +261,7 @@ SELECT ok(to_regclass('app.inicio_torneo') IS NOT NULL AND (SELECT relforcerowse
 SELECT ok(NOT has_table_privilege('authenticated', 'app.inicio_torneo', 'SELECT') AND NOT has_table_privilege('app_gateway', 'app.inicio_torneo', 'INSERT'), 'ningún rol de API accede directamente a inicio_torneo');
 SELECT is(app.torneo_iniciado('00000000-0000-4000-8000-0000000000e1'), false, 'antes de la transición: torneo no iniciado');
 -- 5D no permite transiciones (CHECK y guarda de columnas); aquí, solo dentro de esta transacción, se levantan para probar el registro que usará 5E.
-ALTER TABLE app.partido DROP CONSTRAINT partido_estado_5d;
+ALTER TABLE app.partido DROP CONSTRAINT partido_estado_5e, DROP CONSTRAINT partido_resultado_5e;
 ALTER TABLE app.partido DISABLE TRIGGER partido_antes_actualizar;
 SELECT set_config('t.pi', (SELECT p.id::text FROM app.partido p JOIN app.calendario c ON c.id = p.calendario_id WHERE c.torneo_id = '00000000-0000-4000-8000-0000000000e1' AND c.estado = 'vigente' ORDER BY p.id LIMIT 1), true);
 UPDATE app.partido SET estado = 'en_juego' WHERE id = current_setting('t.pi')::uuid;
