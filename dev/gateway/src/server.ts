@@ -9,6 +9,7 @@ import { AUDIENCIA, EMISOR, TokenInvalido, firmar, verificar, type Reclamos } fr
 import { base32, generarSecreto, verificarCodigo } from "./totp.ts";
 import { EntradaInvalida, OPERACIONES_5B, sqlOperacion, validar } from "./rutas5b.ts";
 import { OperacionRechazada } from "./intentos.ts";
+import { ErrorRuta5d, manejar5d } from "./rutas5d.ts";
 import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
@@ -246,6 +247,15 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
         throw e;
       } finally { c.release(); }
     }
+    // ===== 5D · calendario (D4-03 híbrido): esquema cerrado, algoritmo en el servidor, validación y persistencia en la base. =====
+    if (ruta.startsWith("/rpc/")) {
+      let r5d: Record<string, unknown> | null;
+      const sesion5d = ["contexto_calendario", "obtener_calendario", "listar_editores_torneo", "informe_calendario", "previsualizar_calendario", "confirmar_calendario",
+        "previsualizar_ajuste", "ajustar_partido", "publicar_jornada", "asignar_editor", "quitar_editor"].includes(ruta.slice(5)) ? await autenticar(req) : null;
+      try { r5d = sesion5d ? await manejar5d(ruta, cuerpo, sesion5d, bd) : null; }
+      catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
+      if (r5d) { res.statusCode = 200; res.end(JSON.stringify(r5d)); return; }
+    }
     const op5c = ruta.startsWith("/rpc/") && Object.hasOwn(OPERACIONES_5C, ruta.slice(5)) ? OPERACIONES_5C[ruta.slice(5)] : undefined;
     if (op5c) {
       const r = await autenticar(req);
@@ -293,7 +303,8 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
         }
         else if (code === "TC409") { estado = 409; cuerpo = { codigo: msg }; }   // conflicto: códigos propios de la base, sin detalle SQL
         else if (code === "TC422") { estado = 422; cuerpo = { codigo: "entrada_invalida" }; }
-        // TC501 (dependencia contractual pendiente) y cualquier otro error: 500 genérico, sin revelar información de la base.
+        else if (code === "TC501") { estado = 409; cuerpo = { codigo: "decision_pendiente" }; }   // RD-REG-02 abierta: falla cerrado, sin detalle
+        // Cualquier otro error: 500 genérico, sin revelar información de la base.
       }
       if (!res.headersSent) { res.statusCode = estado; res.end(JSON.stringify(cuerpo)); }
     }).finally(() => { if (process.env["GATEWAY_LOG"] === "1") console.log(`${req.method} ${(req.url ?? "").split("?")[0]} ${res.statusCode}`); });
