@@ -1,0 +1,17 @@
+{
+  "name": "torneo-campeones",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Torneo de Campeones — base oficial del módulo 5A (en desarrollo, sin aprobar).",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "dev:preparar": "TORNEO_ENTORNO=desarrollo node dev/scripts/preparar-entorno.ts",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build",
+    "test:bd": "TORNEO_ENTORNO=desarrollo node dev/scripts/probar-bd.ts",
+    "test:gateway": "TORNEO_ENTORNO=desarrollo node dev/scripts/probar-gateway.ts",
+    "test:e2e": "TORNEO_ENTORNO=desarrollo node dev/scripts/probar-e2e.ts",
+    "escanear:secretos": "node dev/scripts/escanear-secretos.ts"
+  }
+}

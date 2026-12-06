@@ -1,0 +1,23 @@
+{
+  "name": "@torneo/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "PWA — 5A: acceso sintético, segundo factor de desarrollo y perfil. Sin lógica de identidad propia.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@torneo/client": "workspace:*",
+    "@torneo/ui": "workspace:*",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@torneo/ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Tokens y componentes base del diseño premium (tema oscuro único). Sin datos ni lógica de negocio.",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./estilos.css": "./src/estilos.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

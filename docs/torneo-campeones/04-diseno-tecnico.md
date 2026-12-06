@@ -547,3 +547,38 @@ No cierra la Fase 4; no inicia la Fase 5; no escribe código de la aplicación o
 **Estados.** **Fase 4: CERRADA DOCUMENTALMENTE CON CONDICIONES.** **Fase 5: autorizada exclusivamente para 5A** (en desarrollo, sin aprobación); **5B a 5G: NO INICIADOS**.
 
 **Prohibiciones vigentes.** No iniciar 5B a 5G; no crear cuentas externas, proveedores, servicios ni despliegues públicos; no generar gastos; no usar datos personales reales; no resolver automáticamente Q-20, PEND-JUR, D3-10, P8 ni RNF-12; **ningún commit, push, PR ni merge sin autorización específica posterior**.
+
+---
+
+## 17. Contratos mínimos de desarrollo de 5A — aprobación limitada (2026-12-03) [CONF]
+
+**Fuente.** Mensajes «VALIDACIÓN DE CONTRATOS 5A Y PREPARACIÓN DE RAMA OFICIAL» e «INICIO EFECTIVO DE PROGRAMACIÓN OFICIAL 5A» (constan en la conversación, no en archivos del repositorio): el responsable **aprueba expresamente los contratos mínimos de desarrollo del módulo 5A** con las condiciones de seguridad siguientes y autoriza registrarlos e iniciar su implementación. **5A sigue en desarrollo: no está aprobado ni cerrado.** Los contratos valen **solo para desarrollo** y **no resuelven ADR-03.I ni D4-10 definitivo**.
+
+| N.º | Contrato aprobado | Alcance y condiciones |
+|---|---|---|
+| 1 | **Separación `app` y `dev`** | `app` contiene contratos permanentes **independientes del proveedor**; `dev` contiene **exclusivamente** simulaciones locales, credenciales ficticias, sesiones sintéticas y autenticación de desarrollo. Las dependencias de `dev` **no pueden incorporarse accidentalmente a producción**; el adaptador tiene una **frontera de confianza explícita y verificable** |
+| 2 | **Interfaz de tokens sintéticos** | Reclamos `iss`, `aud`, `sub`, `sid`, `iat`, `exp`, `aal` y `amr` (aprobación **provisional**). La pasarela de desarrollo verifica **autenticidad, audiencia, emisor, expiración y vigencia de sesión** antes de transmitir una identidad confiable a la aplicación. **Ningún dato de identidad, rol o segundo factor enviado directamente por el cliente es confiable.** El contrato definitivo del proveedor sigue pendiente |
+| 3 | **Autenticación sintética** | Iniciar sesión; enrolar y verificar segundo factor **de desarrollo**; cerrar sesión; consultar `perfil_actual`. Dueño y organizador requieren **segundo factor enrolado y nivel de garantía suficiente**; editor y delegado **no tienen panel administrativo** implementado en 5A |
+| 4 | **Autorregistro** | `registrar_cuenta` **rechaza siempre** (RF-ACC-01); no existe interfaz de registro |
+| 5 | **Roles de desarrollo** | Limitados al alcance aprobado; la relación de roles con torneos y equipos queda **reservada** para los módulos correspondientes; **los roles sintéticos no conceden permisos sobre torneos inexistentes** |
+| 6 | **Primer dueño** | **Exclusivamente una identidad sintética** en datos de prueba; **no se aprueba** el mecanismo para crear al primer dueño real |
+| 7 | **Eventos de seguridad (H-08)** | Se **reservan** los tipos de eventos de seguridad y se registran los **eventos mínimos de autenticación y acceso denegado** de 5A. El módulo completo de auditoría, la administración de invitaciones y las revocaciones administrativas **permanecen en 5C**. **No se registran** contraseñas, tokens completos, códigos de segundo factor ni otros secretos |
+| 8 | **Valores provisionales** | Tiempos de sesión, límites de intentos y parámetros de segundo factor pueden usar valores **explícitamente identificados como exclusivos de desarrollo**, **configurables y con pruebas**; **no se aprueba su uso en producción** |
+
+**Seguridad obligatoria de 5A.** Validar firma, emisor, audiencia y vencimiento de los tokens; verificar la vigencia de la sesión; no confiar en identidad, rol, ámbito o nivel de segundo factor enviados por el cliente; impedir que el emisor de desarrollo pueda habilitarse accidentalmente en producción; denegar escritura directa a roles públicos y autenticados; aplicar RLS y privilegios mínimos; no incluir credenciales reales en el código ni en el *bundle*.
+
+**Funciones autorizadas de 5A.** Inicio de sesión sintético; segundo factor sintético; cierre de sesión; consulta `perfil_actual`; rechazo de autorregistro; restricciones de acceso por rol aplicables a 5A; estados de carga, error, sin conexión y acceso denegado; eventos mínimos de seguridad vinculados a esas operaciones. **No** invitaciones administrativas, revocación de roles ni auditoría completa de 5C.
+
+**Pruebas exigidas.** Compilación de TypeScript; *build* de Vite; pruebas de PostgreSQL y pgTAP; tokens alterados, vencidos o inválidos; sesión revocada; segundo factor ausente o insuficiente; denegación de autorregistro; aislamiento entre roles; accesibilidad automatizada de las vistas implementadas; verificación de que no se incluyeron secretos. Solo identidades y datos ficticios.
+
+**No implica:** aprobación o cierre de 5A; autenticación real, proveedores ni seguridad de producción verificadas; cierre de ADR-03.I ni de D4-10 definitivo; resolución de RNF-02, D3-10, Q-20 ni PEND-JUR; inicio de 5B a 5G; cuentas, servicios, despliegues, gastos ni datos reales.
+
+### 17.1 Operación adicional `acceso_panel` y resultados de pruebas de la primera implementación de 5A (2026-12-06) [CONF]
+
+**Aprobación.** El responsable **aprueba expresamente la operación adicional `acceso_panel`** dentro de 5A (mensaje «VALIDACIÓN Y VERSIONADO DE LA PRIMERA IMPLEMENTACIÓN 5A», en la conversación, no en archivos del repositorio). Función: verificar el acceso administrativo conforme a la matriz de permisos de Fase 1 y a los contratos de §17. **No** autoriza otras operaciones funcionales fuera de 5A.
+
+**Controles comprobados.** (1) La decisión se toma en la frontera confiable (pasarela + función `app.acceso_panel` en PostgreSQL), no en el frontend. (2) Los roles se leen de la base en cada operación. (3) Dueño y organizador requieren sesión vigente, segundo factor enrolado y `aal2`. (4) Ningún parámetro del cliente (consulta, cuerpo, cabeceras) eleva identidad, rol ni nivel. (5) Las denegaciones generan el evento `acceso.denegado` con solo `motivo`, sin secretos. (6) Editor, delegado y usuario sin rol no obtienen acceso al panel.
+
+**Resultados comprobados (solo desarrollo, datos ficticios).** Compilación TypeScript: 5 de 5 espacios de trabajo sin errores. *Build* de Vite: correcto. pgTAP: 129 aprobadas, 0 fallidas (5 archivos). Vitest (pasarela y tokens): 44 aprobadas, 0 fallidas. Playwright (flujos, teclado y axe-core): 17 aprobadas, 0 fallidas. Escáner de secretos y frontera desarrollo/producción: sin hallazgos. Estas pruebas **no** demuestran seguridad de producción, autenticación real, revocación real de sesiones ni cumplimiento de RNF-02.
+
+**Estado.** 5A: **en desarrollo, pendiente de aceptación**; 5B a 5G: no iniciados.

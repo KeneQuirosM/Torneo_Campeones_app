@@ -1,0 +1,60 @@
+// SOLO DESARROLLO. Siembra identidades y roles SINTÉTICOS. Las contraseñas y secretos se generan al azar,
+// se guardan únicamente en .dev/ (ignorado por Git) y nunca se registran en el repositorio.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
+import pg from "pg";
+import { DIR_DEV, exigirNombreBdDesarrollo, type EnvDev } from "./comun.ts";
+import { base32, generarSecreto } from "../gateway/src/totp.ts";
+
+interface Plan { clave: string; rol: string | null; mfa: boolean; estado?: "activo" | "desactivado" }
+const PLAN: Plan[] = [
+  { clave: "dueno_con_mfa", rol: "dueno", mfa: true },
+  { clave: "dueno_con_mfa_axe", rol: "dueno", mfa: true },
+  { clave: "dueno_sin_mfa", rol: "dueno", mfa: false },
+  { clave: "dueno_sin_mfa_axe", rol: "dueno", mfa: false },
+  { clave: "organizador_con_mfa", rol: "organizador", mfa: true },
+  { clave: "editor", rol: "editor", mfa: false },
+  { clave: "delegado", rol: "delegado", mfa: false },
+  { clave: "sin_rol", rol: null, mfa: false },
+  { clave: "bloqueo", rol: null, mfa: false },
+  { clave: "desactivado", rol: null, mfa: false, estado: "desactivado" },
+];
+
+export interface Fixtures {
+  base: string;
+  usuarios: Record<string, { id: string; correo: string; contrasena: string; rol: string | null; mfa: boolean; secreto_base32: string | null; secreto_hex: string | null }>;
+}
+
+export async function sembrar(env: EnvDev, base: string): Promise<string> {
+  exigirNombreBdDesarrollo(base);
+  const c = new pg.Client({ host: env.host, port: env.port, user: "torneo_dev_admin", password: env.admin_password, database: base });
+  await c.connect();
+  const fx: Fixtures = { base, usuarios: {} };
+  await c.query("BEGIN");
+  await c.query("TRUNCATE app.rol_usuario, dev.credencial, dev.factor_totp, dev.sesion, dev.intento_login RESTART IDENTITY CASCADE");
+  await c.query("DELETE FROM app.usuario");
+  for (const p of PLAN) {
+    const correo = `${p.clave.replaceAll("_", ".")}@ejemplo.invalid`;
+    const contrasena = `ficticia-${randomBytes(9).toString("base64url")}`;
+    const u = await c.query<{ id: string }>("INSERT INTO app.usuario (correo, estado) VALUES ($1, $2) RETURNING id", [correo, p.estado ?? "activo"]);
+    const id = u.rows[0]!.id;
+    await c.query("INSERT INTO dev.credencial (usuario_id, hash) SELECT $1, extensions.crypt($2, extensions.gen_salt('bf', 6))", [id, contrasena]);
+    if (p.rol) await c.query("INSERT INTO app.rol_usuario (usuario_id, rol) VALUES ($1, $2)", [id, p.rol]);
+    let b32: string | null = null;
+    let hex: string | null = null;
+    if (p.mfa) {
+      const secreto = generarSecreto();
+      b32 = base32(secreto);
+      hex = secreto.toString("hex");
+      await c.query("INSERT INTO dev.factor_totp (usuario_id, secreto, confirmado) VALUES ($1, $2, true)", [id, secreto]);
+    }
+    fx.usuarios[p.clave] = { id, correo, contrasena, rol: p.rol, mfa: p.mfa, secreto_base32: b32, secreto_hex: hex };
+  }
+  await c.query("COMMIT");
+  await c.end();
+  mkdirSync(DIR_DEV, { recursive: true, mode: 0o700 });
+  const archivo = join(DIR_DEV, `fixtures.${base}.json`);
+  writeFileSync(archivo, JSON.stringify(fx, null, 2), { mode: 0o600 });
+  return archivo;
+}

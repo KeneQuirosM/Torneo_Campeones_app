@@ -1,5 +1,12 @@
 # Bitácora del desarrollo — Torneo de Campeones
 
+## 2026-12-03 — Módulo 5A: contratos mínimos aprobados e inicio de la implementación
+
+- **Fuente:** mensajes «VALIDACIÓN DE CONTRATOS 5A Y PREPARACIÓN DE RAMA OFICIAL» e «INICIO EFECTIVO DE PROGRAMACIÓN OFICIAL 5A» (constan en la conversación, no en archivos del repositorio).
+- **Aprobado (solo desarrollo):** separación `app`/`dev`; tokens sintéticos (`iss`, `aud`, `sub`, `sid`, `iat`, `exp`, `aal`, `amr`) verificados por la pasarela de desarrollo; inicio de sesión, segundo factor, cierre de sesión y `perfil_actual` sintéticos; rechazo obligatorio del autorregistro; roles de desarrollo sin permisos sobre torneos inexistentes; primer dueño exclusivamente sintético; eventos mínimos de seguridad de 5A sin secretos; parámetros provisionales y configurables. Registrado en `04-diseno-tecnico.md` §17.
+- **Rama de trabajo:** `claude/fase-5a-base-oficial` (HEAD de partida `27ce8ff20d08d3062dcaa505eeb5b90a3e184ff1`).
+- **No implica:** aprobación o cierre de 5A, autenticación real o seguridad de producción verificadas, ADR-03.I o D4-10 definitivo resueltos, RNF-02, D3-10, Q-20 ni PEND-JUR resueltos, inicio de 5B a 5G, cuentas, servicios, despliegues, gastos ni datos reales. Versionado: pendiente (sin commit, push, PR ni merge).
+
 ## 2026-12-03 — Fase 4 cerrada con condiciones; Fase 5 autorizada solo para 5A
 
 - **Fuente:** mensaje «TORNEO DE CAMPEONES — CIERRE DE FASE 4 E INICIO CONTROLADO DE 5A» (consta en la conversación, no en archivos del repositorio).
@@ -885,3 +892,11 @@
 - **Riesgos o bloqueos:** ver `00-descubrimiento.md` §7–§8. Siete preguntas bloqueantes (Q-01…Q-07) sin respuesta.
 - **Estado de la fase:** PENDIENTE DE APROBACIÓN.
 - **Pregunta para siguiente aprobación:** ¿Apruebas los entregables de la Fase 0 y autorizas iniciar la Fase 1: requisitos y MVP?
+
+## 2026-12-06 — Módulo 5A: `acceso_panel` aprobado, resultados de pruebas y versionado
+
+- **Aprobado:** la operación adicional `acceso_panel` dentro de 5A; no se autorizan otras operaciones fuera de 5A.
+- **Pruebas (desarrollo, datos ficticios):** TypeScript 5/5; build de Vite correcto; pgTAP 129/0; Vitest 44/0; Playwright 17/0 (incluye axe-core); escáner de secretos y frontera dev/producción sin hallazgos.
+- **Observación:** `pnpm dev:preparar` falla al volver a sembrar `torneo_dev` si ya existen eventos de seguridad (tabla de solo anexado con clave foránea a `app.usuario`); las bases de prueba se recrean y no se ven afectadas. Pendiente de corregir en desarrollo.
+- **Estado:** 5A en desarrollo, pendiente de aceptación. Commit único y push a `claude/fase-5a-base-oficial` autorizados; sin PR ni merge.
+- **No implica:** aprobación o cierre de 5A, seguridad de producción demostrada, RNF-02 cumplido ni inicio de 5B a 5G.
