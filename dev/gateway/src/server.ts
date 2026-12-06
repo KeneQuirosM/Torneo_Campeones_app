@@ -10,6 +10,7 @@ import { base32, generarSecreto, verificarCodigo } from "./totp.ts";
 import { EntradaInvalida, OPERACIONES_5B, sqlOperacion, validar } from "./rutas5b.ts";
 import { OperacionRechazada } from "./intentos.ts";
 import { ErrorRuta5d, manejar5d } from "./rutas5d.ts";
+import { manejar5e, RUTAS_5E } from "./rutas5e.ts";
 import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
@@ -256,6 +257,14 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
       catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
       if (r5d) { res.statusCode = 200; res.end(JSON.stringify(r5d)); return; }
     }
+    // ===== 5E-1 · resultados en línea: esquemas cerrados; decisiones, transiciones, versión e idempotencia en la base (P-A para toda operación deportiva). =====
+    if (ruta.startsWith("/rpc/") && (RUTAS_5E as readonly string[]).includes(ruta.slice(5))) {
+      const sesion5e = await autenticar(req);
+      let r5e: Record<string, unknown> | null;
+      try { r5e = await manejar5e(ruta, cuerpo, sesion5e, bd); }
+      catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
+      if (r5e) { res.statusCode = 200; res.end(JSON.stringify(r5e)); return; }
+    }
     const op5c = ruta.startsWith("/rpc/") && Object.hasOwn(OPERACIONES_5C, ruta.slice(5)) ? OPERACIONES_5C[ruta.slice(5)] : undefined;
     if (op5c) {
       const r = await autenticar(req);
@@ -302,7 +311,7 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
           if ((msg === "acceso_denegado" || msg === "conflicto_interes") && typeof det === "string" && /^[a-z0-9_]{1,64}$/.test(det)) cuerpo = { codigo: msg, motivo: det };
         }
         else if (code === "TC409") { estado = 409; cuerpo = { codigo: msg }; }   // conflicto: códigos propios de la base, sin detalle SQL
-        else if (code === "TC422") { estado = 422; cuerpo = { codigo: "entrada_invalida" }; }
+        else if (code === "TC422") { estado = 422; cuerpo = { codigo: msg === "motivo_obligatorio" || msg === "marcador_obligatorio" ? msg : "entrada_invalida" }; }
         else if (code === "TC501") { estado = 409; cuerpo = { codigo: "decision_pendiente" }; }   // RD-REG-02 abierta: falla cerrado, sin detalle
         // Cualquier otro error: 500 genérico, sin revelar información de la base.
       }
