@@ -43,7 +43,7 @@ SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FR
           'registrar_cuenta', 'anon: solo registrar_cuenta (siempre rechaza)');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-          'acceso_panel,perfil_actual,registrar_cuenta', 'authenticated: lista blanca de 3 funciones');
+          'acceso_panel,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,listar_asignaciones,listar_candidatos_organizador,listar_equipos,listar_reglamentos,listar_torneos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A y 14 de 5B');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')),
           'registrar_evento', 'app_gateway: solo registrar_evento');

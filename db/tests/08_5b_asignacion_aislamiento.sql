@@ -102,8 +102,11 @@ SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-
 SELECT is(pg_temp.matriz(), '-,-,-,-,-,-', 'sesión de otro usuario: sin autoridad');
 SELECT set_config('app.claims', '', true);
 SELECT is(pg_temp.matriz(), '-,-,-,-,-,-', 'sin reclamos: sin autoridad');
-SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc LIKE '%asignacion_organizador%'),
-          'asignacion_antes_insertar,rol_efectivo_en_torneo', 'solo el lector único y el disparador de alta leen asignacion_organizador');
+SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* '(from|join|into|update)\s+app\.asignacion_organizador'),
+          'asignacion_antes_insertar,escribir_asignacion_5b,listar_asignaciones,listar_candidatos_organizador,rol_efectivo_en_torneo',
+          'solo el lector único (autoridad), el escritor único y dos listados de gestión del dueño tocan asignacion_organizador');
+SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* '(insert into|update) app\.asignacion_organizador'),
+          'escribir_asignacion_5b', 'única vía de escritura de asignaciones (los disparadores solo validan)');
 SELECT is((SELECT count(*)::int FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('rol_efectivo_en_torneo','motivo_denegacion_panel','puede_acceder_panel','usuario_actual') AND p.prosrc LIKE '%creado_por%'), 0, 'creado_por nunca concede autoridad');
 
 -- ===== Revocación: efecto inmediato, solo por el dueño, historial conservado =====

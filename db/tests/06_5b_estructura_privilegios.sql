@@ -53,7 +53,7 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
 
 -- ===== Compatibilidad con 5A (sin modificar nada de 5A) =====
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'acceso_panel,perfil_actual,registrar_cuenta', 'authenticated conserva la lista blanca de 5A');
+            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'acceso_panel,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,listar_asignaciones,listar_candidatos_organizador,listar_equipos,listar_reglamentos,listar_torneos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_organizador', 'authenticated conserva la lista blanca de 5A');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')), 'registrar_evento', 'app_gateway conserva su lista blanca de 5A');
 SELECT is((SELECT string_agg(attname, ',' ORDER BY attnum) FROM pg_attribute WHERE attrelid = 'app.rol_usuario'::regclass AND attnum > 0 AND NOT attisdropped),
