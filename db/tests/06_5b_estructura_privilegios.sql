@@ -53,25 +53,25 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
 
 -- ===== Compatibilidad con 5A (sin modificar nada de 5A) =====
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'acceso_panel,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,listar_asignaciones,listar_candidatos_organizador,listar_equipos,listar_reglamentos,listar_torneos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_organizador', 'authenticated conserva la lista blanca de 5A');
+            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'acceso_panel,aceptar_invitacion,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 5A + 5B + 5C (8 funciones de 5C)');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-            WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')), 'registrar_evento', 'app_gateway conserva su lista blanca de 5A');
+            WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')), 'canjear_invitacion_nueva,registrar_evento', 'app_gateway: registrar_evento (5A) y canjear_invitacion_nueva (5C)');
 SELECT is((SELECT string_agg(attname, ',' ORDER BY attnum) FROM pg_attribute WHERE attrelid = 'app.rol_usuario'::regclass AND attnum > 0 AND NOT attisdropped),
-          'id,usuario_id,rol,ambito_tipo,ambito_id,estado,desde', 'app.rol_usuario conserva sus columnas');
-SELECT is((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'app.rol_usuario'::regclass AND conname = 'rol_ambito_reservado_5a'),
-          'CHECK (((ambito_tipo IS NULL) AND (ambito_id IS NULL)))', 'el CHECK rol_ambito_reservado_5a de 5A no se modificó');
+          'id,usuario_id,rol,ambito_tipo,ambito_id,estado,desde,hasta,concedido_por,revocado_por,motivo_revocacion', 'app.rol_usuario conserva las columnas de 5A y añade las de 5C');
+SELECT is((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'app.rol_usuario'::regclass AND conname = 'rol_usuario_sin_ambito'),
+          'CHECK (((ambito_tipo IS NULL) AND (ambito_id IS NULL)))', 'D-C3: rol_usuario_sin_ambito conserva la restricción de «sin ámbito» (sustituye a rol_ambito_reservado_5a)');
 SELECT is((SELECT string_agg(conname, ',' ORDER BY conname) FROM pg_constraint WHERE conrelid = 'app.rol_usuario'::regclass),
-          'rol_ambito_reservado_5a,rol_usuario_estado_check,rol_usuario_pkey,rol_usuario_rol_check,rol_usuario_usuario_id_fkey', 'app.rol_usuario conserva exactamente sus 5 restricciones');
-SELECT is((SELECT count(*)::int FROM app.tipo_evento_seguridad), 12, 'el catálogo de eventos de seguridad de 5A conserva sus 12 tipos');
-SELECT is((SELECT count(*)::int FROM app.tipo_evento_seguridad WHERE activo), 10, 'y sus 10 tipos activos');
+          'rol_usuario_concedido_por_fkey,rol_usuario_estado_check,rol_usuario_estado_coherente,rol_usuario_motivo_revocacion_check,rol_usuario_pkey,rol_usuario_revocado_por_fkey,rol_usuario_rol_check,rol_usuario_sin_ambito,rol_usuario_usuario_id_fkey', 'app.rol_usuario: restricciones de 5A (salvo la sustituida por D-C3) y la de coherencia de 5C');
+SELECT is((SELECT count(*)::int FROM app.tipo_evento_seguridad), 12, 'el catálogo de eventos de seguridad conserva sus 12 tipos');
+SELECT is((SELECT count(*)::int FROM app.tipo_evento_seguridad WHERE activo), 12, 'y 5C activa los 2 reservados (12 activos)');
 SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conrelid = 'app.tipo_evento_seguridad'::regclass AND contype = 'c'), 1, 'sin cambios en sus restricciones');
 
 -- ===== Parámetros de plataforma =====
 SELECT is((SELECT valor_entero FROM app.parametro_plataforma WHERE clave = 'max_equipos_por_torneo'), 20, 'máximo de equipos: 20');
 SELECT is((SELECT valor_entero FROM app.parametro_plataforma WHERE clave = 'idempotencia_retencion_dias'), 90, 'retención de idempotencia: 90 días');
 SELECT is((SELECT valor_entero FROM app.parametro_plataforma WHERE clave = 'mfa_reciente_segundos'), 300, 'segundo factor reciente: 300 s');
-SELECT is((SELECT count(*)::int FROM app.parametro_plataforma WHERE provisional), 3, 'los tres parámetros están marcados como provisionales');
-SELECT is((SELECT count(*)::int FROM app.parametro_plataforma), 3, 'no hay otros parámetros');
+SELECT is((SELECT count(*)::int FROM app.parametro_plataforma WHERE provisional), 4, 'los cuatro parámetros están marcados como provisionales');
+SELECT is((SELECT count(*)::int FROM app.parametro_plataforma), 4, 'no hay otros parámetros (5C añade invitacion_vigencia_dias)');
 SELECT throws_ok($$UPDATE app.parametro_plataforma SET valor_entero = 1000 WHERE clave = 'max_equipos_por_torneo'$$, '23514', NULL, 'un valor fuera de rango se rechaza');
 SELECT throws_ok($$SELECT app.parametro_entero('no_existe')$$, 'TC422', 'parametro_inexistente', 'un parámetro inexistente falla cerrado');
 SELECT is(app.parametro_entero('max_equipos_por_torneo'), 20, 'el lector devuelve el valor');

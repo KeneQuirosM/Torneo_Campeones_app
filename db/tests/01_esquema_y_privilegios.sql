@@ -43,10 +43,10 @@ SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FR
           'registrar_cuenta', 'anon: solo registrar_cuenta (siempre rechaza)');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-          'acceso_panel,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,listar_asignaciones,listar_candidatos_organizador,listar_equipos,listar_reglamentos,listar_torneos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A y 14 de 5B');
+          'acceso_panel,aceptar_invitacion,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,inscribir_equipo,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A, 14 de 5B y 8 de 5C');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')),
-          'registrar_evento', 'app_gateway: solo registrar_evento');
+          'canjear_invitacion_nueva,registrar_evento', 'app_gateway: solo registrar_evento y canjear_invitacion_nueva (5C)');
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname IN ('app', 'dev', 'app_adapter') AND has_function_privilege('anon', p.oid, 'EXECUTE')
              AND NOT (n.nspname = 'app' AND p.proname = 'registrar_cuenta')),
@@ -56,7 +56,7 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
           0, 'authenticated sin acceso a dev ni al adaptador');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'dev' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')),
-          'consumir_paso_totp,crear_sesion,elevar_sesion,iniciar_enrolamiento_totp,leer_configuracion,revocar_sesion,secreto_totp,verificar_credenciales,verificar_entorno',
+          'consumir_paso_totp,crear_credencial,crear_sesion,elevar_sesion,iniciar_enrolamiento_totp,leer_configuracion,revocar_sesion,secreto_totp,verificar_credenciales,verificar_entorno',
           'app_gateway: lista exacta de funciones del emisor de desarrollo');
 
 -- Roles sin privilegios elevados.
@@ -79,8 +79,8 @@ SELECT throws_ok($$DELETE FROM app.evento_seguridad$$, 'TC403', 'registro_solo_a
 SELECT throws_ok($$TRUNCATE app.evento_seguridad$$, 'TC403', 'registro_solo_anexado', 'TRUNCATE de eventos prohibido');
 
 -- Tipos reservados para 5C no se pueden emitir en 5A.
-SELECT throws_ok($$SELECT app.registrar_evento('escalada.denegada', NULL, NULL, 'denegado', '{}')$$, 'TC422', 'tipo_evento_no_activo', 'tipo reservado 5C no emitible');
-SELECT is((SELECT count(*)::int FROM app.tipo_evento_seguridad WHERE modulo = '5C' AND activo), 0, 'tipos de 5C reservados e inactivos');
+SELECT lives_ok($$SELECT app.registrar_evento('escalada.denegada', NULL, NULL, 'denegado', '{}')$$, 'tipo de 5C activado por la migración 011');
+SELECT is((SELECT count(*)::int FROM app.tipo_evento_seguridad WHERE modulo = '5C' AND NOT activo), 0, 'tipos de 5C activos en 5C');
 
 -- Frontera app/dev: `app` no depende de `dev`.
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

@@ -118,7 +118,9 @@ SELECT isnt((SELECT actualizado_en FROM app.inscripcion WHERE nombre = 'Real Ala
 SELECT throws_ok($$UPDATE app.inscripcion SET torneo_id = '00000000-0000-4000-8000-0000000000c2', version = 3, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE nombre = 'Real Alajuela B'$$, 'TC403', 'columna_inmutable', 'una inscripción no cambia de torneo');
 SELECT throws_ok($$UPDATE app.inscripcion SET nombre = 'Peña FC', version = 3, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE nombre = 'Real Alajuela B'$$, '23505', NULL, 'una corrección no puede duplicar un nombre existente');
 SELECT throws_ok($$DELETE FROM app.inscripcion WHERE abreviatura = 'RAL'$$, 'TC403', 'eliminacion_no_permitida', 'no hay bajas de inscripciones en 5B');
-SELECT throws_ok($$TRUNCATE app.inscripcion$$, 'TC403', 'eliminacion_no_permitida', 'no se truncan');
+-- 5C: rol_torneo e invitacion referencian a inscripcion; el TRUNCATE simple falla por la FK, y con CASCADE lo frenan los disparadores.
+SELECT throws_ok($$TRUNCATE app.inscripcion$$, '0A000', NULL, 'no se truncan (la FK de 5C lo impide)');
+SELECT throws_ok($$TRUNCATE app.inscripcion CASCADE$$, 'TC403', NULL, 'ni en cascada (disparadores)');
 SELECT throws_ok($$UPDATE app.inscripcion SET estado = 'retirado', version = 3, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE nombre = 'Real Alajuela B'$$, 'TC403', 'columna_inmutable', 'el retiro no existe (Q-26)');
 -- Correcciones bloqueadas si aparece el calendario sin reemplazar la guarda (5D).
 CREATE TABLE app.jornada (id int);

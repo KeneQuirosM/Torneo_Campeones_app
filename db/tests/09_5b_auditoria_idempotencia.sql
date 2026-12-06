@@ -10,23 +10,23 @@ INSERT INTO app.reglamento_version (torneo_id, version, criterios, motivo, actor
 
 -- ===== Catálogo de auditoría: solo los eventos mínimos de 5B; RF-AUD-02 NO se declara completo =====
 SELECT is((SELECT string_agg(accion, ',' ORDER BY accion) FROM app.tipo_auditoria WHERE activo),
-          'inscripcion.creada,inscripcion.modificada,reglamento.version_creada,torneo.creado,torneo.organizador_asignado,torneo.organizador_revocado', 'seis acciones activas de 5B');
-SELECT is((SELECT count(*)::int FROM app.tipo_auditoria WHERE modulo <> '5B'), 0, 'ninguna acción de otros módulos (el catálogo definitivo es de 5C)');
+          'dueno.designado,dueno.revocado,inscripcion.creada,inscripcion.modificada,invitacion.aceptada,invitacion.creada,invitacion.revocada,reglamento.version_creada,rol.concedido,rol.revocado,torneo.creado,torneo.organizador_asignado,torneo.organizador_revocado', 'seis acciones de 5B y siete de 5C activas');
+SELECT is((SELECT count(*)::int FROM app.tipo_auditoria WHERE modulo NOT IN ('5B','5C')), 0, 'ninguna acción de módulos posteriores a 5C');
 SELECT throws_ok($$INSERT INTO app.tipo_auditoria VALUES ('mal formato', '5B', true, 'x')$$, '23514', NULL, 'formato de acción');
-SELECT lives_ok($$INSERT INTO app.tipo_auditoria VALUES ('rol.revocado', '5C', false, 'reservada para 5C: extensible sin tocar 5B')$$, 'el catálogo es extensible por módulo');
+SELECT lives_ok($$INSERT INTO app.tipo_auditoria VALUES ('partido.cerrado', '5E', false, 'reservada para 5E: extensible sin tocar 5B/5C')$$, 'el catálogo es extensible por módulo');
 
 -- ===== Escritura interna de auditoría =====
 SELECT lives_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e1',
                    NULL, '{"nombre":"Torneo de prueba","temporada":"2026"}', NULL)$$, 'registra un evento válido');
 SELECT is((SELECT count(*)::int FROM app.auditoria WHERE accion = 'torneo.creado' AND rol_actor = 'dueno' AND origen = 'api'), 1, 'el evento quedó con su actor, rol y origen');
-SELECT throws_ok($$SELECT app.registrar_auditoria('rol.revocado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'rol', NULL, NULL, NULL, NULL, NULL)$$, 'TC422', 'accion_no_activa', 'una acción reservada e inactiva no se puede emitir');
+SELECT throws_ok($$SELECT app.registrar_auditoria('partido.cerrado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'rol', NULL, NULL, NULL, NULL, NULL)$$, 'TC422', 'accion_no_activa', 'una acción reservada e inactiva no se puede emitir');
 SELECT throws_ok($$SELECT app.registrar_auditoria('no.existe', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'x', NULL, NULL, NULL, NULL, NULL)$$, 'TC422', 'accion_no_activa', 'una acción inexistente se rechaza');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', NULL, NULL, NULL, '{"password":"x"}', NULL)$$, 'TC422', 'detalle_no_permitido', 'no admite claves de secretos (password)');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', NULL, NULL, '{"a":{"token":"x"}}', NULL, NULL)$$, 'TC422', 'detalle_no_permitido', 'ni anidadas (token)');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', NULL, NULL, NULL, '{"correo":"a@b.c"}', NULL)$$, 'TC422', 'detalle_no_permitido', 'ni correos');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', NULL, NULL, NULL, jsonb_build_object('x', repeat('a', 9000)), NULL)$$, 'TC422', 'detalle_no_permitido', 'tamaño máximo del detalle');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', NULL, NULL, NULL, '[1]', NULL)$$, '23514', NULL, 'el detalle debe ser un objeto');
-SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'editor', 'torneo', NULL, NULL, NULL, NULL, NULL)$$, '23514', NULL, 'solo dueño u organizador como actor');
+SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'jugador', 'torneo', NULL, NULL, NULL, NULL, NULL)$$, '23514', NULL, 'solo dueño, organizador, editor, delegado o sistema como actor (5C, D-C4)');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-00000000dead', 'dueno', 'torneo', NULL, NULL, NULL, NULL, NULL)$$, '23503', NULL, 'el actor debe existir');
 SELECT throws_ok($$SELECT app.registrar_auditoria('torneo.creado', '00000000-0000-4000-8000-0000000000a1', 'dueno', 'torneo', NULL, '00000000-0000-4000-8000-00000000dead', NULL, NULL, NULL)$$, '23503', NULL, 'el torneo debe existir');
 SELECT throws_ok($$UPDATE app.auditoria SET motivo = 'x'$$, 'TC403', 'registro_solo_anexado', 'la auditoría no se modifica');
