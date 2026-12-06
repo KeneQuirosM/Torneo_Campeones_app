@@ -126,8 +126,9 @@ SELECT throws_ok($$SELECT app.confirmar_calendario(current_setting('t.d1')::uuid
 SELECT is(app.obtener_calendario('00000000-0000-4000-8000-0000000000e1') ->> 'partidos', '6', 'obtener: 6 partidos');
 SELECT is(app.obtener_calendario('00000000-0000-4000-8000-0000000000e1') ->> 'sin_editor', '6', 'obtener: los 6 partidos sin editor');
 RESET ROLE;
-SELECT throws_ok($$UPDATE app.partido SET estado = 'jugado' WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1'$$, 'TC403', 'columna_inmutable', 'el estado del partido no se cambia por UPDATE directo en 5D');
-SELECT ok(EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'app.partido'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%programado%'), 'el estado de partido solo admite programado en 5D (CHECK declarado)');
+-- 5E-1 amplía el CHECK y la guarda; los estados fuera del catálogo y las transiciones no habilitadas siguen rechazados.
+SELECT throws_ok($$UPDATE app.partido SET estado = 'jugado', version = version + 1, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1'$$, 'TC409', 'transicion_no_permitida', 'un estado fuera del catálogo se rechaza por UPDATE directo (guarda de transiciones)');
+SELECT ok(EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'app.partido'::regclass AND conname = 'partido_estado_5e' AND pg_get_constraintdef(oid) LIKE '%suspendido%'), 'el CHECK de estado de partido es el de 5E (cinco estados)');
 SELECT throws_ok($$INSERT INTO app.partido (torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id) SELECT torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id FROM app.partido LIMIT 1$$, 'TC409', 'equipo_repetido_en_jornada', 'un equipo no juega dos veces en la misma jornada (disparador)');
 SELECT ok(to_regclass('app.partido_pareja_vuelta_uq') IS NOT NULL, 'unicidad de pareja por vuelta declarada en la base');
 SELECT ok(EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'app.partido'::regclass AND contype = 'f' AND confrelid = 'app.inscripcion'::regclass AND array_length(conkey, 1) = 2), 'integridad: los equipos del partido se validan por (torneo, inscripción)');
