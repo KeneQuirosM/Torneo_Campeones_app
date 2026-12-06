@@ -984,3 +984,10 @@
 
 - **RD-REG-02:** `torneo_iniciado` corregido a la lectura literal (migración 014): calendario generado y jornada publicada no inician el torneo. **RT-14:** conforme a Q-44/Q-45, sin cambios. **Playwright:** estado vacío de 5B independiente del orden. **P-A:** evidencia concreta y prueba de concurrencia de rechazos añadida.
 - **Pruebas:** pgTAP 741/0; Vitest 142/0 (×3); Playwright 41/41. **No implica:** merge, PR, despliegue ni 5E.
+
+## 2026-12-06 — Aceptación de 5D en entorno de desarrollo
+
+- **Decisión del responsable:** 5D cerrado documentalmente como «aceptado en entorno de desarrollo, con condiciones pendientes». RD-REG-02 confirmada en su lectura literal; el inicio es irreversible.
+- **Comprobación previa:** `torneo_iniciado` se derivaba del estado actual de los partidos (reversible). Solución mínima, migración 015: `app.inicio_torneo` (solo anexado) + disparador listo para 5E; la regeneración también se bloquea tras un inicio real. En 5D no hay transiciones, por lo que se probó simulándolas dentro de una transacción de pgTAP (CHECK y guarda levantados solo ahí).
+- **Resultados:** pgTAP 754/0; Vitest 142/0; Playwright 41/41 ×2; TypeScript, *build* y secretos sin hallazgos.
+- **Pendiente / sin acreditar:** ver `aprobaciones.md` (RF-ACC-17, activación en 5E, Q-23, autenticación real, etc.). **No implica:** merge, PR, despliegue ni inicio de 5E.

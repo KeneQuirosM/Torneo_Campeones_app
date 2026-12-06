@@ -255,5 +255,36 @@ SET LOCAL ROLE authenticated;
 SELECT is(app.obtener_calendario('00000000-0000-4000-8000-0000000000e2') ->> 'ok', 'false', 'O1 (organizador solo de A) no accede a B');
 RESET ROLE;
 
+-- ===== RD-REG-02 confirmada: el inicio es un hecho histórico IRREVERSIBLE (simulación de la transición que activará 5E) =====
+SELECT ok(to_regclass('app.inicio_torneo') IS NOT NULL AND (SELECT relforcerowsecurity FROM pg_class WHERE oid = 'app.inicio_torneo'::regclass), 'existe app.inicio_torneo con RLS forzado');
+SELECT ok(NOT has_table_privilege('authenticated', 'app.inicio_torneo', 'SELECT') AND NOT has_table_privilege('app_gateway', 'app.inicio_torneo', 'INSERT'), 'ningún rol de API accede directamente a inicio_torneo');
+SELECT is(app.torneo_iniciado('00000000-0000-4000-8000-0000000000e1'), false, 'antes de la transición: torneo no iniciado');
+-- 5D no permite transiciones (CHECK y guarda de columnas); aquí, solo dentro de esta transacción, se levantan para probar el registro que usará 5E.
+ALTER TABLE app.partido DROP CONSTRAINT partido_estado_5d;
+ALTER TABLE app.partido DISABLE TRIGGER partido_antes_actualizar;
+SELECT set_config('t.pi', (SELECT p.id::text FROM app.partido p JOIN app.calendario c ON c.id = p.calendario_id WHERE c.torneo_id = '00000000-0000-4000-8000-0000000000e1' AND c.estado = 'vigente' ORDER BY p.id LIMIT 1), true);
+UPDATE app.partido SET estado = 'en_juego' WHERE id = current_setting('t.pi')::uuid;
+SELECT is((SELECT count(*)::int FROM app.inicio_torneo WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1' AND partido_id = current_setting('t.pi')::uuid AND estado_nuevo = 'en_juego'), 1, 'la primera salida de «programado» registra el inicio');
+SELECT is(app.torneo_iniciado('00000000-0000-4000-8000-0000000000e1'), true, 'torneo iniciado tras la transición');
+-- Corrección posterior del estado del partido: el inicio NO se revierte.
+UPDATE app.partido SET estado = 'programado' WHERE id = current_setting('t.pi')::uuid;
+SELECT is(app.torneo_iniciado('00000000-0000-4000-8000-0000000000e1'), true, 'tras volver el partido a «programado» el torneo sigue iniciado (irreversible)');
+UPDATE app.partido SET estado = 'wo' WHERE id = (SELECT id FROM app.partido WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1' AND id <> current_setting('t.pi')::uuid AND calendario_id = (SELECT calendario_id FROM app.partido WHERE id = current_setting('t.pi')::uuid) LIMIT 1);
+SELECT is((SELECT count(*)::int FROM app.inicio_torneo WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1'), 1, 'un segundo partido no crea otro inicio: el primero es el hecho histórico');
+SELECT is((SELECT partido_id::text FROM app.inicio_torneo WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1'), current_setting('t.pi'), 'se conserva el primer partido que inició el torneo');
+UPDATE app.partido SET estado = 'programado' WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1';
+SELECT throws_ok($$UPDATE app.inicio_torneo SET iniciado_en = now()$$, 'TC403', NULL, 'inicio_torneo: sin UPDATE');
+SELECT throws_ok($$DELETE FROM app.inicio_torneo$$, 'TC403', NULL, 'inicio_torneo: sin DELETE');
+SELECT throws_ok($$TRUNCATE app.inicio_torneo$$, 'TC403', NULL, 'inicio_torneo: sin TRUNCATE');
+SELECT is((SELECT (app.consecuencias_regeneracion_5d('00000000-0000-4000-8000-0000000000e1') ->> 'todos_programados')::boolean), false, 'con inicio histórico no se considera «todos programados» aunque los estados se hayan corregido');
+SELECT set_config('t.pj', (SELECT jsonb_agg(jsonb_build_object('jornada', j.numero, 'vuelta', p.vuelta, 'local', p.local_id, 'visitante', p.visitante_id))::text FROM app.partido p JOIN app.jornada j ON j.id = p.jornada_id JOIN app.calendario c ON c.id = p.calendario_id WHERE c.torneo_id = '00000000-0000-4000-8000-0000000000e1' AND c.estado = 'vigente'), true);
+SELECT set_config('t.po', (SELECT array_to_string(orden, ',') FROM app.calendario WHERE torneo_id = '00000000-0000-4000-8000-0000000000e1' AND estado = 'vigente'), true);
+SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000b2');
+SET LOCAL ROLE authenticated;
+SELECT set_config('t.rz', app.iniciar_intento('calendario.regenerar', '00000000-0000-4000-8000-0000000000e1', sha256('rz'))::text, true);
+SELECT throws_ok($$SELECT app.confirmar_calendario(current_setting('t.rz')::uuid, '00000000-0000-4000-8000-0000000000e1', true, 'manual', NULL, string_to_array(current_setting('t.po'), ',')::uuid[], 'circulo-v1', 1, current_setting('t.pj')::jsonb, true, 'rehacer')$$, 'TC409', 'regeneracion_bloqueada', 'tras el inicio la regeneración queda bloqueada aunque los estados vuelvan a «programado»');
+RESET ROLE;
+ALTER TABLE app.partido ENABLE TRIGGER partido_antes_actualizar;
+
 SELECT * FROM finish();
 ROLLBACK;
