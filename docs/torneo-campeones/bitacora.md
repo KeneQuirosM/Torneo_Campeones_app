@@ -963,3 +963,12 @@
 - **Regresión 5A/5B:** adaptaciones documentadas en §19.9 de `04`. Dos condiciones de sincronización **de las pruebas** corregidas con la señal real de la interfaz: `flujos.spec.ts:93` (la nueva sección «Mis accesos» cargaba aparte y su propio error de conexión satisfacía la espera por la razón equivocada; 25/25 tras la corrección) y listas de 5C que ahora se actualizan con un botón «Actualizar».
 - **Pendiente / no acreditado:** P-A y M2/M3 (condición de 5D/5E), autenticación real y correo real (el canje de cuenta nueva es solo de desarrollo), revocación real de sesiones, límites de frecuencia, accesibilidad manual (RNF-02), operaciones deportivas de editor y delegado (denegadas por defecto), RT-14, Q-42, y las demás condiciones heredadas.
 - **No implica:** integración en `main`, despliegue, 5D a 5G, ni cierre de 5C.
+
+## 2026-12-06 — Aceptación de 5C en entorno de desarrollo
+
+- **Decisión del responsable:** 5C cerrado documentalmente como «aceptado en entorno de desarrollo, con condiciones pendientes». Commit evaluado `222bd5c`.
+- **Comprobación previa:** §19.8 y §19.9 contrastadas con D-C1…D-C4; sin desviación sustancial no aprobada (detalle en `aprobaciones.md`).
+- **Resultados registrados:** pgTAP 594/0; Vitest 87/0; Playwright 35/35 ×4; demostración de nueve pasos; migraciones desde base limpia; regresión 5A/5B con adaptaciones documentadas.
+- **Se conservan, sin acreditar:** P-A (condición de 5D/5E con RT-14), excepción P-B y límites de M1, autenticación/MFA/correo reales, revocación real de sesiones, límites de frecuencia y controles de producción, accesibilidad manual (RNF-02) y las decisiones deportivas y legales diferidas.
+- **Siguiente módulo según la secuencia oficial (`04` §3.3):** 5D, calendario de liga y jornadas; propuesta presentada, **sin implementación**.
+- **No implica:** integración en `main`, PR, despliegue, producción ni inicio de 5D a 5G.
