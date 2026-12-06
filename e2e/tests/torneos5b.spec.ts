@@ -83,6 +83,7 @@ test.describe.serial("5B: dueño", () => {
 
   test("teclado: el formulario de creación se recorre con Tab en el orden esperado (el envío con Enter se prueba al crear el torneo)", async () => {
     await page.getByRole("button", { name: "Crear torneo" }).click();
+    await expect(page.getByRole("heading", { name: "Torneos", level: 1 })).toBeFocused();   // la navegación mueve el foco al encabezado (asíncrono): se espera antes de enfocar el campo
     await page.getByLabel("Nombre del torneo").focus();
     const orden: string[] = [];
     for (let i = 0; i < 6; i++) {
