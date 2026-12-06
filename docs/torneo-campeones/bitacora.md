@@ -908,3 +908,11 @@
 - **Conservado:** claves foráneas, RLS y auditoría de solo anexado, sin cambios en el esquema permanente ni en la autenticación.
 - **Pruebas:** `dev:preparar` dos veces y con eventos presentes, sin fallos; TypeScript sin errores; pgTAP 129/0; Vitest 48/0 (4 pruebas nuevas); Playwright 17/0; escáner de secretos sin hallazgos.
 - **Estado:** corrección de desarrollo; 5A sigue en desarrollo, pendiente de aceptación; no se declara aprobada ni cerrada, ni RNF-02 ni seguridad real demostrada.
+
+## 2026-12-06 — Módulo 5A: aceptación documental condicionada
+
+- **Decisión del responsable:** aceptación documental condicionada de 5A, exclusivamente como implementación de desarrollo con autenticación sintética (commit evaluado `f55babbafb14b463505a5a09aca19509c9092b58`). No es aprobación de producción, de autenticación real ni cumplimiento de RNF-02.
+- **Evidencia:** pgTAP 129/0; Vitest 48/0; Playwright 17/0 (incl. axe-core); TypeScript y *build* correctos; escáner de secretos sin hallazgos. Revisión de aceptación sin hallazgos bloqueantes.
+- **Condiciones pendientes (no satisfechas):** accesibilidad manual (teclado, lectores de pantalla en tres flujos) antes de usuarios reales; dispositivos reales antes del piloto; contrato definitivo de autenticación, 2FA y revocación antes del proveedor real o de operaciones de 5C que dependan de él; cabeceras, CSP y límites de frecuencia antes de despliegue público; licencias tipográficas e iconografía definitiva antes de publicar; matriz CRUD, contratos y catálogo RF-AUD-02 antes de 5C; primer dueño real antes del piloto; Q-20, PEND-JUR, D3-10, P8, RNF-12 y demás heredadas.
+- **Excepción expresa:** verificaciones manuales de accesibilidad trasladadas a una puerta previa al uso con personas reales; pruebas de desarrollo solo con datos sintéticos. RNF-02 sigue sin acreditarse.
+- **Estado:** 5A aceptado documentalmente con condiciones; 5B a 5G no iniciados; 5B requiere autorización nominal separada. Versionado en el commit «docs(torneo): acepta modulo 5A con condiciones» (SHA verificable con `git log`).
