@@ -996,3 +996,8 @@
 
 - **Corrección documental:** fila de 5B en `aprobaciones.md` alineada con su cierre («aceptado en entorno de desarrollo, con condiciones pendientes»). No se cambió ningún otro estado ni requisito. Las filas de 5C y 5D de esa tabla resumen siguen mostrando «NO INICIADA» pese a sus registros de aceptación posteriores; se dejan sin tocar a la espera de instrucción del responsable.
 - **Verificaciones externas:** sin acceso desde esta sesión a Pages, webhooks, integraciones ni protección de rama (la API lo deniega); sin reglas (*rulesets*) ni despliegues registrados. **El merge queda detenido hasta la revisión del responsable.** No implica: merge, PR, despliegue ni 5E.
+
+## 2026-12-06 — Control previo a la integración: filas resumen de 5C y 5D
+
+- **Decisión del responsable:** merge a `main` detenido hasta que confirme en GitHub Pages, webhooks, aplicaciones o integraciones de despliegue y protección de la rama `main`; esas verificaciones siguen **pendientes** y no se infieren del contenido del repositorio.
+- **Corrección documental:** filas resumen de 5C y 5D en `aprobaciones.md` alineadas con sus registros de aceptación («aceptado en entorno de desarrollo, con condiciones pendientes»). Sin cambios en decisiones, pruebas ni requisitos. **No implica:** merge, PR, despliegue ni 5E.
