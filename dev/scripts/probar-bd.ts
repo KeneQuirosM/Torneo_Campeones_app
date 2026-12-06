@@ -27,8 +27,8 @@ async function principal(): Promise<void> {
   asegurarPaquetesYServidor();
   prepararRoles(env);
   const tests = readdirSync(join(RAIZ, "db", "tests")).filter((f) => f.endsWith(".sql")).sort().map((f) => join(RAIZ, "db", "tests", f));
-  const completas = tests.filter((t) => !t.includes("05_solo_app"));
-  const soloApp = tests.filter((t) => t.includes("05_solo_app"));
+  const completas = tests.filter((t) => !t.includes("_solo_app"));
+  const soloApp = tests.filter((t) => t.includes("_solo_app"));
 
   await recrearBase(env, "torneo_test_bd");
   await asegurarBase(env, "torneo_test_bd");
