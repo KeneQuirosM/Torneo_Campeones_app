@@ -23,6 +23,14 @@ export const MENSAJES: Partial<Record<CodigoError, string>> = {
   reglamento_bloqueado_torneo_iniciado: "El reglamento ya no se puede cambiar de esta forma porque el torneo inició.",
   inscripcion_bloqueada_por_calendario: "Los equipos ya no se pueden corregir de esta forma porque el calendario fue generado.",
   conflicto: "La operación entra en conflicto con datos existentes.",
+  invitacion_duplicada: "Ya hay una invitación pendiente para ese correo y ese rol.",
+  invitacion_no_pendiente: "Esa invitación ya no está pendiente.",
+  acceso_existente: "Esa persona ya tiene ese acceso.",
+  delegado_en_otro_equipo: "Esa persona ya es delegada de otro equipo de este torneo.",
+  equipo_con_delegado: "Ese equipo ya tiene un delegado activo.",
+  ultimo_dueno_activo: "No se puede revocar al último dueño activo de la plataforma.",
+  operacion_rechazada: "No se puede revocar al último dueño activo de la plataforma.",
+  invitacion_rechazada: "La invitación no es válida.",
   sin_conexion: "No hay conexión con el servidor. Revise su red e intente de nuevo.",
 };
 const MOTIVOS_DENEGADO: Record<string, string> = {
@@ -34,6 +42,7 @@ const MOTIVOS_DENEGADO: Record<string, string> = {
 };
 export const mensaje = (e: unknown): string => {
   if (!(e instanceof ErrorApi)) return "No pudimos completar la operación.";
+  if (e.codigo === "invitacion_rechazada" && e.motivo === "autoinvitacion") return "No puede invitarse a sí mismo.";
   if (e.codigo === "acceso_denegado") return MOTIVOS_DENEGADO[e.motivo ?? ""] ?? "Su cuenta no tiene acceso a esta sección.";
   return MENSAJES[e.codigo] ?? "No pudimos completar la operación.";
 };

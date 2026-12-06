@@ -22,6 +22,6 @@ for (const u of [`http://127.0.0.1:${API}/salud`, "http://127.0.0.1:4173/"]) {
   for (let i = 0; i < 60 && !listo; i++) { listo = await fetch(u).then((r) => r.ok).catch(() => false); if (!listo) await new Promise((o) => setTimeout(o, 500)); }
   if (!listo) { console.error(`No respondió ${u}`); matar(); process.exit(1); }
 }
-const r = spawnSync("pnpm", ["--filter", "@torneo/e2e", "exec", "playwright", "test", "-c", "playwright.demo.config.ts", ...process.argv.slice(2)], { cwd: RAIZ, stdio: "inherit", env: process.env });
+const r = spawnSync("pnpm", ["--filter", "@torneo/e2e", "exec", "playwright", "test", "-c", "playwright.demo.config.ts", "validacion.spec.ts", ...process.argv.slice(2)], { cwd: RAIZ, stdio: "inherit", env: process.env });
 matar();
 process.exit(r.status ?? 1);

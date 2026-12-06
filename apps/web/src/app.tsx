@@ -5,15 +5,19 @@ import { Aviso, Boton, Campo, Chip, EstadoVista, Marca } from "@torneo/ui";
 import { AUTENTICACION_CONFIGURADA, MODO_DESARROLLO, api } from "./api.ts";
 import { esSesionPerdida, ir, mensaje, useCarga } from "./comun.ts";
 import { SeccionTorneos } from "./torneos/seccion.tsx";
+import { SeccionAccesos } from "./accesos/seccion.tsx";
+import { AceptarInvitacion } from "./accesos/aceptar.tsx";
+import { MisAccesos } from "./accesos/mis-accesos.tsx";
 
-type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos";
-const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos" };
+type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion";
+const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación" };
+const TOKEN_INVITACION = /^invitacion\/([A-Za-z0-9_-]{43})$/;
 
 // El token vive solo en memoria (no se persiste). Es una credencial sintética de desarrollo.
 interface Credencial { token: string; siguiente: SiguientePaso }
 
 const leerHash = (): string => window.location.hash.replace(/^#\/?/, "");
-const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
+const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
 
 export function App(): JSX.Element {
   const [hash, setHash] = useState<string>(leerHash());
@@ -22,6 +26,15 @@ export function App(): JSX.Element {
   const [cred, setCred] = useState<Credencial | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  // 5C: el token de una invitación SIMULADA se toma de la dirección una sola vez, vive solo en memoria y se retira de la barra de direcciones.
+  const [tokenInv, setTokenInv] = useState<string | null>(null);
+  useEffect(() => {
+    const m = TOKEN_INVITACION.exec(hash);
+    if (!m) return;
+    setTokenInv(m[1]!);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/invitacion`);
+    setHash("invitacion");
+  }, [hash]);
 
   useEffect(() => {
     const alCambiar = (): void => setHash(leerHash());
@@ -36,7 +49,7 @@ export function App(): JSX.Element {
     if (primeraCarga.current) { primeraCarga.current = false; return; }
     titulo.current?.focus();
   }, [hash]);
-  useEffect(() => { if (!cred && ruta !== "ingresar") ir("ingresar"); }, [cred, ruta]);
+  useEffect(() => { if (!cred && ruta !== "ingresar" && ruta !== "invitacion") ir("ingresar"); }, [cred, ruta]);
 
   const salirPorSesionPerdida = (e: unknown): boolean => {
     if (!esSesionPerdida(e)) return false;
@@ -53,16 +66,18 @@ export function App(): JSX.Element {
     <>
       <a class="tc-saltar" href="#contenido" onClick={(e) => { e.preventDefault(); titulo.current?.focus(); }}>Saltar al contenido</a>
       <header class="tc-cabecera"><Marca /><strong>Torneo de Campeones</strong></header>
-      <main id="contenido" class={ruta === "torneos" ? "tc-pagina tc-pagina--ancha" : "tc-pagina"}>
+      <main id="contenido" class={ruta === "torneos" || ruta === "accesos" ? "tc-pagina tc-pagina--ancha" : "tc-pagina"}>
         {MODO_DESARROLLO ? (
           <Aviso tono="aviso" titulo="Entorno de desarrollo">Identidades, sesión y segundo factor simulados con datos ficticios. No es autenticación real.</Aviso>
         ) : null}
         <h1 ref={titulo} tabIndex={-1}>{TITULOS[ruta]}</h1>
         {ruta === "ingresar" && !AUTENTICACION_CONFIGURADA ? <Aviso tono="error" titulo="Autenticación no configurada" alerta>Este entorno no tiene un proveedor de autenticación configurado. No es posible iniciar sesión.</Aviso> : null}
-        {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); ir(c.siguiente === "ninguno" ? "perfil" : "mfa"); }} /> : null}
+        {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); if (tokenInv) setRetorno("invitacion"); ir(c.siguiente === "ninguno" ? (tokenInv ? "invitacion" : "perfil") : "mfa"); }} /> : null}
         {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "panel" && cred ? <Panel token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
+        {ruta === "invitacion" ? <AceptarInvitacion tokenInvitacion={tokenInv} cred={cred} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} alIniciarSesion={() => ir("ingresar")} alUsar={() => setTokenInv(null)} /> : null}
+        {ruta === "accesos" && cred ? <SeccionAccesos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
         {ruta === "torneos" && cred ? <SeccionTorneos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
       </main>
     </>
@@ -158,6 +173,7 @@ function PerfilVista({ token, alPerder, alSalir }: { token: string; alPerder: (e
         <div class="tc-fila"><span>Segundo factor</span><Chip tono={p.mfa.enrolado ? "ok" : p.mfa.requerido ? "aviso" : undefined}>{p.mfa.enrolado ? "Enrolado" : p.mfa.requerido ? "Requerido, sin enrolar" : "Opcional"}</Chip></div>
         <div class="tc-fila"><span>Acceso al panel</span><Chip tono={p.panel.acceso ? "ok" : "aviso"}>{p.panel.acceso ? "Permitido" : "Denegado"}</Chip></div>
       </section>
+      <MisAccesos token={token} alPerder={alPerder} />
       <p><Boton type="button" onClick={() => ir("panel")}>Ir al panel</Boton> <Boton type="button" variante="contorno" onClick={alSalir}>Cerrar sesión</Boton></p>
     </>
   );
@@ -173,6 +189,8 @@ const MOTIVOS: Record<string, string> = {
 function Panel({ token, alPerder }: { token: string; alPerder: (e: unknown) => boolean }): JSX.Element {
   const [r, setR] = useState<{ estado: "cargando" } | { estado: "ok" } | { estado: "denegado"; motivo: string | null } | { estado: "error" | "sin_conexion" }>({ estado: "cargando" });
   const [n, setN] = useState(0);
+  const [esDueno, setEsDueno] = useState(false);
+  useEffect(() => { api.perfilActual(token).then((p) => setEsDueno(p.roles.some((x) => x.rol === "dueno"))).catch(() => undefined); }, [token]);
   useEffect(() => {
     let vivo = true;
     setR({ estado: "cargando" });
@@ -189,8 +207,8 @@ function Panel({ token, alPerder }: { token: string; alPerder: (e: unknown) => b
   return (
     <>
       <Aviso tono="ok" titulo="Acceso permitido">Su cuenta puede acceder al panel administrativo.</Aviso>
-      <p>Desde aquí administra torneos, reglamentos, equipos inscritos y organizadores. El calendario, los resultados y la publicación aún no están disponibles.</p>
-      <p><Boton onClick={() => ir("torneos")}>Ir a torneos</Boton> <Boton variante="contorno" onClick={() => ir("perfil")}>Volver al perfil</Boton></p>
+      <p>Desde aquí administra torneos, reglamentos, equipos inscritos, organizadores, invitaciones y accesos. El calendario, los resultados y la publicación aún no están disponibles.</p>
+      <p><Boton onClick={() => ir("torneos")}>Ir a torneos</Boton> {esDueno ? <Boton variante="contorno" onClick={() => ir("accesos")}>Accesos e invitaciones</Boton> : null} <Boton variante="contorno" onClick={() => ir("perfil")}>Volver al perfil</Boton></p>
     </>
   );
 }

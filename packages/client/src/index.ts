@@ -8,7 +8,10 @@ export type CodigoError =
   // 5B: conflictos (HTTP 409). Son códigos propios de la API, sin detalle de la base de datos.
   | "torneo_duplicado" | "equipo_nombre_duplicado" | "equipo_abreviatura_duplicada" | "cupo_equipos_agotado" | "version_desactualizada"
   | "version_fuera_de_secuencia" | "asignacion_duplicada" | "clave_idempotencia_reutilizada" | "reglamento_bloqueado_torneo_iniciado"
-  | "inscripcion_bloqueada_por_calendario" | "conflicto";
+  | "inscripcion_bloqueada_por_calendario" | "conflicto"
+  // 5C: invitaciones y accesos.
+  | "invitacion_rechazada" | "invitacion_duplicada" | "invitacion_no_pendiente" | "acceso_existente" | "operacion_rechazada"
+  | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo";
 
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
@@ -50,6 +53,26 @@ export interface Asignacion {
   id: string; usuario_id: string; correo: string; estado: "activa" | "revocada"; origen: "creacion" | "dueno"; desde: string; hasta: string | null;
   motivo_alta: string; motivo_revocacion: string | null;
 }
+// ===== 5C: roles, permisos e invitaciones (invitaciones SIMULADAS de desarrollo) =====
+export type RolInvitable = "dueno" | "organizador" | "editor" | "delegado";
+export type EstadoInvitacion = "pendiente" | "aceptada" | "revocada" | "vencida";
+export interface Invitacion {
+  id: string; correo: string; rol: RolInvitable; torneo_id: string | null; inscripcion_id: string | null; estado: EstadoInvitacion;
+  creada_en: string; vence_en: string; torneo: string | null; equipo: string | null;
+}
+export interface InvitacionCreada { ok: true; invitacion: Invitacion; enlace_simulado: string; aviso: string }
+export interface Acceso {
+  id: string; ambito: "global" | "torneo"; usuario_id: string; correo: string; rol: RolInvitable; estado: "activa" | "revocada"; desde: string;
+  hasta?: string | null; torneo_id: string | null; equipo: string | null; origen?: string; motivo_alta?: string | null; motivo_revocacion?: string | null;
+}
+export interface MisAccesos {
+  ok: true; globales: { rol: "dueno" | "organizador"; desde: string }[];
+  por_torneo: { rol: RolInvitable; torneo_id: string; torneo: string; temporada: string; equipo: string | null; desde: string }[];
+}
+export interface EventoAuditoria {
+  id: number; ocurrido_en: string; accion: string; actor: string; rol_actor: string; entidad: string | null; torneo_id: string | null;
+  motivo: string | null; origen: string; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null;
+}
 export interface Pagina<T> { ok: true; items: T[]; siguiente: string | null }
 export interface FichaTorneo { ok: true; torneo: Torneo; reglamento: Reglamento; equipos: number; cupo: number; rol_efectivo: "dueno" | "organizador"; acciones: Acciones }
 export interface DatosEquipo { nombre: string; abreviatura: string; color_principal: string; color_secundario: string }
@@ -70,9 +93,11 @@ const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "error_interno", "torneo_duplicado", "equipo_nombre_duplicado", "equipo_abreviatura_duplicada", "cupo_equipos_agotado", "version_desactualizada",
   "version_fuera_de_secuencia", "asignacion_duplicada", "clave_idempotencia_reutilizada", "reglamento_bloqueado_torneo_iniciado",
   "inscripcion_bloqueada_por_calendario", "conflicto",
+  "invitacion_rechazada", "invitacion_duplicada", "invitacion_no_pendiente", "acceso_existente", "operacion_rechazada",
+  "delegado_en_otro_equipo", "equipo_con_delegado", "ultimo_dueno_activo",
 ]);
 
-const limpiar = (p: { limite?: number; cursor?: string | null }): Record<string, unknown> =>
+const limpiar = (p: { torneo_id?: string; limite?: number; cursor?: string | null }): Record<string, unknown> =>
   Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== null));
 
 export function crearCliente(cfg: ConfigCliente) {
@@ -132,6 +157,26 @@ export function crearCliente(cfg: ConfigCliente) {
       llamar<{ ok: true }>(`${cfg.rpcBase}/asignar_organizador`, token, { torneo_id, usuario_id, motivo }),
     revocarOrganizador: (token: string, torneo_id: string, usuario_id: string, motivo: string) =>
       llamar<{ ok: true }>(`${cfg.rpcBase}/revocar_organizador`, token, { torneo_id, usuario_id, motivo }),
+    // ----- 5C -----
+    invitar: (token: string, d: { correo: string; rol: RolInvitable; torneo_id?: string | null; inscripcion_id?: string | null; motivo?: string | null }) =>
+      llamar<InvitacionCreada>(`${cfg.rpcBase}/invitar`, token, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined && v !== null && v !== ""))),
+    listarInvitaciones: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
+      llamar<Pagina<Invitacion>>(`${cfg.rpcBase}/listar_invitaciones`, token, limpiar(p)),
+    revocarInvitacion: (token: string, invitacion_id: string, motivo: string) =>
+      llamar<{ ok: true; invitacion: Invitacion }>(`${cfg.rpcBase}/revocar_invitacion`, token, { invitacion_id, motivo }),
+    /** Cuenta existente con sesión: el token del enlace viaja en el cuerpo, nunca en la dirección. */
+    aceptarInvitacion: (token: string, tokenInvitacion: string) =>
+      llamar<{ ok: true; acceso: { rol: RolInvitable; torneo_id: string | null; mfa_requerido: boolean } }>(`${cfg.rpcBase}/aceptar_invitacion`, token, { token: tokenInvitacion }),
+    /** Cuenta nueva (sin sesión): canje y contraseña de desarrollo en una sola operación. */
+    canjearInvitacion: (tokenInvitacion: string, contrasena: string) =>
+      llamar<{ ok: true; acceso: { rol: RolInvitable; mfa_requerido: boolean } }>(`${cfg.authBase}/invitaciones/canjear`, undefined, { token: tokenInvitacion, contrasena }),
+    revocarAcceso: (token: string, d: { usuario_id: string; rol: RolInvitable; torneo_id?: string | null; motivo: string }) =>
+      llamar<{ ok: true }>(`${cfg.rpcBase}/revocar_acceso`, token, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined && v !== null))),
+    listarAccesos: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
+      llamar<Pagina<Acceso> & { rol_efectivo: string }>(`${cfg.rpcBase}/listar_accesos`, token, limpiar(p)),
+    misAccesos: (token: string) => llamar<MisAccesos>(`${cfg.rpcBase}/mis_accesos`, token),
+    listarAuditoria: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
+      llamar<Pagina<EventoAuditoria> & { rol_efectivo: string }>(`${cfg.rpcBase}/listar_auditoria`, token, limpiar(p)),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),
   };

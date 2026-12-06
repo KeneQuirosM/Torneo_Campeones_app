@@ -94,6 +94,7 @@ test.describe("estados de carga, error, sin conexión y acceso denegado", () => 
     await iniciarSesion(page, "sin_rol");
     await expect(page.getByRole("heading", { name: "Mi perfil" })).toBeVisible();
     await expect(page.getByTestId("correo")).toBeVisible();   // el encabezado aparece mientras el perfil aún carga: se espera a que termine antes de cortar la red
+    await expect(page.getByRole("heading", { name: "Mis accesos" })).toBeVisible();   // 5C: «Mis accesos» carga aparte; si la red se corta antes, su propio error de conexión satisface la espera siguiente por la razón equivocada
     await context.setOffline(true);
     await page.getByRole("button", { name: "Ir al panel" }).click();
     await expect(page.getByRole("alert")).toContainText("Sin conexión");
