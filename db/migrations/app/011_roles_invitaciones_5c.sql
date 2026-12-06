@@ -148,6 +148,8 @@ END $$;
 DROP TRIGGER asignacion_antes_insertar ON app.asignacion_organizador;
 DROP TRIGGER asignacion_antes_actualizar ON app.asignacion_organizador;
 DROP TRIGGER asignacion_sin_borrar ON app.asignacion_organizador;
+DROP FUNCTION app.asignacion_antes_insertar();
+DROP FUNCTION app.asignacion_antes_actualizar();
 CREATE FUNCTION app.asignacion_historica_solo_lectura() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 BEGIN RAISE EXCEPTION 'tabla_historica_solo_lectura' USING ERRCODE = 'TC403'; END $$;
@@ -269,7 +271,6 @@ BEGIN
   RETURN v_id;
 END $$;
 
--- Traducción de restricciones (reemplaza el cuerpo de 5B conservando todos sus códigos y añadiendo los de 5C).
 -- Las dos lecturas de organizadores de 5B pasan a la fuente única rol_torneo (solo filas con rol = 'organizador').
 CREATE OR REPLACE FUNCTION app.listar_asignaciones(p_torneo uuid, p_limite integer DEFAULT NULL, p_cursor text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -308,6 +309,7 @@ BEGIN
              ORDER BY x.correo LIMIT 100) u), '[]'::jsonb));
 END $$;
 
+-- Traducción de restricciones (reemplaza el cuerpo de 5B conservando todos sus códigos y añadiendo los de 5C).
 CREATE OR REPLACE FUNCTION app.error_restriccion_5b(p_restriccion text, p_estado text) RETURNS void
 LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
 BEGIN

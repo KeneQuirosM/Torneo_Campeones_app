@@ -39,7 +39,7 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
               AND p.proname IN ('parametro_entero','normalizar_texto','temporada_valida','criterios_validos','torneo_iniciado','calendario_generado','impedir_eliminacion',
                                 'torneo_proteger','reglamento_antes_insertar','reglamento_antes_actualizar','verificar_reglamento_vigente','inscripcion_antes_insertar',
                                 'inscripcion_antes_actualizar','asignacion_antes_insertar','asignacion_antes_actualizar','rol_efectivo_en_torneo',
-                                'registrar_auditoria','purgar_solicitudes_idempotentes')), 18, 'las 18 funciones internas de 5B existen');
+                                'registrar_auditoria','purgar_solicitudes_idempotentes')), 16, 'las 16 funciones internas de 5B vigentes existen (5C retira las 2 de disparadores de asignación, sustituidas por rol_torneo)');
 -- Toda función de app fija search_path (también las inmutables y los disparadores).
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'app' AND NOT (p.proconfig IS NOT NULL AND 'search_path=pg_catalog' = ANY (p.proconfig))), 0, 'toda función de app fija search_path = pg_catalog');
