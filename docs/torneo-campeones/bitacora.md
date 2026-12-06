@@ -948,3 +948,18 @@
 - **Riesgos y pendientes para uso real:** autenticación, segundo factor y revocación de sesiones reales; límites de frecuencia, cabeceras y CSP; accesibilidad manual (RNF-02) y dispositivos reales; primer dueño real; RD-REG-02, Q-26, Q-20, Q-31, Q-41, D4-09, D3-10, PEND-JUR, P8, RNF-12; correcciones posteriores al calendario (5D).
 - **Prohibido:** desplegar en producción, migrar producción, datos o proveedores reales, merge a `main` y PR sin autorización expresa.
 - **No implica:** inicio de 5C a 5G.
+
+## 2026-12-06 — Cierre documental de 5B y preparación de 5C
+
+- **Decisión del responsable:** 5B cerrado documentalmente como «aceptado en entorno de desarrollo, con condiciones pendientes». Se conservan las condiciones que impiden el uso con personas reales y el despliegue; el cierre no acredita ninguna.
+- **5C — preparación (sin código):** rama `claude/fase-5c-roles-invitaciones` creada desde `9d68e3f`; verificado el contenido exacto de ADR-02.C y ADR-09.C (ambos siguen como PROPUESTA, con formulaciones sin elegir); contrato mínimo consolidado en `04-diseno-tecnico.md` §19, **pendiente de aprobación**.
+- **Autorizado para 5C (condicionado a aprobar el contrato):** modificación controlada de `rol_ambito_reservado_5a` solo en migraciones nuevas; invitaciones simuladas solo de desarrollo.
+- **No implica:** inicio de código de 5C, commit ni push; ni 5D a 5G.
+
+## 2026-12-06 — Módulo 5C: roles, permisos e invitaciones (implementación en desarrollo)
+
+- **Implementado:** migración `011` (`rol_torneo` como fuente única con migración de datos y tabla heredada congelada; `app.invitacion` con solo el hash del token; `rol_usuario_sin_ambito`; actor de auditoría ampliado; 8 funciones públicas y `canjear_invitacion_nueva` solo para la pasarela; catálogo de auditoría de 5C); migración de desarrollo `004` (credencial de cuenta nueva); rutas de la pasarela (token de 256 bits generado allí, devuelto una sola vez, nunca registrado); interfaz de invitaciones, aceptación, accesos, revocación, auditoría y «Mis accesos»; demostración `pnpm dev:validar5c`.
+- **Pruebas:** pgTAP 594/0 (incluye `13_5c_roles_invitaciones.sql`); Vitest 87/0 (17 nuevas: matriz de permisos, un solo uso, aceptación simultánea, vencimiento, token ausente de base y registros, último dueño con revocaciones simultáneas); Playwright 35/35 en 4 corridas consecutivas (axe-core y teclado); TypeScript, *build*, escáner de secretos y `git diff --check` sin hallazgos.
+- **Regresión 5A/5B:** adaptaciones documentadas en §19.9 de `04`. Dos condiciones de sincronización **de las pruebas** corregidas con la señal real de la interfaz: `flujos.spec.ts:93` (la nueva sección «Mis accesos» cargaba aparte y su propio error de conexión satisfacía la espera por la razón equivocada; 25/25 tras la corrección) y listas de 5C que ahora se actualizan con un botón «Actualizar».
+- **Pendiente / no acreditado:** P-A y M2/M3 (condición de 5D/5E), autenticación real y correo real (el canje de cuenta nueva es solo de desarrollo), revocación real de sesiones, límites de frecuencia, accesibilidad manual (RNF-02), operaciones deportivas de editor y delegado (denegadas por defecto), RT-14, Q-42, y las demás condiciones heredadas.
+- **No implica:** integración en `main`, despliegue, 5D a 5G, ni cierre de 5C.
