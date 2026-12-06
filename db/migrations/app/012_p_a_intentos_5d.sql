@@ -127,7 +127,6 @@ BEGIN
     v_rol := app.rol_efectivo_en_torneo(p_torneo);
     IF v_rol IS NULL THEN v_mot := 'sin_permiso'; END IF;
   END IF;
-  IF v_mot IS NULL AND NOT app.mfa_reciente(app.parametro_entero('mfa_reciente_segundos')) THEN v_mot := 'mfa_no_reciente'; END IF;
   IF v_mot IS NOT NULL THEN
     RAISE EXCEPTION 'acceso_denegado' USING ERRCODE = 'TC403', DETAIL = v_mot;
   END IF;

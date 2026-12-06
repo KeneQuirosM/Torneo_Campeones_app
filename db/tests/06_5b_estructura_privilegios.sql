@@ -53,7 +53,7 @@ SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.
 
 -- ===== Compatibilidad con 5A (sin modificar nada de 5A) =====
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'acceso_panel,aceptar_invitacion,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 5A + 5B + 5C (8 funciones de 5C)');
+            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')), 'acceso_panel,aceptar_invitacion,ajustar_partido,asignar_editor,asignar_organizador,confirmar_calendario,consultar_permisos,contexto_calendario,corregir_equipo,crear_torneo,crear_version_reglamento,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_editores_torneo,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_calendario,obtener_equipo,obtener_torneo,perfil_actual,previsualizar_ajuste,publicar_jornada,quitar_editor,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 5A + 5B + 5C + 5D');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')), 'canjear_invitacion_nueva,cerrar_intento,registrar_evento', 'app_gateway: registrar_evento (5A) y canjear_invitacion_nueva (5C)');
 SELECT is((SELECT string_agg(attname, ',' ORDER BY attnum) FROM pg_attribute WHERE attrelid = 'app.rol_usuario'::regclass AND attnum > 0 AND NOT attisdropped),
@@ -112,17 +112,12 @@ SELECT ok(NOT app.criterios_validos(ARRAY[]::text[]), 'vacío: inválido');
 SELECT ok(NOT app.criterios_validos(NULL), 'NULL: inválido');
 SELECT ok(NOT app.criterios_validos(ARRAY['puntos',NULL,'resolucion_manual']), 'elemento nulo: inválido');
 
--- ===== Guardas centinela (RD-REG-02 por confirmar): no dependen del estado; fallan cerrado =====
-SELECT ok(NOT app.torneo_iniciado('00000000-0000-4000-8000-000000000001'), 'sin partidos en 5B: torneo_iniciado devuelve falso');
-SELECT ok(NOT app.calendario_generado('00000000-0000-4000-8000-000000000001'), 'sin jornadas en 5B: calendario_generado devuelve falso');
-SELECT is((SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('torneo_iniciado','calendario_generado') AND prosrc ~* 'estado'), 0, 'las guardas no consultan el estado del torneo');
-CREATE TEMP TABLE tmp_ev0 AS SELECT count(*) AS c FROM app.evento_seguridad;
-CREATE TABLE app.partido (id int);
-SELECT throws_ok($$SELECT app.torneo_iniciado('00000000-0000-4000-8000-000000000001')$$, 'TC501', 'contrato_pendiente', 'si aparece app.partido sin reemplazar la guarda: falla cerrado');
-CREATE TABLE app.jornada (id int);
-SELECT throws_ok($$SELECT app.calendario_generado('00000000-0000-4000-8000-000000000001')$$, 'TC501', 'contrato_pendiente', 'si aparece app.jornada sin reemplazar la guarda: falla cerrado');
-SELECT is((SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('torneo_iniciado','calendario_generado') AND prosrc ~ 'TC403'), 0, 'las guardas centinela no usan TC403 (denegación de autorización)');
-SELECT is((SELECT count(*) FROM app.evento_seguridad), (SELECT c FROM tmp_ev0), 'el fallo de guarda pendiente no crea eventos de seguridad 5A');
+-- ===== Guardas (RD-REG-02 por confirmar): no dependen del estado del TORNEO; sin calendario no hay nada que decidir =====
+SELECT ok(NOT app.torneo_iniciado('00000000-0000-4000-8000-000000000001'), 'sin calendario: torneo_iniciado devuelve falso');
+SELECT ok(NOT app.calendario_generado('00000000-0000-4000-8000-000000000001'), 'sin calendario vigente: calendario_generado devuelve falso');
+SELECT is((SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('torneo_iniciado','calendario_generado') AND prosrc ~* 'app\.torneo\M'), 0, 'las guardas no consultan el estado del torneo (5D: tampoco su ciclo de vida)');
+SELECT is((SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('torneo_iniciado','calendario_generado') AND prosrc ~ 'TC403'), 0, 'las guardas no usan TC403 (denegación de autorización)');
+SELECT ok((SELECT prosrc ~ 'TC501' FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname = 'torneo_iniciado'), 'torneo_iniciado conserva el fallo cerrado TC501 (RD-REG-02 por confirmar); su comportamiento con calendario se prueba en 07 y 12');
 
 -- ===== Roles de API no pueden ejecutar las funciones internas =====
 SET LOCAL ROLE authenticated;

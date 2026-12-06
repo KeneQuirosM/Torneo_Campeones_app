@@ -1,0 +1,12 @@
+{
+  "name": "@torneo/domain",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Reglas deportivas puras (5D): algoritmo del círculo, sorteo reproducible e informe de localías. Sin dependencias, sin acceso a datos; la ejecución autoritativa ocurre en el servidor y PostgreSQL valida y persiste.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "devDependencies": { "typescript": "7.0.2" }
+}

@@ -72,10 +72,23 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SELECT throws_ok($$INSERT INTO app.torneo (id, nombre, temporada, vueltas, creado_por) VALUES ('00000000-0000-4000-8000-0000000000d1', 'Sin reglamento', '2026', 1, '00000000-0000-4000-8000-0000000000a1')$$, 'TC409', 'torneo_sin_reglamento_vigente', 'un torneo sin reglamento vigente no se confirma');
 SELECT throws_ok($$UPDATE app.reglamento_version SET vigente = false WHERE torneo_id = '00000000-0000-4000-8000-0000000000c2' AND vigente$$, 'TC409', 'torneo_sin_reglamento_vigente', 'cerrar la vigente sin reemplazo no se confirma');
 SET CONSTRAINTS ALL DEFERRED;
--- Guarda de torneo iniciado: si aparece la tabla de partidos sin reemplazar la guarda, la edición se bloquea.
-CREATE TABLE app.partido (id int);
+CREATE FUNCTION pg_temp.calendario_minimo(p_torneo uuid, p_uid uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE v_ids uuid[]; v_cal uuid := gen_random_uuid(); v_jor uuid := gen_random_uuid();
+BEGIN
+  WHILE (SELECT count(*) FROM app.inscripcion WHERE torneo_id = p_torneo) < 2 LOOP
+    INSERT INTO app.inscripcion (torneo_id, nombre, abreviatura, color_principal, color_secundario, creado_por)
+    VALUES (p_torneo, 'Equipo auxiliar ' || gen_random_uuid(), upper(substr(md5(random()::text), 1, 4)), '#0A2358', '#FFFFFF', p_uid);
+  END LOOP;
+  SELECT array_agg(id ORDER BY id) INTO v_ids FROM app.inscripcion WHERE torneo_id = p_torneo;
+  INSERT INTO app.calendario (id, torneo_id, version, algoritmo, modo_orden, orden, vueltas, jornadas, partidos, creado_por) VALUES (v_cal, p_torneo, 1, 'circulo-v1', 'manual', v_ids, 1, 1, 1, p_uid);
+  INSERT INTO app.jornada (id, torneo_id, calendario_id, numero, vuelta) VALUES (v_jor, p_torneo, v_cal, 1, 1);
+  INSERT INTO app.partido (torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id) VALUES (p_torneo, v_cal, v_jor, 1, v_ids[1], v_ids[2]);
+END $$;
+-- RD-REG-02 por confirmar: con calendario vigente (todos los partidos «programado») la guarda falla cerrado y la edición del reglamento se bloquea.
+SAVEPOINT cal5d;
+SELECT pg_temp.calendario_minimo('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1');
 SELECT throws_ok($$INSERT INTO app.reglamento_version (torneo_id, version, criterios, motivo, actor_id, vigente) VALUES ('00000000-0000-4000-8000-0000000000c1', 5, ARRAY['resolucion_manual'], 'bloqueada', '00000000-0000-4000-8000-0000000000a1', true)$$, 'TC501', 'contrato_pendiente', 'edición del reglamento bloqueada si la guarda no está reemplazada');
-DROP TABLE app.partido;
+ROLLBACK TO SAVEPOINT cal5d;
 
 -- ===== Inscripciones =====
 CREATE FUNCTION pg_temp.equipo(p_torneo uuid, p_nombre text, p_abrev text, p_c1 text DEFAULT '#0A2358', p_c2 text DEFAULT '#FFFFFF') RETURNS void LANGUAGE sql AS $$
@@ -122,10 +135,11 @@ SELECT throws_ok($$DELETE FROM app.inscripcion WHERE abreviatura = 'RAL'$$, 'TC4
 SELECT throws_ok($$TRUNCATE app.inscripcion$$, '0A000', NULL, 'no se truncan (la FK de 5C lo impide)');
 SELECT throws_ok($$TRUNCATE app.inscripcion CASCADE$$, 'TC403', NULL, 'ni en cascada (disparadores)');
 SELECT throws_ok($$UPDATE app.inscripcion SET estado = 'retirado', version = 3, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE nombre = 'Real Alajuela B'$$, 'TC403', 'columna_inmutable', 'el retiro no existe (Q-26)');
--- Correcciones bloqueadas si aparece el calendario sin reemplazar la guarda (5D).
-CREATE TABLE app.jornada (id int);
-SELECT throws_ok($$UPDATE app.inscripcion SET nombre = 'Real Alajuela C', version = 3, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE nombre = 'Real Alajuela B'$$, 'TC501', 'contrato_pendiente', 'la corrección falla cerrada hasta que 5D defina las correcciones posteriores al calendario');
-DROP TABLE app.jornada;
+-- Correcciones bloqueadas con calendario vigente (las correcciones posteriores al calendario siguen pendientes y fallan cerradas).
+SAVEPOINT cal5d_b;
+SELECT pg_temp.calendario_minimo((SELECT torneo_id FROM app.inscripcion WHERE nombre = 'Real Alajuela B'), '00000000-0000-4000-8000-0000000000a1');
+SELECT throws_ok($$UPDATE app.inscripcion SET nombre = 'Real Alajuela C', version = 3, actualizado_por = '00000000-0000-4000-8000-0000000000a1' WHERE nombre = 'Real Alajuela B'$$, 'TC409', 'inscripcion_bloqueada_por_calendario', 'la corrección se bloquea con calendario vigente');
+ROLLBACK TO SAVEPOINT cal5d_b;
 
 -- ===== Mecanismo de ampliación de estados (migración controlada futura; todo se revierte) =====
 SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conname IN ('torneo_estado_5b','torneo_tipo_5b','inscripcion_estado_5b') AND contype = 'c'), 3, 'los CHECK de estado/tipo tienen nombre estable');

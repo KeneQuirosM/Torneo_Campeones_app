@@ -103,7 +103,7 @@ SELECT is(pg_temp.matriz(), '-,-,-,-,-,-', 'sesión de otro usuario: sin autorid
 SELECT set_config('app.claims', '', true);
 SELECT is(pg_temp.matriz(), '-,-,-,-,-,-', 'sin reclamos: sin autoridad');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* '(from|join|into|update)\s+app\.rol_torneo'),
-          'conceder_por_invitacion_5c,equipos_en_conflicto_rt14,escribir_asignacion_5b,invitador_con_autoridad_5c,invitar,listar_accesos,listar_asignaciones,listar_candidatos_organizador,mis_accesos,revocar_acceso,rol_efectivo_en_torneo,rol_torneo_antes_actualizar,rol_torneo_antes_insertar',
+          'asignar_editor,conceder_por_invitacion_5c,equipos_en_conflicto_rt14,escribir_asignacion_5b,invitador_con_autoridad_5c,invitar,listar_accesos,listar_asignaciones,listar_candidatos_organizador,listar_editores_torneo,mis_accesos,revocar_acceso,rol_efectivo_en_torneo,rol_torneo_antes_actualizar,rol_torneo_antes_insertar',
           'lista cerrada de funciones que tocan rol_torneo (autoridad, escritores de 5B/5C, disparadores y listados)');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* '(insert into|update) app\.rol_torneo'),
           'conceder_por_invitacion_5c,escribir_asignacion_5b,revocar_acceso', 'lista cerrada de escritores de rol_torneo (los disparadores solo validan)');

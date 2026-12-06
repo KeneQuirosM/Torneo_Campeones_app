@@ -36,8 +36,8 @@ $$;
 -- ===== Lista blanca de EXECUTE =====
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-          'acceso_panel,aceptar_invitacion,asignar_organizador,consultar_permisos,corregir_equipo,crear_torneo,crear_version_reglamento,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_equipo,obtener_torneo,perfil_actual,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador',
-          'authenticated: lista blanca exacta (3 de 5A + 14 de 5B + 8 de 5C)');
+          'acceso_panel,aceptar_invitacion,ajustar_partido,asignar_editor,asignar_organizador,confirmar_calendario,consultar_permisos,contexto_calendario,corregir_equipo,crear_torneo,crear_version_reglamento,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_editores_torneo,listar_equipos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,obtener_calendario,obtener_equipo,obtener_torneo,perfil_actual,previsualizar_ajuste,publicar_jornada,quitar_editor,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador',
+          'authenticated: lista blanca exacta (3 de 5A + 14 de 5B + 8 de 5C + 11 de 5D)');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('anon', p.oid, 'EXECUTE')), 'registrar_cuenta', 'anon conserva solo registrar_cuenta');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

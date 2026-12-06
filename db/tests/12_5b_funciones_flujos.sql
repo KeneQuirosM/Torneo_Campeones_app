@@ -144,16 +144,26 @@ SELECT is((SELECT count(*)::int FROM app.auditoria WHERE accion IN ('torneo.orga
 SELECT is((SELECT count(*)::int FROM app.auditoria WHERE sid IS NULL OR actor_id IS NULL), 0, 'toda auditoría registra actor y sesión');
 
 -- ===== Dependencia contractual pendiente: TC501 (no es denegación ni genera evento) =====
+CREATE FUNCTION pg_temp.calendario_minimo(p_torneo uuid, p_uid uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE v_ids uuid[]; v_cal uuid := gen_random_uuid(); v_jor uuid := gen_random_uuid();
+BEGIN
+  WHILE (SELECT count(*) FROM app.inscripcion WHERE torneo_id = p_torneo) < 2 LOOP
+    INSERT INTO app.inscripcion (torneo_id, nombre, abreviatura, color_principal, color_secundario, creado_por)
+    VALUES (p_torneo, 'Equipo auxiliar ' || gen_random_uuid(), upper(substr(md5(random()::text), 1, 4)), '#0A2358', '#FFFFFF', p_uid);
+  END LOOP;
+  SELECT array_agg(id ORDER BY id) INTO v_ids FROM app.inscripcion WHERE torneo_id = p_torneo;
+  INSERT INTO app.calendario (id, torneo_id, version, algoritmo, modo_orden, orden, vueltas, jornadas, partidos, creado_por) VALUES (v_cal, p_torneo, 1, 'circulo-v1', 'manual', v_ids, 1, 1, 1, p_uid);
+  INSERT INTO app.jornada (id, torneo_id, calendario_id, numero, vuelta) VALUES (v_jor, p_torneo, v_cal, 1, 1);
+  INSERT INTO app.partido (torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id) VALUES (p_torneo, v_cal, v_jor, 1, v_ids[1], v_ids[2]);
+END $$;
 CREATE TEMP TABLE tmp_ev1 AS SELECT count(*) AS c FROM app.evento_seguridad;
-CREATE TABLE app.partido (id int);
-CREATE TABLE app.jornada (id int);
+SELECT pg_temp.calendario_minimo(current_setting('t.t')::uuid, '00000000-0000-4000-8000-0000000000a1');
 SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1');
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT app.crear_version_reglamento(current_setting('t.t')::uuid, 2, ARRAY['puntos','resolucion_manual'], true, 3, 0, 'bloqueado')$$, 'TC501', 'contrato_pendiente', 'sin reemplazar la guarda de inicio: el reglamento falla cerrado con TC501');
-SELECT throws_ok($$SELECT app.corregir_equipo(current_setting('t.e')::uuid, 2, 'Peña FC', 'PFC', '#0A2358', '#FFD700')$$, 'TC501', 'contrato_pendiente', 'sin reemplazar la guarda de calendario: la corrección falla cerrada con TC501');
+SELECT throws_ok($$SELECT app.crear_version_reglamento(current_setting('t.t')::uuid, 2, ARRAY['puntos','resolucion_manual'], true, 3, 0, 'bloqueado')$$, 'TC501', 'contrato_pendiente', 'RD-REG-02 por confirmar: con calendario vigente el reglamento falla cerrado con TC501');
+SELECT throws_ok($$SELECT app.corregir_equipo(current_setting('t.e')::uuid, 2, 'Peña FC', 'PFC', '#0A2358', '#FFD700')$$, 'TC409', 'inscripcion_bloqueada_por_calendario', 'con calendario vigente la corrección se bloquea');
 RESET ROLE;
-SELECT is((SELECT count(*) FROM app.evento_seguridad), (SELECT c FROM tmp_ev1), 'TC501 no genera eventos de seguridad');
-DROP TABLE app.partido; DROP TABLE app.jornada;
+SELECT is((SELECT count(*) FROM app.evento_seguridad), (SELECT c FROM tmp_ev1), 'ni TC501 ni el bloqueo por calendario generan eventos de seguridad');
 
 SELECT * FROM finish();
 ROLLBACK;
