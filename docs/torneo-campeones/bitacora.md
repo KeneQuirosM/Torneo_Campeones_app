@@ -972,3 +972,10 @@
 - **Se conservan, sin acreditar:** P-A (condición de 5D/5E con RT-14), excepción P-B y límites de M1, autenticación/MFA/correo reales, revocación real de sesiones, límites de frecuencia y controles de producción, accesibilidad manual (RNF-02) y las decisiones deportivas y legales diferidas.
 - **Siguiente módulo según la secuencia oficial (`04` §3.3):** 5D, calendario de liga y jornadas; propuesta presentada, **sin implementación**.
 - **No implica:** integración en `main`, PR, despliegue, producción ni inicio de 5D a 5G.
+
+## 2026-12-06 — Módulo 5D: calendario de liga (implementación en desarrollo)
+
+- **Autorización:** inicio funcional de 5D en la rama `claude/fase-5d-calendario` (desde `9309667`), con P-A como primer bloque obligatorio.
+- **Implementado:** P-A (migración 012), dominio `circulo-v1` con sorteo reproducible, migración 013 (calendario, jornadas, partidos, editores por partido, guardas RD-REG-02), rutas de la pasarela y pestaña «Calendario». Detalle en `04` §20.
+- **Pruebas:** pgTAP 737/0; Vitest 141/0; Playwright 40/40 ×2; demostración `pnpm dev:validar5d` (capturas de escritorio y móvil en `evidencia-5d/demostracion`).
+- **Pendiente / sin acreditar:** ver `04` §20. **No implica:** merge a `main`, PR, despliegue, resultados ni 5E a 5G.

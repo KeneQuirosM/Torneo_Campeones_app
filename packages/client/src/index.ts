@@ -11,7 +11,9 @@ export type CodigoError =
   | "inscripcion_bloqueada_por_calendario" | "conflicto"
   // 5C: invitaciones y accesos.
   | "invitacion_rechazada" | "invitacion_duplicada" | "invitacion_no_pendiente" | "acceso_existente" | "operacion_rechazada"
-  | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo";
+  | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo"
+  // 5D: calendario (conflictos y restricciones; códigos propios de la API).
+  | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida";
 
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
@@ -78,6 +80,38 @@ export interface FichaTorneo { ok: true; torneo: Torneo; reglamento: Reglamento;
 export interface DatosEquipo { nombre: string; abreviatura: string; color_principal: string; color_secundario: string }
 export interface DatosReglamento { criterios: Criterio[]; wo_activo: boolean; wo_marcador_ganador: number; wo_marcador_perdedor: number; motivo: string }
 
+// ===== 5D: calendario de liga (método del círculo; el servidor calcula, la base valida y confirma) =====
+export type ModoOrden = "manual" | "sorteo";
+export interface EquipoCalendario { id: string; nombre: string; abreviatura: string; color_principal: string; color_secundario: string }
+export interface PartidoGenerado { jornada: number; vuelta: 1 | 2; local: string; visitante: string }
+export interface CalendarioCalculado { algoritmo: string; modo: ModoOrden; semilla: number | null; orden: string[]; vueltas: 1 | 2; jornadas: number; partidos: PartidoGenerado[] }
+export interface InformeEquipo { equipo: string; nombre: string; abreviatura: string; locales: number; visitantes: number; rachaMaxLocal: number; rachaMaxVisitante: number; descansos: number[] }
+export interface Consecuencias { jornadas_publicadas: number; partidos_ajustados: number; editores_asignados: number; partidos: number; todos_programados: boolean }
+export interface ConflictoRt14 { equipos: string[]; puede_ejecutar: boolean }
+export interface CalendarioVigente {
+  id: string; version: number; estado: "vigente" | "archivado"; algoritmo: string; modo_orden: ModoOrden; semilla: number | null; orden: string[];
+  vueltas: 1 | 2; jornadas: number; partidos: number; modificado_manualmente: boolean; creado_en: string;
+}
+export interface ContextoCalendario {
+  ok: true; torneo: { id: string; nombre: string; vueltas: 1 | 2; estado: string }; equipos: EquipoCalendario[]; minimo_equipos: number; maximo_equipos: number;
+  calendario: CalendarioVigente | null; consecuencias: Consecuencias | null; conflicto: ConflictoRt14; rol_efectivo: string;
+}
+export interface PartidoCalendario {
+  id: string; jornada_id: string; jornada: number; vuelta: 1 | 2; local: EquipoCalendario; visitante: EquipoCalendario; estado: "programado";
+  fecha: string | null; hora: string | null; sede: string | null; version: number; editor: { usuario_id: string; correo: string } | null;
+}
+export interface JornadaCalendario { id: string; numero: number; vuelta: 1 | 2; estado: "borrador" | "publicada"; publicada_en: string | null; partidos: PartidoCalendario[] }
+export interface VistaCalendario {
+  ok: true; calendario: CalendarioVigente | null; jornadas: JornadaCalendario[]; partidos: number; sin_editor: number;
+  consecuencias?: Consecuencias; conflicto?: ConflictoRt14; rol_efectivo: string;
+}
+export interface PrevisualizacionCalendario {
+  ok: true; calendario: CalendarioCalculado; equipos: EquipoCalendario[]; informe: InformeEquipo[]; conflicto: ConflictoRt14; calendario_vigente: CalendarioVigente | null;
+}
+export interface CambiosPartido { jornada?: number; fecha?: string | null; hora?: string | null; sede?: string | null; intercambiar_localia?: boolean }
+export interface Advertencia { tipo: string; [k: string]: unknown }
+export interface ParametrosCalendario { torneo_id: string; modo: ModoOrden; orden?: string[]; semilla?: number }
+
 export interface ConfigCliente {
   /** Base de las operaciones de autenticación (en desarrollo: la pasarela local). */
   authBase: string;
@@ -95,6 +129,7 @@ const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "inscripcion_bloqueada_por_calendario", "conflicto",
   "invitacion_rechazada", "invitacion_duplicada", "invitacion_no_pendiente", "acceso_existente", "operacion_rechazada",
   "delegado_en_otro_equipo", "equipo_con_delegado", "ultimo_dueno_activo",
+  "conflicto_interes", "decision_pendiente", "calendario_existente", "sin_calendario", "calendario_invalido", "cantidad_equipos_invalida", "equipos_no_coinciden", "consecuencias_sin_aceptar", "regeneracion_bloqueada", "advertencias_sin_confirmar", "jornada_inexistente", "jornada_otra_vuelta", "partido_no_programado", "calendario_archivado", "estado_sin_cambio", "autoasignacion_no_permitida", "editor_invalido", "editor_con_conflicto", "sin_cambios", "orden_invalido", "equipo_repetido_en_jornada", "intento_invalido", "intento_ya_resuelto", "partido_con_editor", "pareja_repetida",
 ]);
 
 const limpiar = (p: { torneo_id?: string; limite?: number; cursor?: string | null }): Record<string, unknown> =>
@@ -177,6 +212,23 @@ export function crearCliente(cfg: ConfigCliente) {
     misAccesos: (token: string) => llamar<MisAccesos>(`${cfg.rpcBase}/mis_accesos`, token),
     listarAuditoria: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
       llamar<Pagina<EventoAuditoria> & { rol_efectivo: string }>(`${cfg.rpcBase}/listar_auditoria`, token, limpiar(p)),
+    // ----- 5D -----
+    contextoCalendario: (token: string, torneo_id: string) => llamar<ContextoCalendario>(`${cfg.rpcBase}/contexto_calendario`, token, { torneo_id }),
+    obtenerCalendario: (token: string, torneo_id: string) => llamar<VistaCalendario>(`${cfg.rpcBase}/obtener_calendario`, token, { torneo_id }),
+    informeCalendario: (token: string, torneo_id: string) => llamar<{ ok: true; equipos: InformeEquipo[] }>(`${cfg.rpcBase}/informe_calendario`, token, { torneo_id }),
+    previsualizarCalendario: (token: string, p: ParametrosCalendario) => llamar<PrevisualizacionCalendario>(`${cfg.rpcBase}/previsualizar_calendario`, token, p),
+    /** Solo envía PARÁMETROS (modo, orden o semilla): el navegador nunca envía emparejamientos. */
+    confirmarCalendario: (token: string, p: ParametrosCalendario & { regenerar?: boolean; acepta?: boolean; motivo?: string }) =>
+      llamar<{ ok: true; calendario: CalendarioVigente; huella: string; informe: InformeEquipo[] }>(`${cfg.rpcBase}/confirmar_calendario`, token, p),
+    previsualizarAjuste: (token: string, torneo_id: string, partido_id: string, cambios: CambiosPartido) =>
+      llamar<{ ok: true; advertencias: Advertencia[]; puede_ejecutar: boolean }>(`${cfg.rpcBase}/previsualizar_ajuste`, token, { torneo_id, partido_id, cambios }),
+    ajustarPartido: (token: string, d: { torneo_id: string; partido_id: string; version_base: number; cambios: CambiosPartido; confirma?: boolean }) =>
+      llamar<{ ok: true; partido: PartidoCalendario; advertencias: Advertencia[] }>(`${cfg.rpcBase}/ajustar_partido`, token, d),
+    publicarJornada: (token: string, jornada_id: string, publicar: boolean, motivo?: string) =>
+      llamar<{ ok: true; jornada: { id: string; numero: number; estado: "borrador" | "publicada" } }>(`${cfg.rpcBase}/publicar_jornada`, token, { jornada_id, publicar, ...(motivo ? { motivo } : {}) }),
+    listarEditoresTorneo: (token: string, torneo_id: string) => llamar<{ ok: true; items: { usuario_id: string; correo: string }[] }>(`${cfg.rpcBase}/listar_editores_torneo`, token, { torneo_id }),
+    asignarEditor: (token: string, torneo_id: string, partido_id: string, editor_id: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/asignar_editor`, token, { torneo_id, partido_id, editor_id }),
+    quitarEditor: (token: string, torneo_id: string, partido_id: string, motivo: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/quitar_editor`, token, { torneo_id, partido_id, motivo }),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),
   };

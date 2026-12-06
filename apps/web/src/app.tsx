@@ -207,7 +207,7 @@ function Panel({ token, alPerder }: { token: string; alPerder: (e: unknown) => b
   return (
     <>
       <Aviso tono="ok" titulo="Acceso permitido">Su cuenta puede acceder al panel administrativo.</Aviso>
-      <p>Desde aquí administra torneos, reglamentos, equipos inscritos, organizadores, invitaciones y accesos. El calendario, los resultados y la publicación aún no están disponibles.</p>
+      <p>Desde aquí administra torneos, reglamentos, equipos inscritos, organizadores, invitaciones y accesos. El calendario por jornadas ya está disponible; los resultados y la publicación pública aún no.</p>
       <p><Boton onClick={() => ir("torneos")}>Ir a torneos</Boton> {esDueno ? <Boton variante="contorno" onClick={() => ir("accesos")}>Accesos e invitaciones</Boton> : null} <Boton variante="contorno" onClick={() => ir("perfil")}>Volver al perfil</Boton></p>
     </>
   );

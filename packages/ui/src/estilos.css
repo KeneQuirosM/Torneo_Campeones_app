@@ -114,3 +114,11 @@ a { color: var(--tc-violeta-claro); }
 .tc-select { width: 100%; min-height: 48px; padding: 10px 14px; font: 16px var(--tc-fuente); color: var(--tc-texto); background: var(--tc-campo); border: 1px solid var(--tc-linea-campo); border-radius: 10px; }
 .tc-dos { display: grid; gap: 0 16px; grid-template-columns: 1fr; }
 @media (min-width: 560px) { .tc-dos { grid-template-columns: 1fr 1fr; } }
+
+/* 5D · calendario */
+.tc-partido { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--tc-linea-campo); }
+.tc-jornada .tc-lista { list-style: none; padding: 0; margin: 0 0 12px; }
+.tc-tabla { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tc-tabla caption { text-align: left; font-weight: 600; padding: 8px 0; }
+.tc-tabla th, .tc-tabla td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--tc-linea-campo); }
+.tc-tabla thead th { white-space: nowrap; }

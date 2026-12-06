@@ -1480,3 +1480,9 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **Prohibiciones vigentes.** Sin producción, sin migraciones en producción, sin proveedores reales, sin datos personales reales (solo `*@ejemplo.invalid`), sin merge a `main`, PR ni despliegue, sin servicios de pago.
 - **Estado de las fases.** 5A y 5B: aceptados en desarrollo con condiciones. **5C: aceptado en entorno de desarrollo, con condiciones pendientes (cierre documental).** 5D a 5G: NO INICIADOS. Ninguna rama integrada en `main`.
 - **Integridad (SHA-256).** `04-diseno-tecnico.md` (sin cambios en este cierre): `465f6c161a746a9485289831dea2f18f46493bb1f85663497b88db544fc8651f`.
+
+## 2026-12-06 — 5D: implementación funcional en desarrollo (pendiente de revisión del responsable)
+
+- **Aprobado previamente:** D4-03 híbrido acotado y P-A como primer bloque (autorización de inicio de 5D).
+- **Estado:** implementado y verificado en desarrollo (`04` §20). **No** aceptado: requiere revisión del responsable. RD-REG-02 sigue sin resolver (propuesta mínima con falla cerrada).
+- **Condiciones pendientes para producción:** las de 5A/5B/5C más RD-REG-02, levantamiento RT-14 (RF-ACC-17), Q-26, Q-20, Q-31, Q-41, D4-09, D3-10, PEND-JUR, P8, RNF-12.

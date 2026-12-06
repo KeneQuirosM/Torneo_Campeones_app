@@ -24,6 +24,7 @@ export function Marco(p: PropsSeccion & { id: string; seccion: string; children:
           {enlace("resumen", base, "Resumen")}
           {enlace("reglamento", `${base}/reglamento`, "Reglamento")}
           {enlace("equipos", `${base}/equipos`, "Equipos")}
+          {enlace("calendario", `${base}/calendario`, "Calendario")}
           {f.acciones.gestionar_organizadores ? enlace("organizadores", `${base}/organizadores`, "Organizadores") : null}
           {enlace("accesos", `${base}/accesos`, "Accesos")}
         </ul>
@@ -50,7 +51,7 @@ export function Resumen({ ficha }: { ficha: FichaTorneo }): JSX.Element {
         <div class="tc-fila"><span>Equipos inscritos</span><strong data-testid="conteo-equipos">{ficha.equipos} de {ficha.cupo}</strong></div>
         <div class="tc-fila"><span>Reglamento vigente</span><strong>Versión {r.version}</strong></div>
       </section>
-      <Aviso tono="info" titulo="Alcance de esta etapa">El torneo está en borrador. El calendario, los resultados, las estadísticas y la publicación llegarán en módulos posteriores.</Aviso>
+      <Aviso tono="info" titulo="Alcance de esta etapa">El torneo está en borrador. Puede generar y publicar el calendario por jornada; los resultados, las estadísticas y la publicación pública llegarán en módulos posteriores.</Aviso>
     </>
   );
 }
