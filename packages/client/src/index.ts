@@ -13,7 +13,9 @@ export type CodigoError =
   | "invitacion_rechazada" | "invitacion_duplicada" | "invitacion_no_pendiente" | "acceso_existente" | "operacion_rechazada"
   | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo"
   // 5D: calendario (conflictos y restricciones; códigos propios de la API).
-  | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida";
+  | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida"
+  // 5E-1: resultados.
+  | "transicion_no_permitida" | "confirmacion_requerida" | "wo_no_habilitado" | "motivo_obligatorio" | "marcador_obligatorio";
 
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
@@ -97,7 +99,7 @@ export interface ContextoCalendario {
   calendario: CalendarioVigente | null; consecuencias: Consecuencias | null; conflicto: ConflictoRt14; rol_efectivo: string;
 }
 export interface PartidoCalendario {
-  id: string; jornada_id: string; jornada: number; vuelta: 1 | 2; local: EquipoCalendario; visitante: EquipoCalendario; estado: "programado";
+  id: string; jornada_id: string; jornada: number; vuelta: 1 | 2; local: EquipoCalendario; visitante: EquipoCalendario; estado: EstadoPartido;
   fecha: string | null; hora: string | null; sede: string | null; version: number; editor: { usuario_id: string; correo: string } | null;
 }
 export interface JornadaCalendario { id: string; numero: number; vuelta: 1 | 2; estado: "borrador" | "publicada"; publicada_en: string | null; partidos: PartidoCalendario[] }
@@ -112,6 +114,35 @@ export interface CambiosPartido { jornada?: number; fecha?: string | null; hora?
 export interface Advertencia { tipo: string; [k: string]: unknown }
 export interface ParametrosCalendario { torneo_id: string; modo: ModoOrden; orden?: string[]; semilla?: number }
 
+// ----- 5E-1: resultados en línea -----
+export type EstadoPartido = "programado" | "en_juego" | "suspendido" | "finalizado" | "wo";
+export type OperacionPartido = "iniciar" | "marcador" | "suspender" | "reanudar" | "finalizar" | "wo" | "revertir_wo" | "corregir";
+export type TipoWo = "local_ausente" | "visitante_ausente" | "doble";
+export interface PartidoResultado {
+  id: string; jornada_id: string; jornada: number; vuelta: 1 | 2; local: EquipoCalendario; visitante: EquipoCalendario;
+  estado: EstadoPartido; goles_local: number | null; goles_visitante: number | null; wo_tipo: TipoWo | null;
+  fecha: string | null; hora: string | null; sede: string | null; version: number;
+}
+export interface PartidoAdministrado extends PartidoResultado { editor: { usuario_id: string; correo: string } | null; acciones: OperacionPartido[] }
+export interface VistaResultados {
+  ok: true; calendario: { id: string; version: number; vueltas: 1 | 2 } | null;
+  jornadas: { id: string; numero: number; vuelta: 1 | 2; estado: "borrador" | "publicada"; partidos: PartidoAdministrado[] }[];
+  resumen: { total: number; programados: number; en_juego: number; suspendidos: number; finalizados: number; wo: number } | null;
+  torneo_iniciado: boolean; inicio: { partido_id: string; iniciado_en: string } | null;
+  conflicto: { equipos: string[]; puede_ejecutar: boolean }; rol_efectivo: string;
+}
+export interface MiPartido { torneo: { id: string; nombre: string }; partido: PartidoResultado; acciones: OperacionPartido[] }
+export interface EntradaHistorial {
+  id: number | string; creado_en: string; operacion: OperacionPartido; version: number; estado_anterior: EstadoPartido; estado_nuevo: EstadoPartido;
+  goles_local_antes: number | null; goles_visitante_antes: number | null; goles_local_despues: number | null; goles_visitante_despues: number | null;
+  wo_tipo: TipoWo | null; motivo: string | null; rol_actor: "dueno" | "organizador" | "editor"; origen: string; actor?: string | null;
+}
+export interface DatosOperacion { goles_local?: number; goles_visitante?: number; confirma?: boolean; tipo?: TipoWo; motivo?: string }
+export interface SolicitudOperacion {
+  torneo_id: string; partido_id: string; operacion: OperacionPartido; version_base: number; clave_idempotencia: string; datos?: DatosOperacion;
+}
+export interface RespuestaOperacion { ok: true; repetida: boolean; torneo_iniciado: boolean; inicio_registrado: boolean; partido: PartidoResultado }
+
 export interface ConfigCliente {
   /** Base de las operaciones de autenticación (en desarrollo: la pasarela local). */
   authBase: string;
@@ -122,6 +153,7 @@ export interface ConfigCliente {
 }
 
 const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
+  "transicion_no_permitida", "confirmacion_requerida", "wo_no_habilitado", "motivo_obligatorio", "marcador_obligatorio",
   "credenciales_invalidas", "intentos_excedidos", "token_invalido", "token_vencido", "sesion_no_vigente", "acceso_denegado",
   "registro_no_permitido", "mfa_invalido", "mfa_no_enrolado", "mfa_ya_enrolado", "sin_enrolamiento_pendiente", "entrada_invalida",
   "error_interno", "torneo_duplicado", "equipo_nombre_duplicado", "equipo_abreviatura_duplicada", "cupo_equipos_agotado", "version_desactualizada",
@@ -229,6 +261,13 @@ export function crearCliente(cfg: ConfigCliente) {
     listarEditoresTorneo: (token: string, torneo_id: string) => llamar<{ ok: true; items: { usuario_id: string; correo: string }[] }>(`${cfg.rpcBase}/listar_editores_torneo`, token, { torneo_id }),
     asignarEditor: (token: string, torneo_id: string, partido_id: string, editor_id: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/asignar_editor`, token, { torneo_id, partido_id, editor_id }),
     quitarEditor: (token: string, torneo_id: string, partido_id: string, motivo: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/quitar_editor`, token, { torneo_id, partido_id, motivo }),
+    // ----- 5E-1 -----
+    obtenerResultados: (token: string, torneo_id: string) => llamar<VistaResultados>(`${cfg.rpcBase}/obtener_resultados`, token, { torneo_id }),
+    misPartidos: (token: string) => llamar<{ ok: true; items: MiPartido[] }>(`${cfg.rpcBase}/mis_partidos`, token, {}),
+    historialPartido: (token: string, torneo_id: string, partido_id: string) =>
+      llamar<{ ok: true; items: EntradaHistorial[] }>(`${cfg.rpcBase}/historial_partido`, token, { torneo_id, partido_id }),
+    /** La clave de idempotencia la genera la interfaz por intención y se reutiliza en los reintentos de esa misma intención. */
+    operarPartido: (token: string, d: SolicitudOperacion) => llamar<RespuestaOperacion>(`${cfg.rpcBase}/operar_partido`, token, d as unknown as Record<string, unknown>),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),
   };

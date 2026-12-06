@@ -57,6 +57,12 @@ export const MENSAJES: Partial<Record<CodigoError, string>> = {
   intento_ya_resuelto: "La solicitud ya se había procesado. Recargue.",
   partido_con_editor: "Ese partido ya tiene un editor asignado.",
   pareja_repetida: "Ese enfrentamiento ya existe en esa vuelta.",
+  // 5E-1: resultados.
+  transicion_no_permitida: "Esa operación no está permitida en el estado actual del partido. Recargue para ver el estado vigente.",
+  confirmacion_requerida: "Debe confirmar la finalización del partido.",
+  wo_no_habilitado: "El reglamento vigente no habilita el W.O.",
+  motivo_obligatorio: "Escriba un motivo de al menos 10 caracteres.",
+  marcador_obligatorio: "Escriba el marcador de ambos equipos (enteros de 0 a 99).",
   sin_conexion: "No hay conexión con el servidor. Revise su red e intente de nuevo.",
 };
 const MOTIVOS_DENEGADO: Record<string, string> = {

@@ -122,3 +122,11 @@ a { color: var(--tc-violeta-claro); }
 .tc-tabla caption { text-align: left; font-weight: 600; padding: 8px 0; }
 .tc-tabla th, .tc-tabla td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--tc-linea-campo); }
 .tc-tabla thead th { white-space: nowrap; }
+
+/* 5E-1 · resultados */
+.tc-marcador { display: grid; gap: 8px; align-items: center; grid-template-columns: 1fr; }
+.tc-marcador__cifra { font-size: 1.75rem; line-height: 1; text-align: center; letter-spacing: .04em; color: var(--tc-oro); }
+@media (min-width: 640px) { .tc-marcador { grid-template-columns: 1fr auto 1fr; } }
+.tc-panel-op { margin-top: 8px; }
+.tc-historial { list-style: decimal; padding-left: 22px; display: grid; gap: 10px; margin: 8px 0 0; font-size: .92rem; }
+.tc-subtitulo { font-size: 1.05rem; margin: 0 0 4px; }
