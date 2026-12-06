@@ -1,0 +1,62 @@
+import { useEffect, useState } from "preact/hooks";
+import { ErrorApi, type CodigoError } from "@torneo/client";
+
+export const MENSAJES: Partial<Record<CodigoError, string>> = {
+  credenciales_invalidas: "Correo o contraseña incorrectos. Revise los datos e intente de nuevo.",
+  intentos_excedidos: "Demasiados intentos. Espere unos minutos antes de intentarlo de nuevo.",
+  mfa_invalido: "El código no es válido o ya se usó. Intente con el código actual.",
+  mfa_no_enrolado: "Esta cuenta todavía no tiene segundo factor.",
+  mfa_ya_enrolado: "Esta cuenta ya tiene segundo factor.",
+  sin_enrolamiento_pendiente: "No hay un enrolamiento pendiente. Genere el factor primero.",
+  entrada_invalida: "Revise los datos ingresados.",
+  token_vencido: "Su sesión venció. Inicie sesión de nuevo.",
+  token_invalido: "Su sesión no es válida. Inicie sesión de nuevo.",
+  sesion_no_vigente: "Su sesión ya no está vigente. Inicie sesión de nuevo.",
+  torneo_duplicado: "Ya existe un torneo con ese nombre en esa temporada.",
+  equipo_nombre_duplicado: "Ya hay un equipo con ese nombre en este torneo.",
+  equipo_abreviatura_duplicada: "Ya hay un equipo con esa abreviatura en este torneo.",
+  cupo_equipos_agotado: "El torneo alcanzó el máximo de equipos permitido.",
+  version_desactualizada: "Otra persona modificó este registro mientras lo editaba. Recargue para ver la versión actual.",
+  version_fuera_de_secuencia: "Otra persona guardó un cambio al mismo tiempo. Recargue e intente de nuevo.",
+  asignacion_duplicada: "Esa persona ya es organizadora de este torneo.",
+  clave_idempotencia_reutilizada: "Esta solicitud ya se había enviado con datos distintos. Recargue el formulario.",
+  reglamento_bloqueado_torneo_iniciado: "El reglamento ya no se puede cambiar de esta forma porque el torneo inició.",
+  inscripcion_bloqueada_por_calendario: "Los equipos ya no se pueden corregir de esta forma porque el calendario fue generado.",
+  conflicto: "La operación entra en conflicto con datos existentes.",
+  sin_conexion: "No hay conexión con el servidor. Revise su red e intente de nuevo.",
+};
+const MOTIVOS_DENEGADO: Record<string, string> = {
+  sin_permiso: "No tiene permiso para esto, o el torneo no existe.",
+  mfa_no_reciente: "Esta acción exige verificar su segundo factor de nuevo.",
+  sin_rol_administrativo: "Su cuenta no tiene un rol administrativo.",
+  mfa_no_enrolado: "Su rol exige segundo factor y aún no está enrolado.",
+  garantia_insuficiente: "Debe verificar su segundo factor en esta sesión.",
+};
+export const mensaje = (e: unknown): string => {
+  if (!(e instanceof ErrorApi)) return "No pudimos completar la operación.";
+  if (e.codigo === "acceso_denegado") return MOTIVOS_DENEGADO[e.motivo ?? ""] ?? "Su cuenta no tiene acceso a esta sección.";
+  return MENSAJES[e.codigo] ?? "No pudimos completar la operación.";
+};
+export const esSesionPerdida = (e: unknown): boolean => e instanceof ErrorApi && ["token_vencido", "token_invalido", "sesion_no_vigente"].includes(e.codigo);
+export const requiereMfaReciente = (e: unknown): boolean => e instanceof ErrorApi && e.codigo === "acceso_denegado" && e.motivo === "mfa_no_reciente";
+export const esConflicto = (e: unknown, ...codigos: CodigoError[]): boolean => e instanceof ErrorApi && e.estado === 409 && (codigos.length === 0 || codigos.includes(e.codigo));
+
+export type Carga<T> = { estado: "cargando" } | { estado: "ok"; datos: T } | { estado: "denegado"; motivo: string | null } | { estado: "error" | "sin_conexion" };
+
+export function useCarga<T>(cargar: () => Promise<T>, alPerder: (e: unknown) => boolean, dependencias: unknown[] = []): [Carga<T>, () => void] {
+  const [r, setR] = useState<Carga<T>>({ estado: "cargando" });
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    setR({ estado: "cargando" });
+    cargar().then((datos) => { if (vivo) setR({ estado: "ok", datos }); }).catch((e: unknown) => {
+      if (!vivo || alPerder(e)) return;
+      if (e instanceof ErrorApi && e.codigo === "acceso_denegado") setR({ estado: "denegado", motivo: e.motivo });
+      else setR({ estado: e instanceof ErrorApi && e.codigo === "sin_conexion" ? "sin_conexion" : "error" });
+    });
+    return () => { vivo = false; };
+  }, [n, ...dependencias]);
+  return [r, () => setN((x) => x + 1)];
+}
+
+export const ir = (ruta: string): void => { window.location.hash = `#/${ruta}`; };

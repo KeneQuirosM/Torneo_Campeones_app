@@ -84,3 +84,33 @@ export function EstadoVista({ estado, mensaje, alReintentar }: { estado: VistaEs
 }
 
 export function Marca(): JSX.Element { return <div class="tc-marca" aria-hidden="true">TC</div>; }
+
+export interface AreaTextoProps { id: string; etiqueta: string; valor: string; alCambiar: (v: string) => void; error?: string | null; ayuda?: string; maxLength?: number; filas?: number }
+export function AreaTexto(p: AreaTextoProps): JSX.Element {
+  const idAyuda = p.ayuda ? `${p.id}-ayuda` : undefined, idError = p.error ? `${p.id}-error` : undefined;
+  return (
+    <div class="tc-campo">
+      <label class="tc-etiqueta" for={p.id}>{p.etiqueta}</label>
+      <textarea id={p.id} class="tc-entrada tc-area" rows={p.filas ?? 3} value={p.valor} maxLength={p.maxLength} aria-invalid={p.error ? "true" : "false"}
+        aria-describedby={[idError, idAyuda].filter(Boolean).join(" ") || undefined} onInput={(e) => p.alCambiar((e.currentTarget as HTMLTextAreaElement).value)} />
+      {p.error ? <p id={idError} class="tc-error-campo"><Icono nombre="error" /> {p.error}</p> : null}
+      {p.ayuda ? <p id={idAyuda} class="tc-ayuda">{p.ayuda}</p> : null}
+    </div>
+  );
+}
+
+/** Contraste WCAG entre dos colores #RRGGBB. */
+function luminancia(hex: string): number {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * (c[0] ?? 0) + 0.7152 * (c[1] ?? 0) + 0.0722 * (c[2] ?? 0);
+}
+const contraste = (a: string, b: string): number => { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return ((x ?? 0) + 0.05) / ((y ?? 0) + 0.05); };
+/** Texto negro o blanco, el de mayor contraste con el color del equipo (nunca menor a 4,58:1). */
+export const colorTextoSobre = (hex: string): string => (contraste(hex, "#000000") >= contraste(hex, "#FFFFFF") ? "#000000" : "#FFFFFF");
+
+/** Insignia de equipo: abreviatura sobre el color principal, con anillo claro; el color nunca es el único portador de información. */
+export function InsigniaEquipo({ abreviatura, principal, secundario }: { abreviatura: string; principal: string; secundario: string }): JSX.Element {
+  return (
+    <span class="tc-insignia" style={{ background: principal, color: colorTextoSobre(principal), borderColor: "#FCFEFE", boxShadow: `inset 0 -4px 0 ${secundario}` }} aria-hidden="true">{abreviatura}</span>
+  );
+}

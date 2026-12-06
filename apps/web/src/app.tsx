@@ -3,42 +3,28 @@ import type { JSX } from "preact";
 import { ErrorApi, type CodigoError, type EnrolamientoMfa, type Perfil, type SiguientePaso } from "@torneo/client";
 import { Aviso, Boton, Campo, Chip, EstadoVista, Marca } from "@torneo/ui";
 import { AUTENTICACION_CONFIGURADA, MODO_DESARROLLO, api } from "./api.ts";
+import { esSesionPerdida, ir, mensaje, useCarga } from "./comun.ts";
+import { SeccionTorneos } from "./torneos/seccion.tsx";
 
-type Ruta = "ingresar" | "mfa" | "perfil" | "panel";
-const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel" };
+type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos";
+const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos" };
 
 // El token vive solo en memoria (no se persiste). Es una credencial sintética de desarrollo.
 interface Credencial { token: string; siguiente: SiguientePaso }
 
-const MENSAJES: Partial<Record<CodigoError, string>> = {
-  credenciales_invalidas: "Correo o contraseña incorrectos. Revise los datos e intente de nuevo.",
-  intentos_excedidos: "Demasiados intentos. Espere unos minutos antes de intentarlo de nuevo.",
-  mfa_invalido: "El código no es válido o ya se usó. Intente con el código actual.",
-  mfa_no_enrolado: "Esta cuenta todavía no tiene segundo factor.",
-  mfa_ya_enrolado: "Esta cuenta ya tiene segundo factor.",
-  sin_enrolamiento_pendiente: "No hay un enrolamiento pendiente. Genere el factor primero.",
-  entrada_invalida: "Revise los datos ingresados.",
-  token_vencido: "Su sesión venció. Inicie sesión de nuevo.",
-  token_invalido: "Su sesión no es válida. Inicie sesión de nuevo.",
-  sesion_no_vigente: "Su sesión ya no está vigente. Inicie sesión de nuevo.",
-};
-const mensaje = (e: unknown): string => (e instanceof ErrorApi ? MENSAJES[e.codigo] ?? "No pudimos completar la operación." : "No pudimos completar la operación.");
-const esSesionPerdida = (e: unknown): boolean => e instanceof ErrorApi && ["token_vencido", "token_invalido", "sesion_no_vigente"].includes(e.codigo);
-
-function rutaActual(): Ruta {
-  const h = window.location.hash.replace(/^#\/?/, "");
-  return (["ingresar", "mfa", "perfil", "panel"] as const).find((r) => r === h) ?? "ingresar";
-}
-const ir = (r: Ruta): void => { window.location.hash = `#/${r}`; };
+const leerHash = (): string => window.location.hash.replace(/^#\/?/, "");
+const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
 
 export function App(): JSX.Element {
-  const [ruta, setRuta] = useState<Ruta>(rutaActual());
+  const [hash, setHash] = useState<string>(leerHash());
+  const ruta = baseRuta(hash);
+  const [retorno, setRetorno] = useState<string | null>(null);   // ruta a la que volver tras volver a verificar el segundo factor
   const [cred, setCred] = useState<Credencial | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const alCambiar = (): void => setRuta(rutaActual());
+    const alCambiar = (): void => setHash(leerHash());
     window.addEventListener("hashchange", alCambiar);
     return () => window.removeEventListener("hashchange", alCambiar);
   }, []);
@@ -49,7 +35,7 @@ export function App(): JSX.Element {
     document.title = `${TITULOS[ruta]} · Torneo de Campeones`;
     if (primeraCarga.current) { primeraCarga.current = false; return; }
     titulo.current?.focus();
-  }, [ruta]);
+  }, [hash]);
   useEffect(() => { if (!cred && ruta !== "ingresar") ir("ingresar"); }, [cred, ruta]);
 
   const salirPorSesionPerdida = (e: unknown): boolean => {
@@ -67,16 +53,17 @@ export function App(): JSX.Element {
     <>
       <a class="tc-saltar" href="#contenido" onClick={(e) => { e.preventDefault(); titulo.current?.focus(); }}>Saltar al contenido</a>
       <header class="tc-cabecera"><Marca /><strong>Torneo de Campeones</strong></header>
-      <main id="contenido" class="tc-pagina">
+      <main id="contenido" class={ruta === "torneos" ? "tc-pagina tc-pagina--ancha" : "tc-pagina"}>
         {MODO_DESARROLLO ? (
           <Aviso tono="aviso" titulo="Entorno de desarrollo">Identidades, sesión y segundo factor simulados con datos ficticios. No es autenticación real.</Aviso>
         ) : null}
         <h1 ref={titulo} tabIndex={-1}>{TITULOS[ruta]}</h1>
         {ruta === "ingresar" && !AUTENTICACION_CONFIGURADA ? <Aviso tono="error" titulo="Autenticación no configurada" alerta>Este entorno no tiene un proveedor de autenticación configurado. No es posible iniciar sesión.</Aviso> : null}
         {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); ir(c.siguiente === "ninguno" ? "perfil" : "mfa"); }} /> : null}
-        {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); ir("perfil"); }} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
+        {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "panel" && cred ? <Panel token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
+        {ruta === "torneos" && cred ? <SeccionTorneos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
       </main>
     </>
   );
@@ -154,23 +141,6 @@ function Mfa({ cred, alElevar, alPerder, alSalir }: { cred: Credencial; alElevar
   );
 }
 
-type Carga<T> = { estado: "cargando" } | { estado: "ok"; datos: T } | { estado: "error" | "sin_conexion" };
-
-function useCarga<T>(cargar: () => Promise<T>, alPerder: (e: unknown) => boolean): [Carga<T>, () => void] {
-  const [r, setR] = useState<Carga<T>>({ estado: "cargando" });
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let vivo = true;
-    setR({ estado: "cargando" });
-    cargar().then((datos) => { if (vivo) setR({ estado: "ok", datos }); }).catch((e: unknown) => {
-      if (!vivo || alPerder(e)) return;
-      setR({ estado: e instanceof ErrorApi && e.codigo === "sin_conexion" ? "sin_conexion" : "error" });
-    });
-    return () => { vivo = false; };
-  }, [n]);
-  return [r, () => setN((x) => x + 1)];
-}
-
 function PerfilVista({ token, alPerder, alSalir }: { token: string; alPerder: (e: unknown) => boolean; alSalir: () => void }): JSX.Element {
   const [r, reintentar] = useCarga<Perfil>(() => api.perfilActual(token), alPerder);
   if (r.estado === "cargando") return <EstadoVista estado="cargando" mensaje="Cargando su perfil…" />;
@@ -219,8 +189,8 @@ function Panel({ token, alPerder }: { token: string; alPerder: (e: unknown) => b
   return (
     <>
       <Aviso tono="ok" titulo="Acceso permitido">Su cuenta puede acceder al panel administrativo.</Aviso>
-      <p>El panel administrativo no está implementado en 5A (sin funciones de torneos, equipos ni usuarios).</p>
-      <Boton variante="contorno" onClick={() => ir("perfil")}>Volver al perfil</Boton>
+      <p>Desde aquí administra torneos, reglamentos, equipos inscritos y organizadores. El calendario, los resultados y la publicación aún no están disponibles.</p>
+      <p><Boton onClick={() => ir("torneos")}>Ir a torneos</Boton> <Boton variante="contorno" onClick={() => ir("perfil")}>Volver al perfil</Boton></p>
     </>
   );
 }

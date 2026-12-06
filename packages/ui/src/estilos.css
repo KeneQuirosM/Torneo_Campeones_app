@@ -83,3 +83,30 @@ a { color: var(--tc-violeta-claro); }
 .tc-lista { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
 .tc-fila { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .tc-cargando { animation: none; } * { scroll-behavior: auto !important; } }
+
+/* ===== 5B: torneos, equipos y organizadores ===== */
+.tc-pagina--ancha { max-width: 760px; }
+.tc-cabecera { max-width: 760px; }
+.tc-area { min-height: 84px; resize: vertical; font-family: var(--tc-fuente); }
+.tc-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.tc-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--tc-linea-campo); border-radius: var(--tc-radio); color: var(--tc-texto); text-decoration: none; font-weight: 600; }
+.tc-nav a[aria-current="page"] { background: var(--tc-oro); color: var(--tc-navy); border-color: var(--tc-oro); }
+.tc-tarjetas { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 12px; }
+.tc-tarjetas > li { background: var(--tc-superficie); border: 1px solid var(--tc-linea); border-radius: var(--tc-radio); padding: 14px 16px; }
+.tc-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--tc-secundario); font-size: .9rem; }
+.tc-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tc-insignia { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 32px; padding: 0 8px; border-radius: 8px; border: 2px solid; font-weight: 800; font-size: .85rem; letter-spacing: .04em; }
+.tc-equipo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.tc-equipo__nombre { font-weight: 700; flex: 1 1 140px; }
+.tc-grupo { border: 1px solid var(--tc-linea); border-radius: var(--tc-radio); padding: 12px 14px 4px; margin: 0 0 16px; }
+.tc-grupo legend { font-weight: 700; padding: 0 6px; }
+.tc-opcion { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.tc-opcion input { width: 22px; height: 22px; accent-color: var(--tc-oro); }
+.tc-muestra { display: inline-block; width: 22px; height: 22px; border-radius: 6px; border: 2px solid #fcfefe; vertical-align: middle; margin-right: 6px; }
+.tc-orden { list-style: decimal; padding-left: 24px; display: grid; gap: 8px; margin: 0 0 12px; }
+.tc-orden li { padding-left: 4px; }
+.tc-orden .tc-btn { min-height: 44px; padding: 0 12px; }
+.tc-confirmar { border: 2px solid var(--tc-aviso); border-radius: var(--tc-radio); padding: 12px 14px; margin-top: 12px; background: rgba(255, 178, 122, .08); }
+.tc-select { width: 100%; min-height: 48px; padding: 10px 14px; font: 16px var(--tc-fuente); color: var(--tc-texto); background: var(--tc-campo); border: 1px solid var(--tc-linea-campo); border-radius: 10px; }
+.tc-dos { display: grid; gap: 0 16px; grid-template-columns: 1fr; }
+@media (min-width: 560px) { .tc-dos { grid-template-columns: 1fr 1fr; } }
