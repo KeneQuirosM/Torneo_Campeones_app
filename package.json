@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
     "dev:demo5b": "TORNEO_ENTORNO=desarrollo node dev/scripts/demo5b.ts",
+    "dev:validar5b": "TORNEO_ENTORNO=desarrollo node dev/scripts/validar-hito2.ts",
     "test:bd": "TORNEO_ENTORNO=desarrollo node dev/scripts/probar-bd.ts",
     "test:gateway": "TORNEO_ENTORNO=desarrollo node dev/scripts/probar-gateway.ts",
     "test:e2e": "TORNEO_ENTORNO=desarrollo node dev/scripts/probar-e2e.ts",

@@ -933,3 +933,9 @@
 - **Pruebas:** pgTAP 497/0; Vitest 70/0; Playwright 26/26 (axe-core y teclado); TypeScript, *build* y escáner de secretos sin hallazgos.
 - **Pendiente / no acreditado:** autenticación real, revocación real de sesiones, límites de frecuencia, accesibilidad manual (RNF-02), RD-REG-02, Q-26/Q-20/Q-31/Q-41, correcciones posteriores al calendario (5D), D4-09 y las 8 condiciones de 5A.
 - **No implica:** aprobación o cierre de 5B; no inicia 5C a 5G.
+
+## 2026-12-06 — Módulo 5B: validación funcional del hito 2
+
+- **Demostración de extremo a extremo** (`pnpm dev:validar5b`): recrea `torneo_dev`, levanta la pasarela y la vista previa locales y recorre con la interfaz real 10 pasos (dueño con segundo factor, torneo en borrador, reglamento v1 y v2, seis equipos, corrección, persistencia tras recargar y reingresar, organizador, torneo ajeno denegado, organizador sin designación). Evidencia en `docs/torneo-campeones/evidencia-5b-hito2/validacion/`.
+- **Pruebas intermitentes:** dos condiciones de carrera **en las pruebas** (no en la aplicación), corregidas esperando la señal real de la interfaz: `flujos.spec.ts:93` (se cortaba la red mientras el perfil aún cargaba) y el recorrido por teclado de `torneos5b.spec.ts` (se enfocaba el campo antes de que la navegación moviera el foco al encabezado). 25 ejecuciones completas consecutivas sin fallos.
+- **No implica:** aprobación o cierre de 5B, ni acreditación de autenticación real, accesibilidad manual (RNF-02), revocación real de sesiones o límites de frecuencia.
