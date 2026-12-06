@@ -31,14 +31,26 @@ export async function sembrar(env: EnvDev, base: string): Promise<string> {
   const c = new pg.Client({ host: env.host, port: env.port, user: "torneo_dev_admin", password: env.admin_password, database: base });
   await c.connect();
   const fx: Fixtures = { base, usuarios: {} };
+  // Solo se siembra una base identificada con certeza como de desarrollo (marca creada por la migración dev).
+  const marca = await c.query("SELECT to_regclass('dev.marca_entorno') IS NOT NULL AS existe").then(async (r) =>
+    r.rows[0]?.existe ? (await c.query("SELECT 1 FROM dev.marca_entorno WHERE entorno = 'desarrollo'")).rowCount === 1 : false);
+  if (!marca) { await c.end(); throw new Error(`La base ${base} no tiene la marca de entorno de desarrollo: no se siembra.`); }
   await c.query("BEGIN");
-  await c.query("TRUNCATE app.rol_usuario, dev.credencial, dev.factor_totp, dev.sesion, dev.intento_login RESTART IDENTITY CASCADE");
-  await c.query("DELETE FROM app.usuario");
+  // Idempotente: se reinician solo credenciales, factores, sesiones, intentos y roles de DESARROLLO.
+  // Los usuarios NO se borran (los eventos de seguridad, de solo anexado, los referencian): se reutilizan por correo.
+  await c.query("TRUNCATE app.rol_usuario, dev.credencial, dev.factor_totp, dev.sesion, dev.intento_login RESTART IDENTITY");
   for (const p of PLAN) {
     const correo = `${p.clave.replaceAll("_", ".")}@ejemplo.invalid`;
     const contrasena = `ficticia-${randomBytes(9).toString("base64url")}`;
-    const u = await c.query<{ id: string }>("INSERT INTO app.usuario (correo, estado) VALUES ($1, $2) RETURNING id", [correo, p.estado ?? "activo"]);
-    const id = u.rows[0]!.id;
+    const estado = p.estado ?? "activo";
+    const previo = await c.query<{ id: string }>("SELECT id FROM app.usuario WHERE correo = $1 ORDER BY creado_en LIMIT 1", [correo]);
+    let id: string;
+    if (previo.rows[0]) {
+      id = previo.rows[0].id;
+      await c.query("UPDATE app.usuario SET estado = $2 WHERE id = $1", [id, estado]);
+    } else {
+      id = (await c.query<{ id: string }>("INSERT INTO app.usuario (correo, estado) VALUES ($1, $2) RETURNING id", [correo, estado])).rows[0]!.id;
+    }
     await c.query("INSERT INTO dev.credencial (usuario_id, hash) SELECT $1, extensions.crypt($2, extensions.gen_salt('bf', 6))", [id, contrasena]);
     if (p.rol) await c.query("INSERT INTO app.rol_usuario (usuario_id, rol) VALUES ($1, $2)", [id, p.rol]);
     let b32: string | null = null;

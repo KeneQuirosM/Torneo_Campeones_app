@@ -49,6 +49,17 @@ export async function recrearBase(env: EnvDev, base: string): Promise<void> {
   exigirNombreBdDesarrollo(base);
   const c = adminClient(env);
   await c.connect();
+  // Solo se destruye una base desechable: inexistente o con la marca de desarrollo. Cualquier otra se conserva.
+  if ((await c.query("SELECT 1 FROM pg_database WHERE datname = $1", [base])).rowCount) {
+    const b = adminClient(env, base);
+    await b.connect();
+    let desechable = false;
+    try {
+      const r = await b.query("SELECT to_regclass('dev.marca_entorno') IS NOT NULL AS existe");
+      desechable = r.rows[0]?.existe === true && (await b.query("SELECT 1 FROM dev.marca_entorno WHERE entorno = 'desarrollo'")).rowCount === 1;
+    } finally { await b.end(); }
+    if (!desechable) { await c.end(); throw new Error(`La base ${base} existe y no se identifica como desechable de desarrollo: no se recrea.`); }
+  }
   await c.query(`DROP DATABASE IF EXISTS ${base} WITH (FORCE)`);
   await c.query(`CREATE DATABASE ${base} OWNER torneo_dev_admin`);
   await c.end();

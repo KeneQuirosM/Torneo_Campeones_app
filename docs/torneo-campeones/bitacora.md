@@ -900,3 +900,11 @@
 - **Observación:** `pnpm dev:preparar` falla al volver a sembrar `torneo_dev` si ya existen eventos de seguridad (tabla de solo anexado con clave foránea a `app.usuario`); las bases de prueba se recrean y no se ven afectadas. Pendiente de corregir en desarrollo.
 - **Estado:** 5A en desarrollo, pendiente de aceptación. Commit único y push a `claude/fase-5a-base-oficial` autorizados; sin PR ni merge.
 - **No implica:** aprobación o cierre de 5A, seguridad de producción demostrada, RNF-02 cumplido ni inicio de 5B a 5G.
+
+## 2026-12-06 — Módulo 5A: corrección de la preparación repetible del entorno de desarrollo
+
+- **Causa raíz:** `sembrar.ts` eliminaba los usuarios (`DELETE FROM app.usuario`) al volver a sembrar; los eventos de seguridad, de solo anexado, los referencian por clave foránea, por lo que `pnpm dev:preparar` fallaba si la base ya tenía eventos.
+- **Solución:** los usuarios sintéticos se reutilizan por correo (sin borrarlos); solo se reinician credenciales, factores, sesiones, intentos y roles de desarrollo. Sembrar y recrear una base exigen la marca `dev.marca_entorno`; una base existente sin marca no se siembra ni se recrea.
+- **Conservado:** claves foráneas, RLS y auditoría de solo anexado, sin cambios en el esquema permanente ni en la autenticación.
+- **Pruebas:** `dev:preparar` dos veces y con eventos presentes, sin fallos; TypeScript sin errores; pgTAP 129/0; Vitest 48/0 (4 pruebas nuevas); Playwright 17/0; escáner de secretos sin hallazgos.
+- **Estado:** corrección de desarrollo; 5A sigue en desarrollo, pendiente de aceptación; no se declara aprobada ni cerrada, ni RNF-02 ni seguridad real demostrada.
