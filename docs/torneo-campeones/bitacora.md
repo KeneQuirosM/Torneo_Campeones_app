@@ -991,3 +991,8 @@
 - **Comprobación previa:** `torneo_iniciado` se derivaba del estado actual de los partidos (reversible). Solución mínima, migración 015: `app.inicio_torneo` (solo anexado) + disparador listo para 5E; la regeneración también se bloquea tras un inicio real. En 5D no hay transiciones, por lo que se probó simulándolas dentro de una transacción de pgTAP (CHECK y guarda levantados solo ahí).
 - **Resultados:** pgTAP 754/0; Vitest 142/0; Playwright 41/41 ×2; TypeScript, *build* y secretos sin hallazgos.
 - **Pendiente / sin acreditar:** ver `aprobaciones.md` (RF-ACC-17, activación en 5E, Q-23, autenticación real, etc.). **No implica:** merge, PR, despliegue ni inicio de 5E.
+
+## 2026-12-06 — Preparación de la integración condicionada de 5A–5D a `main`
+
+- **Corrección documental:** fila de 5B en `aprobaciones.md` alineada con su cierre («aceptado en entorno de desarrollo, con condiciones pendientes»). No se cambió ningún otro estado ni requisito. Las filas de 5C y 5D de esa tabla resumen siguen mostrando «NO INICIADA» pese a sus registros de aceptación posteriores; se dejan sin tocar a la espera de instrucción del responsable.
+- **Verificaciones externas:** sin acceso desde esta sesión a Pages, webhooks, integraciones ni protección de rama (la API lo deniega); sin reglas (*rulesets*) ni despliegues registrados. **El merge queda detenido hasta la revisión del responsable.** No implica: merge, PR, despliegue ni 5E.
