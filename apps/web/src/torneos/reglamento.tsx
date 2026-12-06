@@ -73,10 +73,12 @@ function FormReglamento({ base, torneoId, token, alPerder, recargar, alGuardar }
         <ol class="tc-orden" aria-label="Criterios activos, en orden de aplicación">
           {activos.map((c, i) => (
             <li key={c}>
-              {nombreCriterio(c)}{" "}
-              <Boton variante="contorno" disabled={i === 0} onClick={() => mover(i, -1)}>Subir<span class="tc-solo-lectores"> {nombreCriterio(c)}</span></Boton>{" "}
-              <Boton variante="contorno" disabled={i === activos.length - 1} onClick={() => mover(i, 1)}>Bajar<span class="tc-solo-lectores"> {nombreCriterio(c)}</span></Boton>{" "}
-              <Boton variante="contorno" onClick={() => setActivos((a) => a.filter((x) => x !== c))}>Quitar<span class="tc-solo-lectores"> {nombreCriterio(c)}</span></Boton>
+              <span class="tc-orden__nombre">{nombreCriterio(c)}</span>
+              <span class="tc-orden__acciones">
+                <Boton variante="contorno" disabled={i === 0} onClick={() => mover(i, -1)}>Subir<span class="tc-solo-lectores"> {nombreCriterio(c)}</span></Boton>
+                <Boton variante="contorno" disabled={i === activos.length - 1} onClick={() => mover(i, 1)}>Bajar<span class="tc-solo-lectores"> {nombreCriterio(c)}</span></Boton>
+                <Boton variante="contorno" onClick={() => setActivos((a) => a.filter((x) => x !== c))}>Quitar<span class="tc-solo-lectores"> {nombreCriterio(c)}</span></Boton>
+              </span>
             </li>
           ))}
           <li>{nombreCriterio("resolucion_manual")} <Chip>Siempre al final</Chip></li>

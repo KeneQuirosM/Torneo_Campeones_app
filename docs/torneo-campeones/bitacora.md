@@ -939,3 +939,12 @@
 - **Demostración de extremo a extremo** (`pnpm dev:validar5b`): recrea `torneo_dev`, levanta la pasarela y la vista previa locales y recorre con la interfaz real 10 pasos (dueño con segundo factor, torneo en borrador, reglamento v1 y v2, seis equipos, corrección, persistencia tras recargar y reingresar, organizador, torneo ajeno denegado, organizador sin designación). Evidencia en `docs/torneo-campeones/evidencia-5b-hito2/validacion/`.
 - **Pruebas intermitentes:** dos condiciones de carrera **en las pruebas** (no en la aplicación), corregidas esperando la señal real de la interfaz: `flujos.spec.ts:93` (se cortaba la red mientras el perfil aún cargaba) y el recorrido por teclado de `torneos5b.spec.ts` (se enfocaba el campo antes de que la navegación moviera el foco al encabezado). 25 ejecuciones completas consecutivas sin fallos.
 - **No implica:** aprobación o cierre de 5B, ni acreditación de autenticación real, accesibilidad manual (RNF-02), revocación real de sesiones o límites de frecuencia.
+
+## 2026-12-06 — Módulo 5B: aceptación del hito 2 en desarrollo y ajustes menores
+
+- **Decisión del responsable:** hito 2 de 5B **aceptado en entorno de desarrollo**, con las condiciones pendientes documentadas. No autoriza personas reales ni producción. **5B en conjunto sigue sin aprobarse ni cerrarse.**
+- **Ajustes menores:** el formulario de inscripción se limpia (nombre, abreviatura y colores predeterminados) solo tras un éxito; los controles Subir, Bajar y Quitar del reglamento se reorganizan para móvil (una fila, objetivos de 44 px, foco visible). Pruebas e2e añadidas para ambos.
+- **Pruebas:** pgTAP 497/0; Vitest 70/0; Playwright 26/26; validación funcional de 10 pasos superada; TypeScript, *build* y escáner de secretos sin hallazgos. Corregidas las dos condiciones de sincronización de Playwright (en las pruebas, no en la aplicación).
+- **Riesgos y pendientes para uso real:** autenticación, segundo factor y revocación de sesiones reales; límites de frecuencia, cabeceras y CSP; accesibilidad manual (RNF-02) y dispositivos reales; primer dueño real; RD-REG-02, Q-26, Q-20, Q-31, Q-41, D4-09, D3-10, PEND-JUR, P8, RNF-12; correcciones posteriores al calendario (5D).
+- **Prohibido:** desplegar en producción, migrar producción, datos o proveedores reales, merge a `main` y PR sin autorización expresa.
+- **No implica:** inicio de 5C a 5G.

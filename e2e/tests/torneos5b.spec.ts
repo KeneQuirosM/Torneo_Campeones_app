@@ -100,6 +100,16 @@ test.describe.serial("5B: dueño", () => {
     await page.getByRole("link", { name: "Reglamento" }).click();
     await expect(page.getByRole("heading", { name: /Reglamento vigente · versión 1/ })).toBeVisible();
     await sinViolaciones(page); await capturar(page, "05-reglamento");
+    // Móvil: Subir, Bajar y Quitar quedan en una misma fila, con objetivos táctiles de al menos 44 px y foco visible
+    const fila = await page.getByRole("list", { name: "Criterios activos, en orden de aplicación" }).getByRole("listitem").nth(1).getByRole("button").evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { y: Math.round(r.y), h: r.height, w: r.width }; }));
+    expect(new Set(fila.map((b) => b.y)).size).toBe(1);
+    expect(Math.min(...fila.map((b) => b.h))).toBeGreaterThanOrEqual(44);
+    expect(Math.min(...fila.map((b) => b.w))).toBeGreaterThanOrEqual(44);
+    await page.getByRole("button", { name: /Subir Diferencia de goles/ }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /Bajar Diferencia de goles/ })).toBeFocused();
+    expect(await page.evaluate(() => getComputedStyle(document.activeElement as Element).outlineWidth)).not.toBe("0px");
+    await capturar(page, "05b-reglamento-controles-movil");
     await page.getByRole("button", { name: /Quitar Goles a favor/ }).click();
     await page.getByRole("button", { name: /Bajar Puntos/ }).click();
     await page.getByRole("button", { name: "Guardar nueva versión" }).click();
@@ -123,9 +133,18 @@ test.describe.serial("5B: dueño", () => {
     await expect(page.getByText("Se inscribió «Pena FC».")).toBeVisible();
     await inscribir(page, "Real Alajuela", "RAL", "#C8102E", "#000000");
     await expect(page.getByText("Se inscribió «Real Alajuela».")).toBeVisible();
+    // Tras inscribir bien: se limpian nombre y abreviatura y se restablecen los colores predeterminados
+    await expect(page.getByLabel("Nombre del equipo").last()).toHaveValue("");
+    await expect(page.getByLabel("Abreviatura").last()).toHaveValue("");
+    await expect(page.getByLabel("Color principal").last()).toHaveValue("#0A2358");
+    await expect(page.getByLabel("Color secundario").last()).toHaveValue("#FFFFFF");
     await expect(page.getByTestId("cupo")).toContainText("3 de 20");
     await inscribir(page, "PEÑA fc", "XYZ", "#111111", "#EEEEEE");
     await expect(page.getByText("Ya hay un equipo con ese nombre en este torneo.")).toBeVisible();
+    // Si la operación falla NO se borra lo escrito
+    await expect(page.getByLabel("Nombre del equipo").last()).toHaveValue("PEÑA fc");
+    await expect(page.getByLabel("Abreviatura").last()).toHaveValue("XYZ");
+    await expect(page.getByLabel("Color principal").last()).toHaveValue("#111111");
     await inscribir(page, "Otro Club", "ral", "#111111", "#EEEEEE");
     await expect(page.getByText("Ya hay un equipo con esa abreviatura en este torneo.")).toBeVisible();
     await page.getByLabel("Color principal").last().fill("rojo");

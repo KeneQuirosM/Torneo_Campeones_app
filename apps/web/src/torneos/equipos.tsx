@@ -1,4 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
+
+const COLOR_1 = "#0A2358", COLOR_2 = "#FFFFFF";   // colores predeterminados del formulario de inscripción
 import type { JSX } from "preact";
 import { ErrorApi, type DatosEquipo, type Equipo, type FichaTorneo } from "@torneo/client";
 import { Aviso, Boton, Campo, Chip, EstadoVista, InsigniaEquipo } from "@torneo/ui";
@@ -84,7 +86,7 @@ interface PropsForm { titulo: string; etiquetaBoton: string; inicial?: Equipo; a
 function FormEquipo(p: PropsForm): JSX.Element {
   const i = p.inicial, sufijo = i ? i.id.slice(0, 8) : "nuevo";
   const [nombre, setNombre] = useState(i?.nombre ?? ""), [abrev, setAbrev] = useState(i?.abreviatura ?? "");
-  const [c1, setC1] = useState(i?.color_principal ?? "#0A2358"), [c2, setC2] = useState(i?.color_secundario ?? "#FFFFFF");
+  const [c1, setC1] = useState(i?.color_principal ?? COLOR_1), [c2, setC2] = useState(i?.color_secundario ?? COLOR_2);
   const [cargando, setCargando] = useState(false);
   const [err, setErr] = useState<{ nombre?: string; abrev?: string; c1?: string; c2?: string; general?: string; conflicto?: boolean; conexion?: boolean }>({});
 
@@ -99,7 +101,7 @@ function FormEquipo(p: PropsForm): JSX.Element {
     setCargando(true); setErr({});
     try {
       await p.alEnviar({ nombre: nombre.trim(), abreviatura: a, color_principal: c1.trim().toUpperCase(), color_secundario: c2.trim().toUpperCase() });
-      if (p.limpiarAlGuardar) { setNombre(""); setAbrev(""); }
+      if (p.limpiarAlGuardar) { setNombre(""); setAbrev(""); setC1(COLOR_1); setC2(COLOR_2); }   // solo tras el éxito; si falla se conservan los datos escritos
     } catch (x) {
       if (p.alPerder(x)) return;
       if (x instanceof ErrorApi && x.codigo === "sin_conexion") setErr({ conexion: true });
