@@ -256,7 +256,7 @@ CREATE FUNCTION app.operar_partido(p_intento uuid, p_torneo uuid, p_partido uuid
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE a jsonb; v_uid uuid; v_rol text; v_sid uuid; pa app.partido; pn app.partido; v_numero integer; v_huella bytea; v_prev app.operacion_partido;
         v_permitidas text[]; v_gl smallint; v_gv smallint; v_est text; v_wo text; v_motivo text; v_reg app.reglamento_version;
-        v_resp jsonb; v_accion text; v_antes jsonb; v_inicio boolean; v_estado text; v_cn text; v_datos jsonb := COALESCE(p_datos, '{}'::jsonb);
+        v_resp jsonb; v_accion text; v_antes jsonb; v_inicio boolean; v_ya_iniciado boolean; v_estado text; v_cn text; v_datos jsonb := COALESCE(p_datos, '{}'::jsonb);
 BEGIN
   IF p_operacion IS NULL OR p_operacion NOT IN ('iniciar', 'marcador', 'suspender', 'reanudar', 'finalizar', 'wo', 'revertir_wo', 'corregir') THEN
     RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
@@ -303,6 +303,7 @@ BEGIN
     v_gl := app.marcador_valido_5e(v_datos -> 'goles_local'); v_gv := app.marcador_valido_5e(v_datos -> 'goles_visitante');
     IF v_gl IS NULL OR v_gv IS NULL THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
   END IF;
+  v_ya_iniciado := EXISTS (SELECT 1 FROM app.inicio_torneo WHERE torneo_id = p_torneo);
   v_antes := jsonb_build_object('estado', pa.estado, 'goles_local', pa.goles_local, 'goles_visitante', pa.goles_visitante, 'wo_tipo', pa.wo_tipo, 'version', pa.version);
   v_est := pa.estado; v_wo := NULL;
   CASE p_operacion
@@ -356,7 +357,7 @@ BEGIN
   VALUES (p_torneo, pa.id, pn.version, p_operacion, pa.estado, pn.estado, pa.goles_local, pa.goles_visitante, pn.goles_local, pn.goles_visitante, pn.wo_tipo, v_motivo, v_uid, v_rol, p_clave);
   SELECT numero INTO v_numero FROM app.jornada WHERE id = pn.jornada_id;
   -- Inicio histórico: el disparador de la migración 015 lo registra al primer paso fuera de «programado»; aquí solo se audita.
-  v_inicio := EXISTS (SELECT 1 FROM app.inicio_torneo WHERE torneo_id = p_torneo AND partido_id = pa.id AND iniciado_en = now());
+  v_inicio := NOT v_ya_iniciado AND EXISTS (SELECT 1 FROM app.inicio_torneo WHERE torneo_id = p_torneo AND partido_id = pa.id);   -- exacto también ante inicios concurrentes
   PERFORM app.registrar_auditoria(v_accion, v_uid, v_rol, 'partido', pn.id, p_torneo, v_antes,
     jsonb_build_object('estado', pn.estado, 'goles_local', pn.goles_local, 'goles_visitante', pn.goles_visitante, 'wo_tipo', pn.wo_tipo, 'version', pn.version), v_motivo, 'api', v_sid);
   IF v_inicio THEN
