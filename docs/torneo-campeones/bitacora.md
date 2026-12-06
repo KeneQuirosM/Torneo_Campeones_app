@@ -1001,3 +1001,7 @@
 
 - **Decisión del responsable:** merge a `main` detenido hasta que confirme en GitHub Pages, webhooks, aplicaciones o integraciones de despliegue y protección de la rama `main`; esas verificaciones siguen **pendientes** y no se infieren del contenido del repositorio.
 - **Corrección documental:** filas resumen de 5C y 5D en `aprobaciones.md` alineadas con sus registros de aceptación («aceptado en entorno de desarrollo, con condiciones pendientes»). Sin cambios en decisiones, pruebas ni requisitos. **No implica:** merge, PR, despliegue ni 5E.
+
+## 2026-12-06 — Integración de 5A–5D en `main`
+
+- *Fast-forward* de `main` a `b3134c2e1fe4388bee7fe886024ccbe426f11c47` (historia íntegra, `prototipo/` incluido), con pruebas verdes: pgTAP 754/0, Vitest 142/0, Playwright 41/41 ×2, secretos y migraciones 001–015 sin hallazgos. Configuraciones externas confirmadas por el responsable. **Sin despliegue**, sin migraciones en bases reales, sin 5E. La aplicación sigue solo en desarrollo.
