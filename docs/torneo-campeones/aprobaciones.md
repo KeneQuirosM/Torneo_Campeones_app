@@ -1424,3 +1424,12 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **No implica:** aprobación o cierre de 5B; despliegue; seguridad de producción, autenticación real ni revocación de sesiones demostradas; cumplimiento de RNF-02; inicio de 5C a 5G; resolución de Q-26, Q-20, Q-31, Q-41, RD-REG-02, D3-10, PEND-JUR, P8 ni RNF-12.
 - **Integridad (SHA-256).** `04-diseno-tecnico.md`: `c8ab848f825626687de2b333e58fa21809d2121244f4ad4efcebd04b4be81c4e`.
 - **Versionado.** Pendiente: sin commit ni push hasta la revisión del primer hito; requiere autorización específica.
+
+## Registro del segundo hito de 5B (2026-12-06)
+
+> Registro documental. **5B sigue en desarrollo, sin aprobación ni cierre.** No altera requisitos aprobados.
+
+- **Autorización.** «AUTORIZACIÓN DE IMPLEMENTACIÓN FUNCIONAL DEL HITO 2 DE 5B»: bloques A (funciones públicas), B (pasarela) y C (interfaz); commits y push solo a `origin/claude/fase-5b-torneos-inscripciones`. **Sin** merge a `main`, PR ni despliegue.
+- **Implementado.** Ver `04-diseno-tecnico.md` §18 («Segundo hito»).
+- **No implica:** aprobación o cierre de 5B; autenticación real, revocación real de sesiones, límites de frecuencia ni accesibilidad manual acreditadas; RNF-02, D3-10, Q-20, PEND-JUR, P8 o RNF-12 resueltos; inicio de 5C a 5G.
+- **Integridad (SHA-256).** `04-diseno-tecnico.md`: `aca2199382634ced55a5765cd43a6b07fab295bcfb80e2850c1c166d70ef0aea`.

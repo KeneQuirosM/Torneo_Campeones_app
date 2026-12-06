@@ -925,3 +925,11 @@
 - **Estado:** sin commit ni push hasta la revisión del primer hito.
 - **No implica:** aprobación o cierre de 5B, despliegue, seguridad real demostrada ni RNF-02 cumplido; no inicia 5C a 5G.
 - **Correcciones de la revisión del hito 1 (2026-12-06):** guardas centinela con código interno propio `TC501` (ya no `TC403`; sin evento de seguridad); restricciones de estado/tipo con nombre estable y mecanismo de ampliación documentado (solo `borrador` en 5B); pruebas de concurrencia sincronizadas con `pg_blocking_pids` (sin esperas fijas; límite de 10 s solo como salvaguarda); verificación de migraciones desde base limpia. Sin commit ni push.
+
+## 2026-12-06 — Módulo 5B: segundo hito (funciones públicas, pasarela e interfaz)
+
+- **Autorización:** implementación funcional del hito 2 (bloques A, B y C), con commits y push solo a la rama de 5B; sin merge, PR ni despliegue.
+- **Implementado:** migración `010` con 14 funciones públicas; rutas `POST /rpc/<operacion>` con esquemas cerrados y mapeo `TC409`→409, `TC501`→500 controlado; interfaz de torneos, reglamento, equipos y organizadores; datos de demostración (`pnpm dev:demo5b`).
+- **Pruebas:** pgTAP 497/0; Vitest 70/0; Playwright 26/26 (axe-core y teclado); TypeScript, *build* y escáner de secretos sin hallazgos.
+- **Pendiente / no acreditado:** autenticación real, revocación real de sesiones, límites de frecuencia, accesibilidad manual (RNF-02), RD-REG-02, Q-26/Q-20/Q-31/Q-41, correcciones posteriores al calendario (5D), D4-09 y las 8 condiciones de 5A.
+- **No implica:** aprobación o cierre de 5B; no inicia 5C a 5G.
