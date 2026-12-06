@@ -8,6 +8,7 @@ import { BaseDatos } from "./db.ts";
 import { AUDIENCIA, EMISOR, TokenInvalido, firmar, verificar, type Reclamos } from "./jwt.ts";
 import { base32, generarSecreto, verificarCodigo } from "./totp.ts";
 import { EntradaInvalida, OPERACIONES_5B, sqlOperacion, validar } from "./rutas5b.ts";
+import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
 
@@ -57,6 +58,9 @@ const texto = (v: unknown, max: number): string => {
   if (typeof v !== "string" || v.length === 0 || v.length > max) throw new ErrorHttp(422, "entrada_invalida");
   return v;
 };
+
+/** Traduce una denegación devuelta como valor por la base a su estado HTTP (la autorización siempre la decide la base). */
+const estadoDenegacion = (r: Record<string, unknown>): number => (r["codigo"] === "operacion_rechazada" ? 409 : 403);
 
 export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Promise<Pasarela> {
   const bd = new BaseDatos(cfg);
@@ -193,6 +197,64 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
       // Los argumentos NO se leen, validan ni registran: el autorregistro siempre se rechaza.
       const a = await bd.conIdentidad(null, async (c) => (await c.query<{ a: { rechazado: boolean; codigo: string } }>("SELECT app.registrar_cuenta($1, $2) AS a", ["", ""])).rows[0]?.a);
       throw new ErrorHttp(403, a?.codigo ?? "registro_no_permitido");
+    }
+
+    // ===== 5C · invitaciones simuladas (sin correo ni proveedor). El token se genera aquí, se devuelve UNA vez y solo su hash llega a la base. =====
+    if (ruta === "/rpc/invitar") {
+      const r = await autenticar(req);
+      let a: unknown[];
+      try { a = validar(ESQUEMA_INVITAR, cuerpo); } catch (e) { if (e instanceof EntradaInvalida) throw new ErrorHttp(422, "entrada_invalida"); throw e; }
+      const token = generarToken();
+      const [correo, rol, torneo, inscripcion, motivo] = a;
+      const resultado = await bd.conIdentidad(r, async (c) =>
+        (await c.query<{ r: Record<string, unknown> }>("SELECT app.invitar($1, $2, $3, $4, $5, $6) AS r", [hashToken(token), correo, rol, torneo, inscripcion, motivo])).rows[0]?.r);
+      if (!resultado) throw new ErrorHttp(500, "error_interno");
+      if (resultado["ok"] === false) throw new ErrorHttp(estadoDenegacion(resultado), String(resultado["codigo"] ?? "acceso_denegado"), { motivo: resultado["motivo"] ?? null });
+      res.statusCode = 201;
+      res.end(JSON.stringify({ ...resultado, enlace_simulado: `#/invitacion/${token}`, aviso: "Invitación SIMULADA de desarrollo: el enlace se muestra una sola vez y no demuestra la identidad del destinatario." }));
+      return;
+    }
+    if (ruta === "/rpc/aceptar_invitacion") {
+      const r = await autenticar(req);
+      const token = cuerpo["token"];
+      if (Object.keys(cuerpo).length !== 1 || typeof token !== "string" || !TOKEN_FORMATO.test(token)) throw new ErrorHttp(422, "entrada_invalida");
+      const resultado = await bd.conIdentidad(r, async (c) => (await c.query<{ r: Record<string, unknown> }>("SELECT app.aceptar_invitacion($1) AS r", [hashToken(token)])).rows[0]?.r);
+      if (!resultado) throw new ErrorHttp(500, "error_interno");
+      if (resultado["ok"] === false) throw new ErrorHttp(estadoDenegacion(resultado), String(resultado["codigo"] ?? "acceso_denegado"), { motivo: resultado["motivo"] ?? null });
+      res.statusCode = 200; res.end(JSON.stringify(resultado)); return;
+    }
+    if (ruta === "/dev-auth/invitaciones/canjear") {
+      // Cuenta NUEVA: única vía de alta (RF-ACC-01). Canje y credencial en UNA transacción; si la contraseña es inválida, la invitación sigue pendiente.
+      const token = cuerpo["token"], contrasena = cuerpo["contrasena"];
+      if (Object.keys(cuerpo).length !== 2 || typeof token !== "string" || !TOKEN_FORMATO.test(token)
+          || typeof contrasena !== "string" || contrasena.length < 12 || contrasena.length > 128) throw new ErrorHttp(422, "entrada_invalida");
+      const c = await bd.pool.connect();
+      try {
+        await c.query("BEGIN");
+        const rr = (await c.query<{ r: Record<string, unknown> }>("SELECT app.canjear_invitacion_nueva($1) AS r", [hashToken(token)])).rows[0]?.r;
+        if (!rr) throw new ErrorHttp(500, "error_interno");
+        if (rr["ok"] === false) {
+          await c.query("COMMIT");   // el evento de rechazo debe persistir
+          throw new ErrorHttp(estadoDenegacion(rr), String(rr["codigo"] ?? "invitacion_rechazada"), { motivo: rr["motivo"] ?? null });
+        }
+        await c.query("SELECT dev.crear_credencial($1, $2)", [rr["usuario_id"], contrasena]);
+        await c.query("COMMIT");
+        res.statusCode = 201; res.end(JSON.stringify({ ok: true, acceso: rr["acceso"] })); return;
+      } catch (e) {
+        await c.query("ROLLBACK").catch(() => undefined);   // inofensivo si ya se confirmó
+        throw e;
+      } finally { c.release(); }
+    }
+    const op5c = ruta.startsWith("/rpc/") && Object.hasOwn(OPERACIONES_5C, ruta.slice(5)) ? OPERACIONES_5C[ruta.slice(5)] : undefined;
+    if (op5c) {
+      const r = await autenticar(req);
+      let args: unknown[];
+      try { args = validar(op5c.esquema, cuerpo); } catch (e) { if (e instanceof EntradaInvalida) throw new ErrorHttp(422, "entrada_invalida"); throw e; }
+      const sql = sqlOperacion(op5c);
+      const resultado = await bd.conIdentidad(r, async (c) => (await c.query<{ r: Record<string, unknown> }>(sql, args)).rows[0]?.r);
+      if (!resultado) throw new ErrorHttp(500, "error_interno");
+      if (resultado["ok"] === false) throw new ErrorHttp(estadoDenegacion(resultado), String(resultado["codigo"] ?? "acceso_denegado"), { motivo: resultado["motivo"] ?? null });
+      res.statusCode = 200; res.end(JSON.stringify(resultado)); return;
     }
 
     // Operaciones de 5B: esquema cerrado, identidad solo de los reclamos, autorización siempre en la base.

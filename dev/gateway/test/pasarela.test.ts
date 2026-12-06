@@ -297,7 +297,8 @@ describe("eventos mínimos de seguridad", () => {
     for (const t of ["autenticacion.exitosa", "autenticacion.fallida", "autenticacion.bloqueada", "mfa.enrolado", "mfa.verificado", "mfa.fallido", "sesion.cerrada", "sesion.rechazada", "acceso.denegado", "registro.rechazado"]) {
       expect(tipos, `evento ${t}`).toContain(t);
     }
-    expect(tipos.some((t) => t.startsWith("escalada") || t.startsWith("invitacion"))).toBe(false);
+    // 5C activa «escalada.denegada» e «invitacion.rechazada»; cualquier otro tipo debe seguir en el catálogo (la pasarela no emite tipos inexistentes).
+    expect(tipos.every((t) => !t.startsWith("invitacion") || t === "invitacion.rechazada")).toBe(true);
     const filas = await sql<{ detalle: Record<string, string>; texto: string }>("SELECT detalle, detalle::text || coalesce(sid::text, '') AS texto FROM app.evento_seguridad");
     expect(filas.length).toBeGreaterThan(20);
     for (const f of filas) for (const k of Object.keys(f.detalle)) expect(["motivo", "metodo", "origen", "codigo_error"]).toContain(k);

@@ -118,7 +118,7 @@ describe("concurrencia de las restricciones de 5B", () => {
   it("asignación de organizador: dos altas simultáneas idénticas → una sola activa", async () => {
     const t = await crearTorneo();
     const a = await nueva(), b = await nueva();
-    const sql = "INSERT INTO app.asignacion_organizador (torneo_id, usuario_id, origen, asignado_por, motivo_alta) VALUES ($1, $2, 'dueno', $3, 'designación')";
+    const sql = "INSERT INTO app.rol_torneo (torneo_id, usuario_id, rol, origen, asignado_por, motivo_alta) VALUES ($1, $2, 'organizador', 'dueno', $3, 'designación')";
     await a.query("BEGIN"); await b.query("BEGIN");
     await a.query(sql, [t, ORG, DUENO]);
     const pb = b.query(sql, [t, ORG, DUENO]);
@@ -126,7 +126,7 @@ describe("concurrencia de las restricciones de 5B", () => {
     await a.query("COMMIT");
     await expect(pb).rejects.toSatisfy((e) => codigo(e) === "23505");
     await b.query("ROLLBACK");
-    expect((await admin.query("SELECT count(*)::int AS n FROM app.asignacion_organizador WHERE torneo_id = $1 AND estado = 'activa'", [t])).rows[0].n).toBe(1);
+    expect((await admin.query("SELECT count(*)::int AS n FROM app.rol_torneo WHERE torneo_id = $1 AND estado = 'activa'", [t])).rows[0].n).toBe(1);
   });
 
   it("alta en curso y revocación del rol global: la revocación espera a que la alta cierre", async () => {
@@ -134,7 +134,7 @@ describe("concurrencia de las restricciones de 5B", () => {
     const lector = await nueva(), revocador = await nueva();
     // El alta toma FOR SHARE sobre el rol; una revocación concurrente debe esperar a que el alta cierre (y viceversa).
     await lector.query("BEGIN");
-    await lector.query("INSERT INTO app.asignacion_organizador (torneo_id, usuario_id, origen, asignado_por, motivo_alta) VALUES ($1, $2, 'dueno', $3, 'designación')", [t, ORG, DUENO]);
+    await lector.query("INSERT INTO app.rol_torneo (torneo_id, usuario_id, rol, origen, asignado_por, motivo_alta) VALUES ($1, $2, 'organizador', 'dueno', $3, 'designación')", [t, ORG, DUENO]);
     await revocador.query("BEGIN");
     const pr = revocador.query("UPDATE app.rol_usuario SET estado = 'revocado' WHERE usuario_id = $1 AND rol = 'organizador'", [ORG]);
     expect(await bloqueada(revocador, pr)).toBe(true);                  // la revocación espera al alta en curso
@@ -150,14 +150,15 @@ describe("concurrencia de las restricciones de 5B", () => {
       await revocador.query("BEGIN");
       await revocador.query("UPDATE app.rol_usuario SET estado = 'revocado' WHERE usuario_id = $1 AND rol = 'organizador'", [ORG]);
       await alta.query("BEGIN");
-      const pa = alta.query("INSERT INTO app.asignacion_organizador (torneo_id, usuario_id, origen, asignado_por, motivo_alta) VALUES ($1, $2, 'dueno', $3, 'designación')", [t, ORG, DUENO]);
+      const pa = alta.query("INSERT INTO app.rol_torneo (torneo_id, usuario_id, rol, origen, asignado_por, motivo_alta) VALUES ($1, $2, 'organizador', 'dueno', $3, 'designación')", [t, ORG, DUENO]);
       expect(await bloqueada(alta, pa)).toBe(true);
       await revocador.query("COMMIT");
       await expect(pa).rejects.toMatchObject({ code: "TC403", message: "destino_sin_rol_organizador" });
       await alta.query("ROLLBACK");
-      expect((await admin.query("SELECT count(*)::int AS n FROM app.asignacion_organizador WHERE torneo_id = $1", [t])).rows[0].n).toBe(0);
+      expect((await admin.query("SELECT count(*)::int AS n FROM app.rol_torneo WHERE torneo_id = $1", [t])).rows[0].n).toBe(0);
     } finally {
-      await admin.query("UPDATE app.rol_usuario SET estado = 'vigente' WHERE usuario_id = $1 AND rol = 'organizador'", [ORG]);   // deja la base de pruebas como estaba
+      // 5C: una revocación es definitiva (registro solo anexado). Se restablece la base de pruebas con una concesión NUEVA, nunca reabriendo la fila.
+      await admin.query("INSERT INTO app.rol_usuario (usuario_id, rol) SELECT $1, 'organizador' WHERE NOT EXISTS (SELECT 1 FROM app.rol_usuario WHERE usuario_id = $1 AND rol = 'organizador' AND estado = 'vigente')", [ORG]);
     }
   });
 
@@ -268,6 +269,6 @@ describe("concurrencia de las funciones públicas de 5B", () => {
     await a.query("COMMIT");
     await expect(pb).rejects.toMatchObject({ code: "TC409", message: "asignacion_duplicada" });
     await b.query("ROLLBACK");
-    expect((await admin.query("SELECT count(*)::int AS n FROM app.asignacion_organizador WHERE torneo_id = $1 AND estado = 'activa'", [t])).rows[0].n).toBe(1);
+    expect((await admin.query("SELECT count(*)::int AS n FROM app.rol_torneo WHERE torneo_id = $1 AND estado = 'activa'", [t])).rows[0].n).toBe(1);
   });
 });
