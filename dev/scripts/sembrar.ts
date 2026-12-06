@@ -17,6 +17,7 @@ const PLAN: Plan[] = [
   // 5B: identidades propias para que las pruebas de la pasarela y los flujos e2e no compartan códigos TOTP (anti-repetición).
   { clave: "dueno_5b", rol: "dueno", mfa: true },
   { clave: "dueno_e2e", rol: "dueno", mfa: true },
+  { clave: "dueno_estados_e2e", rol: "dueno", mfa: true },
   { clave: "organizador_5b", rol: "organizador", mfa: true },
   { clave: "organizador2_5b", rol: "organizador", mfa: true },
   { clave: "organizador_e2e", rol: "organizador", mfa: true },
