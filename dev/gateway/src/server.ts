@@ -7,6 +7,7 @@ import { cargarConfig, type ConfigPasarela } from "./config.ts";
 import { BaseDatos } from "./db.ts";
 import { AUDIENCIA, EMISOR, TokenInvalido, firmar, verificar, type Reclamos } from "./jwt.ts";
 import { base32, generarSecreto, verificarCodigo } from "./totp.ts";
+import { EntradaInvalida, OPERACIONES_5B, sqlOperacion, validar } from "./rutas5b.ts";
 
 const MAX_CUERPO = 4096;
 
@@ -193,6 +194,21 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
       const a = await bd.conIdentidad(null, async (c) => (await c.query<{ a: { rechazado: boolean; codigo: string } }>("SELECT app.registrar_cuenta($1, $2) AS a", ["", ""])).rows[0]?.a);
       throw new ErrorHttp(403, a?.codigo ?? "registro_no_permitido");
     }
+
+    // Operaciones de 5B: esquema cerrado, identidad solo de los reclamos, autorización siempre en la base.
+    const op5b = ruta.startsWith("/rpc/") && Object.hasOwn(OPERACIONES_5B, ruta.slice(5)) ? OPERACIONES_5B[ruta.slice(5)] : undefined;
+    if (op5b) {
+      const r = await autenticar(req);
+      let args: unknown[];
+      try { args = validar(op5b.esquema, cuerpo); } catch (e) { if (e instanceof EntradaInvalida) throw new ErrorHttp(422, "entrada_invalida"); throw e; }
+      const sql = sqlOperacion(op5b);
+      const resultado = await bd.conIdentidad(r, async (c) => (await c.query<{ r: Record<string, unknown> }>(sql, args)).rows[0]?.r);
+      if (!resultado) throw new ErrorHttp(500, "error_interno");
+      // Denegación (valor, no excepción: el evento de seguridad ya quedó guardado): motivo genérico, sin detalle del torneo.
+      if (resultado["ok"] === false) throw new ErrorHttp(403, String(resultado["codigo"] ?? "acceso_denegado"), { motivo: resultado["motivo"] ?? null });
+      res.statusCode = ruta === "/rpc/crear_torneo" && (resultado["meta"] as { reutilizada?: boolean } | undefined)?.reutilizada === false ? 201 : 200;
+      res.end(JSON.stringify(resultado)); return;
+    }
     throw new ErrorHttp(404, "no_encontrado");
   };
 
@@ -206,7 +222,9 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
         const code = (e as { code?: string }).code, msg = (e as Error).message;
         if (code === "TC401") { estado = 401; cuerpo = { codigo: msg }; }
         else if (code === "TC403") { estado = 403; cuerpo = { codigo: msg }; }
+        else if (code === "TC409") { estado = 409; cuerpo = { codigo: msg }; }   // conflicto: códigos propios de la base, sin detalle SQL
         else if (code === "TC422") { estado = 422; cuerpo = { codigo: "entrada_invalida" }; }
+        // TC501 (dependencia contractual pendiente) y cualquier otro error: 500 genérico, sin revelar información de la base.
       }
       if (!res.headersSent) { res.statusCode = estado; res.end(JSON.stringify(cuerpo)); }
     }).finally(() => { if (process.env["GATEWAY_LOG"] === "1") console.log(`${req.method} ${(req.url ?? "").split("?")[0]} ${res.statusCode}`); });

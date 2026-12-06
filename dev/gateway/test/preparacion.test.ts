@@ -1,5 +1,6 @@
 // Pruebas de la preparación local repetible (base torneo_test_prep, solo datos sintéticos).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import pg from "pg";
 import { cargarOCrearEnv } from "../../scripts/comun.ts";
 import { adminClient, aplicarMigraciones, asegurarBase, recrearBase } from "../../scripts/preparar-entorno.ts";
@@ -22,7 +23,8 @@ afterAll(async () => {
 
 describe("preparación repetible con eventos de seguridad", () => {
   it("la semilla se puede ejecutar varias veces, con eventos de por medio, sin borrar usuarios ni eventos", async () => {
-    await sembrar(env, BASE);
+    const rutaFx = await sembrar(env, BASE);
+    const nUsuarios = Object.keys((JSON.parse(readFileSync(rutaFx, "utf8")) as { usuarios: object }).usuarios).length;
     const id = (await consulta("SELECT id FROM app.usuario ORDER BY correo LIMIT 1")).rows[0].id as string;
     await consulta(`SELECT app.registrar_evento('acceso.denegado', '${id}', NULL, 'denegado', '{"motivo":"sin_rol_administrativo"}')`);
     const antes = (await consulta("SELECT count(*)::int AS n FROM app.evento_seguridad")).rows[0].n as number;
@@ -30,7 +32,7 @@ describe("preparación repetible con eventos de seguridad", () => {
     await sembrar(env, BASE);
     await sembrar(env, BASE);
     expect((await consulta("SELECT count(*)::int AS n FROM app.evento_seguridad")).rows[0].n).toBe(1);
-    expect((await consulta("SELECT count(*)::int AS n FROM app.usuario")).rows[0].n).toBe(10);
+    expect((await consulta("SELECT count(*)::int AS n FROM app.usuario")).rows[0].n).toBe(nUsuarios);
     expect((await consulta(`SELECT count(*)::int AS n FROM app.usuario WHERE id = '${id}'`)).rows[0].n).toBe(1);
   });
 

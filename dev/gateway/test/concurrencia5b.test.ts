@@ -190,3 +190,84 @@ describe("concurrencia de las restricciones de 5B", () => {
     expect((await admin.query("SELECT count(*)::int AS n FROM app.torneo WHERE id = $1", [id])).rows[0].n).toBe(1);
   });
 });
+
+// ===== Concurrencia a través de las FUNCIONES PÚBLICAS (rol authenticated, reclamos con sesión real de la base) =====
+describe("concurrencia de las funciones públicas de 5B", () => {
+  const sesion = async (): Promise<string> => {
+    const sid = randomUUID();
+    await admin.query("INSERT INTO dev.sesion (sid, usuario_id, expira_en, aal) VALUES ($1, $2, now() + interval '1 hour', 'aal2')", [sid, DUENO]);
+    return sid;
+  };
+  const comoDueno = async (sid: string): Promise<pg.Client> => {
+    const c = await nueva();
+    const ahora = Math.floor(Date.now() / 1000);
+    const claims = { iss: "torneo-dev-emisor", aud: "torneo-app", sub: DUENO, sid, aal: "aal2", amr: [{ method: "password", timestamp: ahora - 30 }, { method: "totp", timestamp: ahora - 5 }] };
+    await c.query("BEGIN");
+    await c.query("SELECT set_config('app.claims', $1, true)", [JSON.stringify(claims)]);
+    await c.query("SET LOCAL ROLE authenticated");
+    return c;
+  };
+
+  it("reintentos simultáneos con la misma clave: uno crea, el otro espera y recibe la misma respuesta (un solo torneo)", async () => {
+    const sid = await sesion();
+    const clave = randomUUID(), nom = `Idempotente ${clave.slice(0, 8)}`;
+    const a = await comoDueno(sid), b = await comoDueno(sid);
+    const llamada = "SELECT app.crear_torneo($1, $2, '2026', NULL, 1) AS r";
+    const ra = await a.query(llamada, [clave, nom]);
+    const pb = b.query(llamada, [clave, nom]);
+    expect(await bloqueada(b, pb)).toBe(true);
+    await a.query("COMMIT");
+    const rb = await pb; await b.query("COMMIT");
+    expect(ra.rows[0].r.meta.reutilizada).toBe(false);
+    expect(rb.rows[0].r.meta.reutilizada).toBe(true);
+    expect(rb.rows[0].r.resultado).toEqual(ra.rows[0].r.resultado);
+    expect((await admin.query("SELECT count(*)::int AS n FROM app.torneo WHERE nombre = $1", [nom])).rows[0].n).toBe(1);
+  });
+
+  it("dos inscripciones simultáneas con un solo cupo libre: la segunda recibe TC409 cupo_equipos_agotado", async () => {
+    await admin.query("UPDATE app.parametro_plataforma SET valor_entero = 2 WHERE clave = 'max_equipos_por_torneo'");
+    try {
+      const t = await crearTorneo();
+      await inscribir(admin, t, "Existente", "EXI");
+      const sid = await sesion();
+      const a = await comoDueno(sid), b = await comoDueno(sid);
+      const sql = "SELECT app.inscribir_equipo($1, $2, $3, '#0A2358', '#FFFFFF') AS r";
+      await a.query(sql, [t, "Equipo A", "EQA"]);
+      const pb = b.query(sql, [t, "Equipo B", "EQB"]);
+      expect(await bloqueada(b, pb)).toBe(true);
+      await a.query("COMMIT");
+      await expect(pb).rejects.toMatchObject({ code: "TC409", message: "cupo_equipos_agotado" });
+      await b.query("ROLLBACK");
+      expect((await admin.query("SELECT count(*)::int AS n FROM app.inscripcion WHERE torneo_id = $1", [t])).rows[0].n).toBe(2);
+    } finally { await admin.query("UPDATE app.parametro_plataforma SET valor_entero = 20 WHERE clave = 'max_equipos_por_torneo'"); }
+  });
+
+  it("dos ediciones del reglamento con la misma versión base: una gana y la otra recibe TC409 version_desactualizada", async () => {
+    const t = await crearTorneo();
+    const sid = await sesion();
+    const a = await comoDueno(sid), b = await comoDueno(sid);
+    const sql = "SELECT app.crear_version_reglamento($1, 1, ARRAY['puntos','resolucion_manual'], true, 3, 0, $2) AS r";
+    await a.query(sql, [t, "cambio A"]);
+    const pb = b.query(sql, [t, "cambio B"]);
+    expect(await bloqueada(b, pb)).toBe(true);
+    await a.query("COMMIT");
+    await expect(pb).rejects.toMatchObject({ code: "TC409", message: "version_desactualizada" });
+    await b.query("ROLLBACK");
+    const r = await admin.query("SELECT version, vigente FROM app.reglamento_version WHERE torneo_id = $1 ORDER BY version", [t]);
+    expect(r.rows).toEqual([{ version: 1, vigente: false }, { version: 2, vigente: true }]);
+  });
+
+  it("dos asignaciones simultáneas del mismo organizador: una sola queda activa (TC409 asignacion_duplicada)", async () => {
+    const t = await crearTorneo();
+    const sid = await sesion();
+    const a = await comoDueno(sid), b = await comoDueno(sid);
+    const sql = "SELECT app.asignar_organizador($1, $2, 'Apoyo') AS r";
+    await a.query(sql, [t, ORG]);
+    const pb = b.query(sql, [t, ORG]);
+    expect(await bloqueada(b, pb)).toBe(true);
+    await a.query("COMMIT");
+    await expect(pb).rejects.toMatchObject({ code: "TC409", message: "asignacion_duplicada" });
+    await b.query("ROLLBACK");
+    expect((await admin.query("SELECT count(*)::int AS n FROM app.asignacion_organizador WHERE torneo_id = $1 AND estado = 'activa'", [t])).rows[0].n).toBe(1);
+  });
+});
