@@ -160,7 +160,7 @@ CREATE TEMP TABLE tmp_ev1 AS SELECT count(*) AS c FROM app.evento_seguridad;
 SELECT pg_temp.calendario_minimo(current_setting('t.t')::uuid, '00000000-0000-4000-8000-0000000000a1');
 SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1');
 SET LOCAL ROLE authenticated;
-SELECT throws_ok($$SELECT app.crear_version_reglamento(current_setting('t.t')::uuid, 2, ARRAY['puntos','resolucion_manual'], true, 3, 0, 'bloqueado')$$, 'TC501', 'contrato_pendiente', 'RD-REG-02 por confirmar: con calendario vigente el reglamento falla cerrado con TC501');
+SELECT is(app.crear_version_reglamento(current_setting('t.t')::uuid, 2, ARRAY['puntos','resolucion_manual'], true, 3, 0, 'con calendario')->>'ok', 'true', 'RD-REG-02: con calendario generado y todos los partidos programados el reglamento sigue siendo editable (matriz 11)');
 SELECT throws_ok($$SELECT app.corregir_equipo(current_setting('t.e')::uuid, 2, 'Peña FC', 'PFC', '#0A2358', '#FFD700')$$, 'TC409', 'inscripcion_bloqueada_por_calendario', 'con calendario vigente la corrección se bloquea');
 RESET ROLE;
 SELECT is((SELECT count(*) FROM app.evento_seguridad), (SELECT c FROM tmp_ev1), 'ni TC501 ni el bloqueo por calendario generan eventos de seguridad');

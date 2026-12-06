@@ -117,7 +117,7 @@ SELECT ok(NOT app.torneo_iniciado('00000000-0000-4000-8000-000000000001'), 'sin 
 SELECT ok(NOT app.calendario_generado('00000000-0000-4000-8000-000000000001'), 'sin calendario vigente: calendario_generado devuelve falso');
 SELECT is((SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('torneo_iniciado','calendario_generado') AND prosrc ~* 'app\.torneo\M'), 0, 'las guardas no consultan el estado del torneo (5D: tampoco su ciclo de vida)');
 SELECT is((SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname IN ('torneo_iniciado','calendario_generado') AND prosrc ~ 'TC403'), 0, 'las guardas no usan TC403 (denegación de autorización)');
-SELECT ok((SELECT prosrc ~ 'TC501' FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname = 'torneo_iniciado'), 'torneo_iniciado conserva el fallo cerrado TC501 (RD-REG-02 por confirmar); su comportamiento con calendario se prueba en 07 y 12');
+SELECT ok((SELECT prosrc ~ 'p\.estado <> ''programado''' AND prosrc !~ 'TC501' FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND proname = 'torneo_iniciado'), 'torneo_iniciado aplica RD-REG-02 literal: solo un partido fuera de «programado» inicia el torneo (provisional hasta confirmar)');
 
 -- ===== Roles de API no pueden ejecutar las funciones internas =====
 SET LOCAL ROLE authenticated;

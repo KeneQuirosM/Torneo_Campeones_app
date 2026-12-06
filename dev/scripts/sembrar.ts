@@ -21,6 +21,8 @@ const PLAN: Plan[] = [
   { clave: "organizador_5b", rol: "organizador", mfa: true },
   { clave: "organizador2_5b", rol: "organizador", mfa: true },
   { clave: "organizador_e2e", rol: "organizador", mfa: true },
+  // Identidad que NINGUNA prueba asigna a un torneo: permite comprobar el estado vacío sin depender de los datos de otros archivos.
+  { clave: "organizador_vacio_e2e", rol: "organizador", mfa: true },
   { clave: "organizador2_e2e", rol: "organizador", mfa: true },
   // 5C: identidades propias (pasarela, e2e y demostración) para no compartir códigos TOTP (anti-repetición).
   { clave: "dueno_5c", rol: "dueno", mfa: true },

@@ -134,7 +134,7 @@ SELECT ok(EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'app.partido'::re
 
 -- ===== RD-REG-02: guardas =====
 SELECT is(app.calendario_generado('00000000-0000-4000-8000-0000000000e1'), true, 'calendario_generado: verdadero con calendario vigente');
-SELECT throws_ok($$SELECT app.torneo_iniciado('00000000-0000-4000-8000-0000000000e1')$$, 'TC501', 'contrato_pendiente', 'torneo_iniciado: falla cerrado con calendario y todos programados (RD-REG-02 abierta)');
+SELECT is(app.torneo_iniciado('00000000-0000-4000-8000-0000000000e1'), false, 'torneo_iniciado: falso con calendario generado, jornadas publicadas y todos los partidos programados (calendario generado ≠ publicado ≠ iniciado)');
 SELECT is(app.torneo_iniciado('00000000-0000-4000-8000-0000000000e2'), false, 'torneo_iniciado: falso sin calendario');
 
 -- ===== Ajustes manuales =====

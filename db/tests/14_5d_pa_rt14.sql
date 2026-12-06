@@ -278,5 +278,11 @@ ROLLBACK TO SAVEPOINT unidad2;
 SELECT ok(EXISTS (SELECT 1 FROM app.intento_operacion WHERE id = current_setting('t.r1')::uuid), 'tras revertir la unidad 2, el intento sigue registrado');
 SELECT is((SELECT count(*)::int FROM app.resultado_intento WHERE intento_id = current_setting('t.r1')::uuid), 0, 'y no hay resultado de ejecución (nada se confirmó)');
 
+-- ===== Observación de revisión (RT-14 contra Q-44/Q-45): ámbito por torneo, dueño incluido, persistencia histórica =====
+SELECT is(app.equipos_en_conflicto_rt14('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000a3'), ARRAY[]::uuid[], 'RT-14 es por torneo: ser delegado en Liga A no genera conflicto en Liga B');
+SELECT is(app.equipos_en_conflicto_rt14('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1'), ARRAY['00000000-0000-4000-8000-0000000000f2']::uuid[], 'el dueño que es delegado también queda restringido sobre su equipo (Q-44: sin exención del dueño)');
+SELECT is(app.equipos_en_conflicto_rt14('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a8'), ARRAY['00000000-0000-4000-8000-0000000000f4']::uuid[], 'el conflicto persiste tras perder el rol de delegado (Q-45 C: vigentes y revocadas)');
+SELECT is(app.equipos_en_conflicto_rt14('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a2'), ARRAY[]::uuid[], 'sin rol de delegado no hay conflicto');
+
 SELECT * FROM finish();
 ROLLBACK;

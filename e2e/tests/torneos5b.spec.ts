@@ -42,11 +42,19 @@ test.describe.serial("5B: dueño", () => {
   test.beforeAll(async ({ browser }) => { ctx = await nuevoContexto(browser); page = await ctx.newPage(); });
   test.afterAll(async () => { await ctx.close(); });
 
-  test("lista vacía, validación del formulario y creación de un torneo en borrador", async () => {
+  test("lista vacía: una persona sin torneos asignados ve el estado vacío (independiente de los datos de otros archivos)", async ({ browser }) => {
+    const c = await nuevoContexto(browser), p = await c.newPage();
+    try {
+      await entrar(p, "organizador_vacio_e2e");
+      await aTorneos(p);
+      await expect(p.getByText("Todavía no hay torneos")).toBeVisible();
+      await sinViolaciones(p); await capturar(p, "01-listado-vacio");
+    } finally { await c.close(); }
+  });
+
+  test("validación del formulario y creación de un torneo en borrador", async () => {
     await entrar(page, "dueno_e2e");
     await aTorneos(page);
-    await expect(page.getByText("Todavía no hay torneos")).toBeVisible();
-    await sinViolaciones(page); await capturar(page, "01-listado-vacio");
     await page.getByRole("button", { name: "Crear torneo" }).click();
     await expect(page.getByRole("heading", { name: "Nuevo torneo" })).toBeVisible();
     await page.getByRole("button", { name: "Crear torneo" }).click();

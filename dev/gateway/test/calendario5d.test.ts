@@ -238,6 +238,16 @@ describe("RT-14 con P-A (organizador que además es delegado)", () => {
     expect(asig.estado).toBe(403);
     expect((await resultadosIntento(a.id)).filter((z) => z.resultado === null)).toHaveLength(0);   // ningún intento huérfano
   });
+  it("P-A bajo concurrencia: N rechazos RT-14 simultáneos dejan N intentos «denegada» y N auditorías; sin cambios y sin huérfanos", async () => {
+    const a = await armar(4, 1, { delegadoDe: 1 });
+    const N = 6;
+    const rs = await Promise.all(Array.from({ length: N }, (_, k) => rpc("confirmar_calendario", org2, { torneo_id: a.id, modo: "sorteo", semilla: 50 + k })));
+    expect(rs.every((r) => r.estado === 403 && r.json!["codigo"] === "conflicto_interes")).toBe(true);
+    expect(await calendarios(a.id)).toBe(0); expect(await filasPartido(a.id)).toBe(0);
+    const r = await resultadosIntento(a.id);
+    expect(r).toHaveLength(N); expect(r.every((x) => x.resultado === "denegada" && x.motivo === "rt14")).toBe(true);
+    expect(Number((await admin.query("SELECT count(*) AS n FROM app.auditoria WHERE torneo_id = $1 AND accion = 'conflicto.rechazado'", [a.id])).rows[0].n)).toBe(N);
+  });
 });
 
 describe("ajustes, publicación, editores y regeneración", () => {
@@ -287,10 +297,10 @@ describe("ajustes, publicación, editores y regeneración", () => {
     expect(acc.rows.map((z) => z.accion)).toEqual(["calendario.generado", "partido.ajustado", "partido.ajustado", "partido.ajustado", "jornada.publicada", "jornada.despublicada", "jornada.publicada", "editor.asignado", "editor.asignado", "editor.desasignado", "calendario.regenerado"]);
     expect((await resultadosIntento(a.id)).filter((z) => z.resultado === null)).toHaveLength(0);
   });
-  it("con un calendario vigente el reglamento queda bloqueado (RD-REG-02 abierta: falla cerrado 409 decision_pendiente)", async () => {
+  it("con un calendario vigente (generado) el reglamento sigue editable: generar no equivale a iniciar el torneo (RD-REG-02)", async () => {
     const a = await armar(3);
     expect((await rpc("confirmar_calendario", dueno, { torneo_id: a.id, modo: "manual" })).estado).toBe(200);
     const r = await rpc("crear_version_reglamento", dueno, { torneo_id: a.id, version_base: 1, criterios: ["puntos", "resolucion_manual"], wo_activo: true, wo_marcador_ganador: 3, wo_marcador_perdedor: 0, motivo: "x" });
-    expect(r.estado).toBe(409); expect(r.json).toEqual({ codigo: "decision_pendiente" });
+    expect(r.estado).toBe(200);
   });
 });

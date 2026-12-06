@@ -250,21 +250,19 @@ describe("organizadores, asignaciones y aislamiento entre torneos", () => {
 });
 
 describe("errores internos controlados", () => {
-  it("RD-REG-02 abierta: con calendario vigente y todos los partidos programados, la guarda falla cerrado (409 decision_pendiente) sin detalle; archivado el calendario, vuelve a funcionar", async () => {
+  it("RD-REG-02 (literal): con calendario generado y todos los partidos programados el reglamento sigue editable; el torneo no está iniciado", async () => {
     const t = await entrar("dueno_5b");
     const id = (await crear(t)).json!["resultado"].torneo.id as string;
     const uid = usuario("dueno_5b").id;
-    // Contrato 5D: se arma por la vía administrativa de prueba un calendario mínimo vigente (2 equipos, 1 partido «programado»).
+    // Se arma por la vía administrativa de prueba un calendario mínimo vigente (2 equipos, 1 partido «programado»).
     const eq = (await admin.query<{ id: string }>("INSERT INTO app.inscripcion (torneo_id, nombre, abreviatura, color_principal, color_secundario, creado_por) VALUES ($1,'Equipo A','AAA','#0A2358','#FFFFFF',$2), ($1,'Equipo B','BBB','#0A2358','#FFFFFF',$2) RETURNING id", [id, uid])).rows.map((x) => x.id).sort();
     const cal = (await admin.query<{ id: string }>("INSERT INTO app.calendario (torneo_id, version, algoritmo, modo_orden, orden, vueltas, jornadas, partidos, creado_por) VALUES ($1,1,'circulo-v1','manual',$2,1,1,1,$3) RETURNING id", [id, eq, uid])).rows[0]!.id;
     const jor = (await admin.query<{ id: string }>("INSERT INTO app.jornada (torneo_id, calendario_id, numero, vuelta) VALUES ($1,$2,1,1) RETURNING id", [id, cal])).rows[0]!.id;
     await admin.query("INSERT INTO app.partido (torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id) VALUES ($1,$2,$3,1,$4,$5)", [id, cal, jor, eq[0], eq[1]]);
-    const cuerpo = { torneo_id: id, version_base: 1, criterios: ["puntos", "resolucion_manual"], wo_activo: true, wo_marcador_ganador: 3, wo_marcador_perdedor: 0, motivo: "bloqueado" };
-    const r = await rpc("crear_version_reglamento", t, cuerpo);
-    expect(r.estado).toBe(409); expect(r.json).toEqual({ codigo: "decision_pendiente" });
-    expect(r.texto).not.toMatch(/partido|contrato|TC501|app\./i);
-    await admin.query("UPDATE app.calendario SET estado = 'archivado', archivado_por = $2, archivado_en = now() WHERE id = $1", [cal, uid]);
-    expect((await rpc("crear_version_reglamento", t, { ...cuerpo, motivo: "ya sin calendario vigente" })).estado).toBe(200);
+    await admin.query("UPDATE app.jornada SET estado = 'publicada', publicada_en = now(), publicada_por = $2 WHERE id = $1", [jor, uid]);   // publicada ≠ iniciado
+    const r = await rpc("crear_version_reglamento", t, { torneo_id: id, version_base: 1, criterios: ["puntos", "resolucion_manual"], wo_activo: true, wo_marcador_ganador: 3, wo_marcador_perdedor: 0, motivo: "con calendario" });
+    expect(r.estado).toBe(200);
+    expect((await admin.query("SELECT app.torneo_iniciado($1) AS i", [id])).rows[0].i).toBe(false);
   });
   it("sesión revocada: 401 en las rutas de 5B", async () => {
     const t = await entrar("dueno_5b");

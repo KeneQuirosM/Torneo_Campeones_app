@@ -979,3 +979,8 @@
 - **Implementado:** P-A (migración 012), dominio `circulo-v1` con sorteo reproducible, migración 013 (calendario, jornadas, partidos, editores por partido, guardas RD-REG-02), rutas de la pasarela y pestaña «Calendario». Detalle en `04` §20.
 - **Pruebas:** pgTAP 737/0; Vitest 141/0; Playwright 40/40 ×2; demostración `pnpm dev:validar5d` (capturas de escritorio y móvil en `evidencia-5d/demostracion`).
 - **Pendiente / sin acreditar:** ver `04` §20. **No implica:** merge a `main`, PR, despliegue, resultados ni 5E a 5G.
+
+## 2026-12-06 — 5D: observaciones de la revisión final
+
+- **RD-REG-02:** `torneo_iniciado` corregido a la lectura literal (migración 014): calendario generado y jornada publicada no inician el torneo. **RT-14:** conforme a Q-44/Q-45, sin cambios. **Playwright:** estado vacío de 5B independiente del orden. **P-A:** evidencia concreta y prueba de concurrencia de rechazos añadida.
+- **Pruebas:** pgTAP 741/0; Vitest 142/0 (×3); Playwright 41/41. **No implica:** merge, PR, despliegue ni 5E.

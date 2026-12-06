@@ -1486,3 +1486,5 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **Aprobado previamente:** D4-03 híbrido acotado y P-A como primer bloque (autorización de inicio de 5D).
 - **Estado:** implementado y verificado en desarrollo (`04` §20). **No** aceptado: requiere revisión del responsable. RD-REG-02 sigue sin resolver (propuesta mínima con falla cerrada).
 - **Condiciones pendientes para producción:** las de 5A/5B/5C más RD-REG-02, levantamiento RT-14 (RF-ACC-17), Q-26, Q-20, Q-31, Q-41, D4-09, D3-10, PEND-JUR, P8, RNF-12.
+
+- **Revisión final de 5D (2026-12-06):** atendidas las observaciones 1 a 4 (ver `04` §20 y `bitacora.md`). Sigue pendiente la **confirmación del responsable de RD-REG-02** (definición de «torneo iniciado»), además de las condiciones ya registradas. 5D no se da por cerrado hasta su evaluación.

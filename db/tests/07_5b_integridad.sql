@@ -84,10 +84,10 @@ BEGIN
   INSERT INTO app.jornada (id, torneo_id, calendario_id, numero, vuelta) VALUES (v_jor, p_torneo, v_cal, 1, 1);
   INSERT INTO app.partido (torneo_id, calendario_id, jornada_id, vuelta, local_id, visitante_id) VALUES (p_torneo, v_cal, v_jor, 1, v_ids[1], v_ids[2]);
 END $$;
--- RD-REG-02 por confirmar: con calendario vigente (todos los partidos «programado») la guarda falla cerrado y la edición del reglamento se bloquea.
+-- RD-REG-02 (literal): con calendario vigente y todos los partidos «programado» el torneo NO está iniciado y el reglamento sigue editable.
 SAVEPOINT cal5d;
 SELECT pg_temp.calendario_minimo('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1');
-SELECT throws_ok($$INSERT INTO app.reglamento_version (torneo_id, version, criterios, motivo, actor_id, vigente) VALUES ('00000000-0000-4000-8000-0000000000c1', 5, ARRAY['resolucion_manual'], 'bloqueada', '00000000-0000-4000-8000-0000000000a1', true)$$, 'TC501', 'contrato_pendiente', 'edición del reglamento bloqueada si la guarda no está reemplazada');
+SELECT lives_ok($$INSERT INTO app.reglamento_version (torneo_id, version, criterios, motivo, actor_id, vigente) VALUES ('00000000-0000-4000-8000-0000000000c1', 5, ARRAY['resolucion_manual'], 'bloqueada', '00000000-0000-4000-8000-0000000000a1', true)$$, 'con calendario generado y todos programados el reglamento sigue editable (RD-REG-02 literal)');
 ROLLBACK TO SAVEPOINT cal5d;
 
 -- ===== Inscripciones =====
