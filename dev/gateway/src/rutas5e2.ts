@@ -52,7 +52,40 @@ async function leer(bd: BaseDatos, r: Reclamos, sql: string, args: unknown[]): P
   return exigir(await bd.conIdentidad(r, async (c) => (await c.query<{ r: Resultado }>(sql, args)).rows[0]?.r));
 }
 
-export const RUTAS_5E2 = ["obtener_plantillas", "mis_plantillas", "operar_jugador"] as const;
+export const OPERACIONES_EVENTO = ["registrar", "anular", "corregir"] as const;
+type OperacionEvento = (typeof OPERACIONES_EVENTO)[number];
+const TIPOS_EVENTO = ["gol", "autogol", "amarilla", "roja"];
+const minuto = (v: unknown): void => { if (v !== null) entero(v, 0, 150); };
+function datosEvento(op: OperacionEvento, v: unknown): Record<string, unknown> {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== "object" || Array.isArray(v)) return invalida();
+  const o = v as Record<string, unknown>;
+  cerrado(o, op === "registrar" ? ["tipo", "jugador_id", "minuto", "modo"] : op === "anular" ? ["evento_id", "efecto", "motivo"] : ["goles_local", "goles_visitante", "motivo", "anular", "nuevos"]);
+  for (const [k, x] of Object.entries(o)) {
+    if (k === "tipo") { if (typeof x !== "string" || !TIPOS_EVENTO.includes(x)) invalida(); }
+    else if (k === "jugador_id" || k === "evento_id") uuid(x);
+    else if (k === "minuto") minuto(x);
+    else if (k === "modo") { if (x !== "nuevo" && x !== "atribuir") invalida(); }
+    else if (k === "efecto") { if (x !== "restar" && x !== "conservar") invalida(); }
+    else if (k === "motivo") { if (typeof x !== "string" || x.length > 200) invalida(); }
+    else if (k === "goles_local" || k === "goles_visitante") entero(x, 0, 99);
+    else if (k === "anular") { if (!Array.isArray(x) || x.length > 20) invalida(); (x as unknown[]).forEach((i) => uuid(i)); }
+    else if (k === "nuevos") {
+      if (!Array.isArray(x) || x.length > 20) invalida();
+      for (const n of x as unknown[]) {
+        if (typeof n !== "object" || n === null || Array.isArray(n)) invalida();
+        const no = n as Record<string, unknown>;
+        cerrado(no, ["tipo", "jugador_id", "minuto"]);
+        if (typeof no["tipo"] !== "string" || !TIPOS_EVENTO.includes(no["tipo"])) invalida();
+        uuid(no["jugador_id"]);
+        if (no["minuto"] !== undefined) minuto(no["minuto"]);
+      }
+    }
+  }
+  return o;
+}
+
+export const RUTAS_5E2 = ["obtener_plantillas", "mis_plantillas", "operar_jugador", "listar_eventos", "operar_evento"] as const;
 
 /** Devuelve null si la ruta no es de 5E-2. Lanza ErrorRuta5d para respuestas de error controladas. */
 export async function manejar5e2(ruta: string, cuerpo: Record<string, unknown>, r: Reclamos, bd: BaseDatos): Promise<Resultado | null> {
@@ -80,6 +113,22 @@ export async function manejar5e2(ruta: string, cuerpo: Record<string, unknown>, 
       const { resultado } = await ejecutarConIntento(bd, r, `jugador.${operacion}`, torneo, { inscripcion, operacion, jugador, version, clave, d }, async (c, intento) =>
         (await c.query<{ r: Resultado }>("SELECT app.operar_jugador($1, $2, $3, $4, $5, $6, $7, $8::jsonb) AS r",
           [intento, torneo, inscripcion, operacion, jugador, version, clave, JSON.stringify(d)])).rows[0]?.r as Resultado);
+      return resultado;
+    }
+    case "/rpc/listar_eventos": {
+      cerrado(cuerpo, ["torneo_id", "partido_id"]);
+      return leer(bd, r, "SELECT app.listar_eventos($1, $2) AS r", [uuid(cuerpo["torneo_id"]), uuid(cuerpo["partido_id"])]);
+    }
+    case "/rpc/operar_evento": {
+      cerrado(cuerpo, ["torneo_id", "partido_id", "operacion", "version_base", "clave_idempotencia", "datos"]);
+      const torneo = uuid(cuerpo["torneo_id"]), partido = uuid(cuerpo["partido_id"]), clave = uuid(cuerpo["clave_idempotencia"]);
+      const op = cuerpo["operacion"];
+      if (typeof op !== "string" || !(OPERACIONES_EVENTO as readonly string[]).includes(op)) return invalida();
+      const operacion = op as OperacionEvento;
+      const version = entero(cuerpo["version_base"], 1, 1_000_000), d = datosEvento(operacion, cuerpo["datos"]);
+      const { resultado } = await ejecutarConIntento(bd, r, `partido.evento_${operacion}`, torneo, { partido, operacion, version, clave, d }, async (c, intento) =>
+        (await c.query<{ r: Resultado }>("SELECT app.operar_evento($1, $2, $3, $4, $5, $6, $7::jsonb) AS r",
+          [intento, torneo, partido, operacion, version, clave, JSON.stringify(d)])).rows[0]?.r as Resultado);
       return resultado;
     }
     default: return null;

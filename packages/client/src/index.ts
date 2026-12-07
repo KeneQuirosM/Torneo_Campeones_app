@@ -17,7 +17,10 @@ export type CodigoError =
   // 5E-1: resultados.
   | "transicion_no_permitida" | "confirmacion_requerida" | "wo_no_habilitado" | "motivo_obligatorio" | "marcador_obligatorio"
   // 5E-2: jugadores y plantillas.
-  | "dorsal_duplicado" | "jugador_no_editable" | "jugador_pendiente_verificacion" | "sin_cambios";
+  | "dorsal_duplicado" | "jugador_no_editable" | "jugador_pendiente_verificacion" | "sin_cambios"
+  // 5E-2: eventos y reconciliación marcador–eventos.
+  | "partido_no_admite_eventos" | "jugador_fuera_del_partido" | "jugador_no_activo" | "modo_obligatorio" | "efecto_obligatorio" | "sin_gol_sin_autor"
+  | "marcador_maximo" | "marcador_menor_que_eventos" | "evento_ya_anulado" | "evento_excede_marcador" | "tope_eventos" | "wo_con_eventos";
 
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
@@ -122,12 +125,16 @@ export interface ParametrosCalendario { torneo_id: string; modo: ModoOrden; orde
 export type EstadoPartido = "programado" | "en_juego" | "suspendido" | "finalizado" | "wo";
 export type OperacionPartido = "iniciar" | "marcador" | "suspender" | "reanudar" | "finalizar" | "wo" | "revertir_wo" | "corregir";
 export type TipoWo = "local_ausente" | "visitante_ausente" | "doble";
+/** Acciones que ofrece la API: las ocho operaciones de 5E-1 y «evento» (registrar o anular eventos con el partido en juego). */
+export type AccionPartido = OperacionPartido | "evento";
+/** B2/B3: «sin autor» es un valor DERIVADO (marcador − goles con autor), nunca un jugador ficticio. Nulo en W.O. y sin marcador. */
+export interface Reconciliacion { eventos_local: number; eventos_visitante: number; sin_autor_local: number; sin_autor_visitante: number; consistente: boolean }
 export interface PartidoResultado {
   id: string; jornada_id: string; jornada: number; vuelta: 1 | 2; local: EquipoCalendario; visitante: EquipoCalendario;
   estado: EstadoPartido; goles_local: number | null; goles_visitante: number | null; wo_tipo: TipoWo | null;
-  fecha: string | null; hora: string | null; sede: string | null; version: number;
+  fecha: string | null; hora: string | null; sede: string | null; version: number; reconciliacion: Reconciliacion | null;
 }
-export interface PartidoAdministrado extends PartidoResultado { editor: { usuario_id: string; correo: string } | null; acciones: OperacionPartido[] }
+export interface PartidoAdministrado extends PartidoResultado { editor: { usuario_id: string; correo: string } | null; acciones: AccionPartido[] }
 export interface VistaResultados {
   ok: true; calendario: { id: string; version: number; vueltas: 1 | 2 } | null;
   jornadas: { id: string; numero: number; vuelta: 1 | 2; estado: "borrador" | "publicada"; partidos: PartidoAdministrado[] }[];
@@ -135,9 +142,9 @@ export interface VistaResultados {
   torneo_iniciado: boolean; inicio: { partido_id: string; iniciado_en: string } | null;
   conflicto: { equipos: string[]; puede_ejecutar: boolean }; rol_efectivo: string;
 }
-export interface MiPartido { torneo: { id: string; nombre: string }; partido: PartidoResultado; acciones: OperacionPartido[] }
+export interface MiPartido { torneo: { id: string; nombre: string }; partido: PartidoResultado; acciones: AccionPartido[] }
 export interface EntradaHistorial {
-  id: number | string; creado_en: string; operacion: OperacionPartido; version: number; estado_anterior: EstadoPartido; estado_nuevo: EstadoPartido;
+  id: number | string; creado_en: string; operacion: OperacionPartido | "evento"; version: number; estado_anterior: EstadoPartido; estado_nuevo: EstadoPartido;
   goles_local_antes: number | null; goles_visitante_antes: number | null; goles_local_despues: number | null; goles_visitante_despues: number | null;
   wo_tipo: TipoWo | null; motivo: string | null; rol_actor: "dueno" | "organizador" | "editor"; origen: string; actor?: string | null;
 }
@@ -170,6 +177,25 @@ export interface SolicitudJugador {
 }
 export interface RespuestaJugador { ok: true; repetida: boolean; jugador_id: string; estado: EstadoJugador; version: number; requiere_verificacion: boolean }
 
+// ----- 5E-2: eventos (editor: etiqueta y dorsal, sin nombres; administración: nombres) -----
+export type TipoEvento = "gol" | "autogol" | "amarilla" | "roja";
+export type ModoGol = "nuevo" | "atribuir";
+export type EfectoAnulacion = "restar" | "conservar";
+export interface JugadorPartido { id: string; inscripcion_id: string; dorsal: number | null; etiqueta: string; nombre?: string; apellidos?: string }
+export interface EventoPartido {
+  id: string; orden: number; tipo: TipoEvento; minuto: number | null; estado: "activo" | "anulado"; efecto_marcador: EfectoAnulacion | null;
+  creado_en: string; anulado_en: string | null; inscripcion_id: string; jugador: { id: string; dorsal: number | null; etiqueta: string; nombre?: string; apellidos?: string };
+}
+export interface VistaEventos { ok: true; partido: PartidoResultado; eventos: EventoPartido[]; jugadores: JugadorPartido[] }
+export type OperacionEvento = "registrar" | "anular" | "corregir";
+export interface NuevoEvento { tipo: TipoEvento; jugador_id: string; minuto?: number }
+export interface DatosEvento {
+  tipo?: TipoEvento; jugador_id?: string; minuto?: number | null; modo?: ModoGol; evento_id?: string; efecto?: EfectoAnulacion; motivo?: string;
+  goles_local?: number; goles_visitante?: number; anular?: string[]; nuevos?: NuevoEvento[];
+}
+export interface SolicitudEvento { torneo_id: string; partido_id: string; operacion: OperacionEvento; version_base: number; clave_idempotencia: string; datos: DatosEvento }
+export interface RespuestaEvento { ok: true; repetida: boolean; partido: PartidoResultado; evento_id: string | null; eventos_nuevos: string[]; eventos_anulados: number; advertencias: ("segunda_amarilla_sugerir_roja" | "jugador_expulsado")[] }
+
 export interface ConfigCliente {
   /** Base de las operaciones de autenticación (en desarrollo: la pasarela local). */
   authBase: string;
@@ -182,6 +208,8 @@ export interface ConfigCliente {
 const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "transicion_no_permitida", "confirmacion_requerida", "wo_no_habilitado", "motivo_obligatorio", "marcador_obligatorio",
   "dorsal_duplicado", "jugador_no_editable", "jugador_pendiente_verificacion", "sin_cambios",
+  "partido_no_admite_eventos", "jugador_fuera_del_partido", "jugador_no_activo", "modo_obligatorio", "efecto_obligatorio", "sin_gol_sin_autor",
+  "marcador_maximo", "marcador_menor_que_eventos", "evento_ya_anulado", "evento_excede_marcador", "tope_eventos", "wo_con_eventos",
   "credenciales_invalidas", "intentos_excedidos", "token_invalido", "token_vencido", "sesion_no_vigente", "acceso_denegado",
   "registro_no_permitido", "mfa_invalido", "mfa_no_enrolado", "mfa_ya_enrolado", "sin_enrolamiento_pendiente", "entrada_invalida",
   "error_interno", "torneo_duplicado", "equipo_nombre_duplicado", "equipo_abreviatura_duplicada", "cupo_equipos_agotado", "version_desactualizada",
@@ -301,6 +329,8 @@ export function crearCliente(cfg: ConfigCliente) {
     obtenerPlantillas: (token: string, torneo_id: string) => llamar<VistaPlantillas>(`${cfg.rpcBase}/obtener_plantillas`, token, { torneo_id }),
     misPlantillas: (token: string) => llamar<{ ok: true; items: MiPlantilla[] }>(`${cfg.rpcBase}/mis_plantillas`, token, {}),
     operarJugador: (token: string, d: SolicitudJugador) => llamar<RespuestaJugador>(`${cfg.rpcBase}/operar_jugador`, token, d as unknown as Record<string, unknown>),
+    listarEventos: (token: string, torneo_id: string, partido_id: string) => llamar<VistaEventos>(`${cfg.rpcBase}/listar_eventos`, token, { torneo_id, partido_id }),
+    operarEvento: (token: string, d: SolicitudEvento) => llamar<RespuestaEvento>(`${cfg.rpcBase}/operar_evento`, token, d as unknown as Record<string, unknown>),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),
   };

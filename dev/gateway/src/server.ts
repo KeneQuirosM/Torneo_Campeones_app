@@ -337,7 +337,7 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
           // RD-RES-04: la base adjunta el estado vigente del partido (ya autorizado). Se reconstruye con una lista blanca de campos.
           if (msg === "version_desactualizada") { const p = partidoVigente((e as { detail?: string }).detail); if (p) cuerpo = { codigo: msg, version_vigente: p["version"], partido: p }; }
         }
-        else if (code === "TC422") { estado = 422; cuerpo = { codigo: msg === "motivo_obligatorio" || msg === "marcador_obligatorio" ? msg : "entrada_invalida" }; }
+        else if (code === "TC422") { estado = 422; cuerpo = { codigo: ["motivo_obligatorio", "marcador_obligatorio", "modo_obligatorio", "efecto_obligatorio", "jugador_fuera_del_partido"].includes(msg) ? msg : "entrada_invalida" }; }
         else if (code === "TC501") { estado = 409; cuerpo = { codigo: "decision_pendiente" }; }   // RD-REG-02 abierta: falla cerrado, sin detalle
         // Cualquier otro error: 500 genérico, sin revelar información de la base.
       }

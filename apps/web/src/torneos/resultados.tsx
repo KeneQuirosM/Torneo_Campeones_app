@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import {
-  ErrorApi, type EntradaHistorial, type EstadoPartido, type FichaTorneo, type OperacionPartido, type PartidoResultado, type TipoWo, type VistaResultados,
+  ErrorApi, type AccionPartido, type EntradaHistorial, type EstadoPartido, type FichaTorneo, type OperacionPartido, type PartidoResultado, type TipoWo, type VistaResultados,
 } from "@torneo/client";
 import { Aviso, Boton, Campo, Chip, EstadoVista, InsigniaEquipo } from "@torneo/ui";
 import { api } from "../api.ts";
 import { mensaje } from "../comun.ts";
 import type { PropsSeccion } from "./seccion.tsx";
+import { CorreccionEventos, PanelEventos, ResumenReconciliacion, type CambiosEventos } from "./eventos.tsx";
 
 const ETIQUETA_ESTADO: Record<EstadoPartido, string> = { programado: "Programado", en_juego: "En juego", suspendido: "Suspendido", finalizado: "Finalizado", wo: "W.O." };
 const TONO_ESTADO: Record<EstadoPartido, "ok" | "aviso" | "error" | undefined> = { programado: undefined, en_juego: "ok", suspendido: "aviso", finalizado: "ok", wo: "error" };
-const ETIQUETA_OP: Record<OperacionPartido, string> = {
+const ETIQUETA_OP: Record<OperacionPartido | "evento", string> = {
+  evento: "Evento",
   iniciar: "Iniciar", marcador: "Registrar marcador", suspender: "Suspender", reanudar: "Reanudar", finalizar: "Finalizar",
   wo: "Declarar W.O.", revertir_wo: "Revertir W.O.", corregir: "Corregir resultado",
 };
@@ -30,10 +32,10 @@ const entero = (t: string): number | null => (/^\d{1,2}$/.test(t.trim()) ? Numbe
 
 // ===== Tarjeta de partido (compartida con «Mis partidos» del editor) =====
 export interface PropsPartido {
-  token: string; alPerder: (e: unknown) => boolean; torneoId: string; partido: PartidoResultado; acciones: OperacionPartido[];
+  token: string; alPerder: (e: unknown) => boolean; torneoId: string; partido: PartidoResultado; acciones: AccionPartido[];
   esEditor: boolean; editorCorreo?: string | null; bloqueadoRt14?: boolean; alHecho: (texto: string) => void; alRecargar: () => void;
 }
-type Panel = null | "marcador" | "finalizar" | "wo" | "corregir" | "revertir_wo";
+type Panel = null | "marcador" | "finalizar" | "wo" | "corregir" | "revertir_wo" | "eventos";
 
 export function TarjetaPartido(p: PropsPartido): JSX.Element {
   const { partido: m } = p;
@@ -48,6 +50,7 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
   const [hist, setHist] = useState<EntradaHistorial[] | null>(null);
   const [verHist, setVerHist] = useState(false);
   const [errHist, setErrHist] = useState(false);
+  const [corr, setCorr] = useState<CambiosEventos>({ anular: [], nuevos: [] });
   // Una clave por INTENCIÓN: se reutiliza en los reintentos de esa misma intención (idempotencia) y cambia cuando cambian los datos o la versión.
   const intencion = useRef<{ firma: string; clave: string } | null>(null);
   const claveDe = (firma: string): string => {
@@ -55,7 +58,7 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
     return intencion.current.clave;
   };
   // El estado local se reinicia cuando la versión del partido cambia (datos recargados).
-  useEffect(() => { setPanel(null); setRevisando(false); setMotivo(""); setGl(m.goles_local === null ? "0" : String(m.goles_local)); setGv(m.goles_visitante === null ? "0" : String(m.goles_visitante)); }, [m.version, m.estado]);
+  useEffect(() => { setPanel((x) => (x === "eventos" ? x : null)); setRevisando(false); setCorr({ anular: [], nuevos: [] }); setMotivo(""); setGl(m.goles_local === null ? "0" : String(m.goles_local)); setGv(m.goles_visitante === null ? "0" : String(m.goles_visitante)); }, [m.version, m.estado]);
   useEffect(() => {
     if (!verHist) return;
     let vivo = true; setErrHist(false);
@@ -64,7 +67,11 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
   }, [verHist, m.version]);
 
   const l = entero(gl), v = entero(gv);
-  const marcadorOk = l !== null && v !== null;
+  const rec = m.reconciliacion;
+  const piso = panel === "corregir" && corr.piso ? corr.piso : rec ? { local: rec.eventos_local, visitante: rec.eventos_visitante } : null;
+  const sinL = piso && l !== null ? l - piso.local : null, sinV = piso && v !== null ? v - piso.visitante : null;
+  const bajoEventos = (sinL !== null && sinL < 0) || (sinV !== null && sinV < 0);   // el marcador nunca baja de los goles con autor (la base lo exige)
+  const marcadorOk = l !== null && v !== null && !bajoEventos;
   const motivoOk = motivo.trim().length >= MIN_MOTIVO;
 
   const ejecutar = async (operacion: OperacionPartido, datos: Record<string, unknown> | undefined, exito: string): Promise<void> => {
@@ -77,7 +84,17 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
     } catch (e) { if (!p.alPerder(e)) setErr(fallo(e)); } finally { setOcupado(false); }
   };
 
-  const tiene = (o: OperacionPartido): boolean => p.acciones.includes(o);
+  const corregirEventos = async (): Promise<void> => {
+    if (!marcadorOk) return;
+    setErr(null); setOcupado(true);
+    try {
+      const datos = { goles_local: l!, goles_visitante: v!, motivo: motivo.trim(), ...(corr.anular.length ? { anular: corr.anular } : {}), ...(corr.nuevos.length ? { nuevos: corr.nuevos } : {}) };
+      const firma = JSON.stringify(["evento_corregir", m.version, datos]);
+      await api.operarEvento(p.token, { torneo_id: p.torneoId, partido_id: m.id, operacion: "corregir", version_base: m.version, clave_idempotencia: claveDe(firma), datos });
+      intencion.current = null; p.alHecho("Resultado y eventos corregidos en una sola operación. Quedó en el historial.");
+    } catch (e) { if (!p.alPerder(e)) setErr(fallo(e)); } finally { setOcupado(false); }
+  };
+  const tiene = (o: AccionPartido): boolean => p.acciones.includes(o);
   const abrir = (x: Panel): void => { setErr(null); setRevisando(false); setPanel(panel === x ? null : x); };
   const nombres = `${m.local.nombre} contra ${m.visitante.nombre}`;
   const sinAcciones = p.acciones.length === 0;
@@ -96,6 +113,7 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
         <span>Versión {m.version}</span>
         {p.editorCorreo ? <Chip>Editor: {p.editorCorreo}</Chip> : null}
       </p>
+      <ResumenReconciliacion m={m} />
       {p.bloqueadoRt14 ? <p class="tc-ayuda">Partido de un equipo con el que tiene conflicto de interés (RT-14): solo lectura.</p> : null}
       {err ? (
         <Aviso tono="error" alerta titulo={err.conflictoVersion ? "El partido cambió" : undefined}>
@@ -113,6 +131,7 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
       {!sinAcciones ? (
         <div class="tc-acciones" role="group" aria-label={`Acciones del partido ${nombres}`}>
           {tiene("iniciar") ? <Boton disabled={ocupado} onClick={() => { void ejecutar("iniciar", undefined, "Partido iniciado."); }}>Iniciar partido</Boton> : null}
+          {tiene("evento") ? <Boton variante="contorno" onClick={() => abrir("eventos")}>{panel === "eventos" ? "Cerrar eventos" : "Eventos"}</Boton> : null}
           {tiene("marcador") ? <Boton variante="contorno" onClick={() => abrir("marcador")}>{panel === "marcador" ? "Cerrar marcador" : "Registrar marcador"}</Boton> : null}
           {tiene("suspender") ? <Boton variante="contorno" disabled={ocupado} onClick={() => { void ejecutar("suspender", undefined, "Partido suspendido."); }}>Suspender</Boton> : null}
           {tiene("reanudar") ? <Boton disabled={ocupado} onClick={() => { void ejecutar("reanudar", undefined, "Partido reanudado."); }}>Reanudar</Boton> : null}
@@ -123,25 +142,33 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
         </div>
       ) : p.esEditor ? <p class="tc-ayuda">No hay acciones disponibles para usted en este estado.</p> : null}
 
+      {panel === "eventos" ? <PanelEventos token={p.token} alPerder={p.alPerder} torneoId={p.torneoId} partidoId={m.id} alHecho={p.alHecho} /> : null}
+
       {panel === "marcador" || panel === "finalizar" || panel === "corregir" ? (
         <div class="tc-tarjeta tc-panel-op" role="group" aria-label={panel === "marcador" ? "Registrar marcador" : panel === "finalizar" ? "Finalizar partido" : "Corregir resultado"}>
           <div class="tc-dos">
             <Campo id={`gl-${m.id}`} etiqueta={`Goles de ${m.local.nombre}`} valor={gl} alCambiar={(x) => { setGl(x); setRevisando(false); }} modoEntrada="numeric" maxLength={2} requerido
-              error={gl !== "" && l === null ? "Escriba un entero entre 0 y 99." : null} />
+              error={gl !== "" && l === null ? "Escriba un entero entre 0 y 99." : sinL !== null && sinL < 0 ? `No puede ser menor que los ${piso!.local} goles con autor.` : null} />
             <Campo id={`gv-${m.id}`} etiqueta={`Goles de ${m.visitante.nombre}`} valor={gv} alCambiar={(x) => { setGv(x); setRevisando(false); }} modoEntrada="numeric" maxLength={2} requerido
-              error={gv !== "" && v === null ? "Escriba un entero entre 0 y 99." : null} />
+              error={gv !== "" && v === null ? "Escriba un entero entre 0 y 99." : sinV !== null && sinV < 0 ? `No puede ser menor que los ${piso!.visitante} goles con autor.` : null} />
           </div>
           {panel === "corregir" ? <Campo id={`mo-${m.id}`} etiqueta="Motivo de la corrección" valor={motivo} alCambiar={setMotivo} maxLength={200} requerido ayuda={`Mínimo ${MIN_MOTIVO} caracteres. Queda en el historial y la auditoría.`} /> : null}
+          {panel === "corregir" && m.estado === "finalizado" ? <CorreccionEventos token={p.token} alPerder={p.alPerder} torneoId={p.torneoId} partidoId={m.id} cambios={corr} alCambiar={setCorr} /> : null}
           {panel === "marcador" ? (
             <Boton disabled={!marcadorOk || ocupado} onClick={() => { void ejecutar("marcador", { goles_local: l!, goles_visitante: v! }, "Marcador registrado."); }}>Guardar marcador</Boton>
           ) : null}
           {panel === "corregir" ? (
-            <Boton disabled={!marcadorOk || !motivoOk || ocupado} onClick={() => { void ejecutar("corregir", { goles_local: l!, goles_visitante: v!, motivo: motivo.trim() }, "Resultado corregido. Quedó en el historial."); }}>Guardar corrección</Boton>
+            <Boton disabled={!marcadorOk || !motivoOk || ocupado} onClick={() => { if (corr.anular.length || corr.nuevos.length) void corregirEventos(); else void ejecutar("corregir", { goles_local: l!, goles_visitante: v!, motivo: motivo.trim() }, "Resultado corregido. Quedó en el historial."); }}>{corr.anular.length || corr.nuevos.length ? "Guardar corrección con eventos" : "Guardar corrección"}</Boton>
           ) : null}
           {panel === "finalizar" ? (
             revisando && marcadorOk ? (
               <div class="tc-confirmar" role="group" aria-label="Resumen de la finalización" data-testid="resumen-finalizacion">
                 <p><strong>Resumen:</strong> {m.local.nombre} {l} – {v} {m.visitante.nombre}.</p>
+                {(sinL ?? 0) > 0 || (sinV ?? 0) > 0 ? (
+                  <Aviso tono="aviso" titulo="Goles sin autor">
+                    <span data-testid="aviso-sin-autor">{m.local.nombre}: {sinL ?? 0} · {m.visitante.nombre}: {sinV ?? 0}.</span> El marcador es mayor que los goles con autor registrados. Se puede finalizar así: esa diferencia queda como «goles sin autor» y no cuenta en goleadores.
+                  </Aviso>
+                ) : null}
                 <p>Al finalizar, el partido se cierra. Después solo se puede cambiar con una corrección que exige motivo y queda en el historial.</p>
                 <div class="tc-acciones">
                   <Boton disabled={ocupado} onClick={() => { void ejecutar("finalizar", { goles_local: l!, goles_visitante: v!, confirma: true }, "Partido finalizado."); }}>Confirmar finalización</Boton>

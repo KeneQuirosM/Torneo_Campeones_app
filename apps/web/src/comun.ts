@@ -67,6 +67,19 @@ export const MENSAJES: Partial<Record<CodigoError, string>> = {
   dorsal_duplicado: "Ese dorsal ya lo usa otro jugador activo del equipo.",
   jugador_no_editable: "Ese jugador está dado de baja o fue rechazado y ya no se edita.",
   jugador_pendiente_verificacion: "El nombre de un jugador en verificación no se cambia: lo resuelve el organizador.",
+  // 5E-2: eventos.
+  partido_no_admite_eventos: "Solo se registran o anulan eventos con el partido en juego. Para un partido finalizado use la corrección con motivo.",
+  jugador_fuera_del_partido: "Ese jugador no pertenece a ninguno de los dos equipos del partido.",
+  jugador_no_activo: "Ese jugador no está activo en la plantilla (baja o verificación pendiente).",
+  modo_obligatorio: "Indique si el gol es nuevo o si ya estaba en el marcador sin autor.",
+  efecto_obligatorio: "Indique si al anular el gol se resta del marcador o se conserva como gol sin autor.",
+  sin_gol_sin_autor: "No hay goles sin autor para ese equipo: registre un gol nuevo o corrija el marcador.",
+  marcador_maximo: "El marcador de un equipo no puede pasar de 99.",
+  marcador_menor_que_eventos: "El marcador no puede ser menor que los goles con autor registrados. Anule primero esos eventos.",
+  evento_ya_anulado: "Ese evento ya estaba anulado. Recargue para ver el estado vigente.",
+  evento_excede_marcador: "Los goles con autor no pueden superar el marcador del equipo.",
+  tope_eventos: "El partido alcanzó el máximo de 200 eventos.",
+  wo_con_eventos: "Un partido con eventos activos no puede declararse W.O.",
   sin_conexion: "No hay conexión con el servidor. Revise su red e intente de nuevo.",
 };
 const MOTIVOS_DENEGADO: Record<string, string> = {
