@@ -90,7 +90,7 @@ SELECT ok(NOT has_function_privilege('authenticated', 'app.autorizar_5e(uuid, te
 SELECT ok(NOT has_function_privilege('authenticated', 'app.cerrar_intento(uuid, text, text, text)', 'EXECUTE') AND has_function_privilege('app_gateway', 'app.cerrar_intento(uuid, text, text, text)', 'EXECUTE'), 'cerrar_intento sigue siendo solo de la pasarela');
 SELECT is((SELECT count(*)::int FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('operar_partido','obtener_resultados','mis_partidos','historial_partido','autorizar_5e','es_editor_asignado_5e','json_resultado_5e','json_equipo_5e','acciones_partido_5e','marcador_valido_5e','error_restriccion_5e')
             AND (NOT p.prosecdef OR p.proconfig IS NULL OR NOT 'search_path=pg_catalog' = ANY (p.proconfig))), 0, 'todas SECURITY DEFINER con search_path = pg_catalog');
-SELECT is((SELECT count(*)::int FROM app.operacion_sujeta_rt14 WHERE operacion LIKE 'partido.%' AND operacion <> 'partido.ajustar'), 8, 'ocho operaciones deportivas nuevas sujetas a RT-14');
+SELECT is((SELECT count(*)::int FROM app.operacion_sujeta_rt14 WHERE operacion LIKE 'partido.%' AND operacion <> 'partido.ajustar'), 11, 'once operaciones deportivas sujetas a RT-14 (8 de 5E-1 y 3 de eventos)');
 SELECT ok(EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'app.partido'::regclass AND conname = 'partido_estado_5e'), 'CHECK de estados de 5E y coherencia de marcador/W.O. declarados');
 
 -- ===== Sin permiso: usuario sin rol y operación sobre un torneo ajeno =====

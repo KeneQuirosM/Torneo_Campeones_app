@@ -406,3 +406,451 @@ END $$;
 -- ============ 8. Lista blanca de EXECUTE ============
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA app FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.operar_jugador(uuid, uuid, uuid, text, uuid, integer, uuid, jsonb), app.obtener_plantillas(uuid), app.mis_plantillas() TO authenticated;
+
+-- =====================================================================================================================================
+-- INCREMENTO 2 · EVENTOS (goles, autogoles, amarillas, rojas) y reconciliación con el marcador (B2, B3, B4)
+-- Contrato de reconciliación (verificable, sin suma automática):
+--   eventos_T   = goles ACTIVOS de jugadores de T + autogoles ACTIVOS de jugadores del rival de T
+--   sin_autor_T = marcador_T − eventos_T            (valor DERIVADO; nunca un jugador ficticio; nunca negativo)
+--   Invariante de base de datos: 0 ≤ eventos_T ≤ marcador_T ≤ 99, en todo UPDATE del partido y en todo evento nuevo. `wo` exento y sin eventos.
+-- =====================================================================================================================================
+
+-- ============ 9. Catálogo de operaciones (P-A) y de auditoría ============
+INSERT INTO app.operacion_sujeta_rt14 (operacion, descripcion) VALUES
+  ('partido.evento_registrar', 'Registrar un gol, autogol o tarjeta en un partido en juego'),
+  ('partido.evento_anular',    'Anular un evento de un partido en juego'),
+  ('partido.evento_corregir',  'Corregir resultado y eventos de un partido finalizado en una sola operación atómica con motivo');
+INSERT INTO app.tipo_auditoria (accion, modulo, activo, descripcion) VALUES
+  ('evento.registrado', '5E', true, 'Evento registrado (tipo, jugador por identificador, modo de marcador); sin datos personales'),
+  ('evento.anulado',    '5E', true, 'Evento anulado con su efecto sobre el marcador; el evento se conserva marcado como anulado'),
+  ('evento.corregido',  '5E', true, 'Corrección atómica de resultado y eventos de un partido finalizado, con motivo');
+
+ALTER TABLE app.historial_resultado DROP CONSTRAINT historial_resultado_operacion_check;
+ALTER TABLE app.historial_resultado ADD CONSTRAINT historial_resultado_operacion_check
+  CHECK (operacion IN ('iniciar', 'marcador', 'suspender', 'reanudar', 'finalizar', 'wo', 'revertir_wo', 'corregir', 'evento'));
+
+-- ============ 10. Tablas ============
+CREATE TABLE app.evento_partido (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  orden          bigint GENERATED ALWAYS AS IDENTITY UNIQUE,                 -- orden de captura (RD-EVT-10)
+  torneo_id      uuid NOT NULL,
+  partido_id     uuid NOT NULL,
+  inscripcion_id uuid NOT NULL,                                              -- equipo del jugador
+  jugador_id     uuid NOT NULL,
+  tipo           text NOT NULL CHECK (tipo IN ('gol', 'autogol', 'amarilla', 'roja')),
+  minuto         smallint CONSTRAINT evento_minuto_rango CHECK (minuto IS NULL OR minuto BETWEEN 0 AND 150),
+  estado         text NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'anulado')),
+  creado_por     uuid NOT NULL REFERENCES app.usuario (id),
+  creado_en      timestamptz NOT NULL DEFAULT now(),
+  anulado_por    uuid REFERENCES app.usuario (id),
+  anulado_en     timestamptz,
+  efecto_marcador text CHECK (efecto_marcador IS NULL OR efecto_marcador IN ('restar', 'conservar')),
+  CONSTRAINT evento_partido_fk FOREIGN KEY (torneo_id, partido_id) REFERENCES app.partido (torneo_id, id),                          -- aislamiento por torneo
+  CONSTRAINT evento_jugador_fk FOREIGN KEY (torneo_id, inscripcion_id, jugador_id) REFERENCES app.jugador (torneo_id, inscripcion_id, id),
+  CONSTRAINT evento_anulacion_coherente CHECK ((estado = 'activo') = (anulado_por IS NULL AND anulado_en IS NULL)),
+  CONSTRAINT evento_efecto_solo_goles CHECK (efecto_marcador IS NULL OR (estado = 'anulado' AND tipo IN ('gol', 'autogol')))
+);
+CREATE INDEX evento_partido_idx ON app.evento_partido (torneo_id, partido_id, estado);
+
+CREATE TABLE app.historial_evento (
+  id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  torneo_id        uuid NOT NULL,
+  partido_id       uuid NOT NULL,
+  evento_id        uuid NOT NULL REFERENCES app.evento_partido (id),
+  operacion        text NOT NULL CHECK (operacion IN ('registrar', 'anular')),
+  version_partido  integer NOT NULL CHECK (version_partido >= 2),
+  tipo             text NOT NULL,
+  inscripcion_id   uuid NOT NULL,
+  jugador_id       uuid NOT NULL,
+  minuto           smallint,
+  modo             text CHECK (modo IS NULL OR modo IN ('nuevo', 'atribuir')),
+  efecto           text CHECK (efecto IS NULL OR efecto IN ('restar', 'conservar')),
+  via              text NOT NULL CHECK (via IN ('en_juego', 'correccion')),
+  motivo           text CHECK (motivo IS NULL OR char_length(btrim(motivo)) BETWEEN 1 AND 200),
+  actor_id         uuid NOT NULL REFERENCES app.usuario (id),
+  rol_actor        text NOT NULL CHECK (rol_actor IN ('dueno', 'organizador', 'editor')),
+  clave_operacion  uuid NOT NULL,
+  creado_en        timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT historial_evento_partido_fk FOREIGN KEY (torneo_id, partido_id) REFERENCES app.partido (torneo_id, id),
+  CONSTRAINT historial_evento_orden_uq UNIQUE (evento_id, operacion),
+  CONSTRAINT historial_evento_correccion_motivo CHECK (via <> 'correccion' OR (motivo IS NOT NULL AND char_length(btrim(motivo)) >= 10))
+);
+CREATE INDEX historial_evento_partido_idx ON app.historial_evento (torneo_id, partido_id, id);
+
+CREATE TABLE app.operacion_evento (
+  usuario_id  uuid NOT NULL REFERENCES app.usuario (id),
+  clave       uuid NOT NULL,
+  operacion   text NOT NULL,
+  torneo_id   uuid NOT NULL,
+  partido_id  uuid NOT NULL,
+  huella      bytea NOT NULL CHECK (octet_length(huella) = 32),
+  respuesta   jsonb NOT NULL CHECK (jsonb_typeof(respuesta) = 'object'),
+  creada_en   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (usuario_id, clave),
+  CONSTRAINT operacion_evento_fk FOREIGN KEY (torneo_id, partido_id) REFERENCES app.partido (torneo_id, id)
+);
+
+CREATE TRIGGER historial_evento_solo_anexado BEFORE UPDATE OR DELETE ON app.historial_evento FOR EACH ROW EXECUTE FUNCTION app.impedir_modificacion();
+CREATE TRIGGER historial_evento_sin_truncar  BEFORE TRUNCATE ON app.historial_evento FOR EACH STATEMENT EXECUTE FUNCTION app.impedir_modificacion();
+CREATE TRIGGER operacion_evento_solo_anexado BEFORE UPDATE OR DELETE ON app.operacion_evento FOR EACH ROW EXECUTE FUNCTION app.impedir_modificacion();
+CREATE TRIGGER operacion_evento_sin_truncar  BEFORE TRUNCATE ON app.operacion_evento FOR EACH STATEMENT EXECUTE FUNCTION app.impedir_modificacion();
+CREATE TRIGGER evento_partido_sin_truncar    BEFORE TRUNCATE ON app.evento_partido FOR EACH STATEMENT EXECUTE FUNCTION app.impedir_modificacion();
+
+REVOKE ALL ON app.evento_partido, app.historial_evento, app.operacion_evento FROM PUBLIC;
+ALTER TABLE app.evento_partido   ENABLE ROW LEVEL SECURITY;  ALTER TABLE app.evento_partido   FORCE ROW LEVEL SECURITY;
+ALTER TABLE app.historial_evento ENABLE ROW LEVEL SECURITY;  ALTER TABLE app.historial_evento FORCE ROW LEVEL SECURITY;
+ALTER TABLE app.operacion_evento ENABLE ROW LEVEL SECURITY;  ALTER TABLE app.operacion_evento FORCE ROW LEVEL SECURITY;
+CREATE POLICY propietario ON app.evento_partido   FOR ALL TO app_owner USING (true) WITH CHECK (true);
+CREATE POLICY propietario ON app.historial_evento FOR ALL TO app_owner USING (true) WITH CHECK (true);
+CREATE POLICY propietario ON app.operacion_evento FOR ALL TO app_owner USING (true) WITH CHECK (true);
+
+-- ============ 11. Reconciliación (única fuente de la regla) ============
+CREATE FUNCTION app.eventos_equipo_5e2(p_partido uuid, OUT ev_local integer, OUT ev_visitante integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT (count(*) FILTER (WHERE (e.tipo = 'gol' AND e.inscripcion_id = p.local_id) OR (e.tipo = 'autogol' AND e.inscripcion_id = p.visitante_id)))::integer,
+         (count(*) FILTER (WHERE (e.tipo = 'gol' AND e.inscripcion_id = p.visitante_id) OR (e.tipo = 'autogol' AND e.inscripcion_id = p.local_id)))::integer
+    FROM app.partido p LEFT JOIN app.evento_partido e ON e.partido_id = p.id AND e.estado = 'activo' WHERE p.id = p_partido
+$$;
+
+-- El JSON del partido incorpora la reconciliación (los `wo` están exentos: RD-WO-07). «sin_autor» es derivado, nunca un jugador.
+CREATE OR REPLACE FUNCTION app.json_resultado_5e(p app.partido, p_numero integer) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT jsonb_build_object('id', p.id, 'jornada_id', p.jornada_id, 'jornada', p_numero, 'vuelta', p.vuelta,
+    'local', app.json_equipo_5e(p.local_id), 'visitante', app.json_equipo_5e(p.visitante_id),
+    'estado', p.estado, 'goles_local', p.goles_local, 'goles_visitante', p.goles_visitante, 'wo_tipo', p.wo_tipo,
+    'fecha', p.fecha, 'hora', to_char(p.hora, 'HH24:MI'), 'sede', p.sede, 'version', p.version,
+    'reconciliacion', CASE WHEN p.goles_local IS NULL OR p.estado = 'wo' THEN NULL ELSE
+       (SELECT jsonb_build_object('eventos_local', c.ev_local, 'eventos_visitante', c.ev_visitante,
+                                  'sin_autor_local', p.goles_local - c.ev_local, 'sin_autor_visitante', p.goles_visitante - c.ev_visitante,
+                                  'consistente', p.goles_local = c.ev_local AND p.goles_visitante = c.ev_visitante)
+          FROM app.eventos_equipo_5e2(p.id) c) END)
+$$;
+
+-- Acciones ofrecidas: «evento» solo con el partido en juego (B4). La autorización real la repite operar_evento.
+CREATE OR REPLACE FUNCTION app.acciones_partido_5e(p_estado text, p_editor boolean, p_conflicto boolean) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT CASE WHEN p_conflicto THEN '[]'::jsonb ELSE to_jsonb(ARRAY(
+    SELECT a FROM unnest(CASE p_estado
+      WHEN 'programado' THEN ARRAY['iniciar', 'finalizar', 'wo']
+      WHEN 'en_juego'   THEN ARRAY['marcador', 'evento', 'suspender', 'finalizar']
+      WHEN 'suspendido' THEN ARRAY['reanudar']
+      WHEN 'wo'         THEN ARRAY['revertir_wo']
+      WHEN 'finalizado' THEN ARRAY['corregir']
+      ELSE ARRAY[]::text[] END) AS a
+     WHERE NOT p_editor OR a NOT IN ('wo', 'revertir_wo', 'corregir'))) END
+$$;
+
+-- ============ 12. Guardas de base de datos (red de seguridad independiente de las funciones) ============
+-- Partido: el marcador nunca queda por debajo de los eventos activos, y un `wo` no tiene eventos (RD-WO-06, RD-EVT-09).
+CREATE FUNCTION app.partido_eventos_guarda() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE c record;
+BEGIN
+  IF NEW.estado = 'wo' AND EXISTS (SELECT 1 FROM app.evento_partido WHERE partido_id = NEW.id AND estado = 'activo') THEN
+    RAISE EXCEPTION 'wo_con_eventos' USING ERRCODE = 'TC409';
+  END IF;
+  IF NEW.goles_local IS NOT NULL AND NEW.estado <> 'wo' THEN
+    SELECT * INTO c FROM app.eventos_equipo_5e2(NEW.id);
+    IF NEW.goles_local < c.ev_local OR NEW.goles_visitante < c.ev_visitante THEN
+      RAISE EXCEPTION 'marcador_menor_que_eventos' USING ERRCODE = 'TC409';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER partido_eventos_guarda BEFORE UPDATE ON app.partido FOR EACH ROW EXECUTE FUNCTION app.partido_eventos_guarda();
+
+-- Evento: integridad (RD-EVT-03/09/11/12, B4) y no anular fuera de las vías autorizadas. Los eventos no se borran.
+CREATE FUNCTION app.evento_guarda() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE pa app.partido; j app.jugador; c record; v_corr boolean := COALESCE(current_setting('app.corr_evento', true), '') = 'on';
+BEGIN
+  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'modificacion_no_permitida' USING ERRCODE = 'TC403'; END IF;
+  SELECT * INTO pa FROM app.partido WHERE id = NEW.partido_id AND torneo_id = NEW.torneo_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+  IF pa.estado = 'wo' THEN RAISE EXCEPTION 'partido_no_admite_eventos' USING ERRCODE = 'TC409'; END IF;                                      -- RD-EVT-09
+  IF NOT (pa.estado = 'en_juego' OR (pa.estado = 'finalizado' AND v_corr)) THEN RAISE EXCEPTION 'partido_no_admite_eventos' USING ERRCODE = 'TC409'; END IF;   -- B4, RD-EVT-12
+  IF TG_OP = 'UPDATE' THEN
+    IF (NEW.id, NEW.orden, NEW.torneo_id, NEW.partido_id, NEW.inscripcion_id, NEW.jugador_id, NEW.tipo, NEW.minuto, NEW.creado_por, NEW.creado_en)
+       IS DISTINCT FROM (OLD.id, OLD.orden, OLD.torneo_id, OLD.partido_id, OLD.inscripcion_id, OLD.jugador_id, OLD.tipo, OLD.minuto, OLD.creado_por, OLD.creado_en) THEN
+      RAISE EXCEPTION 'columna_inmutable' USING ERRCODE = 'TC403';
+    END IF;
+    IF NOT (OLD.estado = 'activo' AND NEW.estado = 'anulado') THEN RAISE EXCEPTION 'transicion_no_permitida' USING ERRCODE = 'TC409'; END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.inscripcion_id NOT IN (pa.local_id, pa.visitante_id) THEN RAISE EXCEPTION 'jugador_fuera_del_partido' USING ERRCODE = 'TC422'; END IF;   -- RD-EVT-03
+  SELECT * INTO j FROM app.jugador WHERE id = NEW.jugador_id AND torneo_id = NEW.torneo_id;
+  IF NOT FOUND OR j.estado <> 'activo' THEN RAISE EXCEPTION 'jugador_no_activo' USING ERRCODE = 'TC409'; END IF;
+  IF (SELECT count(*) FROM app.evento_partido WHERE partido_id = NEW.partido_id) >= 200 THEN RAISE EXCEPTION 'tope_eventos' USING ERRCODE = 'TC409'; END IF;   -- RD-EVT-11
+  RETURN NEW;
+END $$;
+CREATE TRIGGER evento_guarda BEFORE INSERT OR UPDATE OR DELETE ON app.evento_partido FOR EACH ROW EXECUTE FUNCTION app.evento_guarda();
+
+-- Tras insertar un evento: los eventos activos del equipo no pueden superar su marcador (sin gol sin marcador).
+CREATE FUNCTION app.evento_reconciliacion_guarda() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE c record; pa app.partido;
+BEGIN
+  SELECT * INTO pa FROM app.partido WHERE id = NEW.partido_id;
+  SELECT * INTO c FROM app.eventos_equipo_5e2(NEW.partido_id);
+  IF pa.goles_local IS NULL OR c.ev_local > pa.goles_local OR c.ev_visitante > pa.goles_visitante THEN
+    RAISE EXCEPTION 'evento_excede_marcador' USING ERRCODE = 'TC409';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER evento_reconciliacion_guarda AFTER INSERT ON app.evento_partido FOR EACH ROW EXECUTE FUNCTION app.evento_reconciliacion_guarda();
+
+-- ============ 13. Presentación mínima (PRV-11: el editor ve etiqueta y dorsal, nunca el nombre) ============
+CREATE FUNCTION app.etiqueta_jugador_5e2(p_jugador uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT CASE WHEN j.dorsal IS NOT NULL THEN 'Jugador n.º ' || j.dorsal::text || ' (' || i.abreviatura || ')'
+              ELSE 'Jugador sin dorsal ' || (SELECT count(*) FROM app.jugador o WHERE o.inscripcion_id = j.inscripcion_id AND o.dorsal IS NULL AND (o.creado_en, o.id) <= (j.creado_en, j.id))::text
+                   || ' (' || i.abreviatura || ')' END
+    FROM app.jugador j JOIN app.inscripcion i ON i.id = j.inscripcion_id WHERE j.id = p_jugador
+$$;
+
+CREATE FUNCTION app.json_evento_5e2(e app.evento_partido, p_admin boolean) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT jsonb_build_object('id', e.id, 'orden', e.orden, 'tipo', e.tipo, 'minuto', e.minuto, 'estado', e.estado, 'efecto_marcador', e.efecto_marcador,
+           'creado_en', e.creado_en, 'anulado_en', e.anulado_en, 'inscripcion_id', e.inscripcion_id,
+           'jugador', jsonb_build_object('id', j.id, 'dorsal', j.dorsal, 'etiqueta', app.etiqueta_jugador_5e2(j.id))
+                      || CASE WHEN p_admin THEN jsonb_build_object('nombre', j.nombre, 'apellidos', j.apellidos) ELSE '{}'::jsonb END)
+    FROM app.jugador j WHERE j.id = e.jugador_id
+$$;
+
+-- ============ 14. Autorización (reemplaza la de 5E-1 solo para vetar al editor la corrección de eventos) ============
+CREATE OR REPLACE FUNCTION app.autorizar_5e(p_intento uuid, p_operacion text, p_torneo uuid, p_partido uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE v_uid uuid := app.usuario_actual(); v_mot text; v_rol text; v_conf uuid[]; v_afect uuid[]; pa app.partido; v_hay boolean;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'sesion_no_vigente' USING ERRCODE = 'TC401'; END IF;
+  PERFORM app.consumir_intento(p_intento, p_operacion, p_torneo);
+  SELECT * INTO pa FROM app.partido WHERE id = p_partido AND torneo_id = p_torneo;
+  v_hay := FOUND;
+  v_mot := app.motivo_denegacion_panel();
+  IF v_mot IS NULL THEN
+    v_rol := app.rol_efectivo_en_torneo(p_torneo);
+    IF v_rol IS NULL THEN v_mot := 'sin_permiso'; END IF;
+  ELSIF v_mot = 'sin_rol_administrativo' THEN
+    v_mot := 'sin_permiso';
+    IF v_hay AND app.es_editor_asignado_5e(p_torneo, p_partido, v_uid) THEN
+      v_rol := 'editor'; v_mot := NULL;
+      IF p_operacion IN ('partido.wo', 'partido.revertir_wo', 'partido.corregir', 'partido.evento_corregir') THEN v_mot := 'sin_permiso'; END IF;
+    END IF;
+  END IF;
+  IF v_mot IS NOT NULL THEN RAISE EXCEPTION 'acceso_denegado' USING ERRCODE = 'TC403', DETAIL = v_mot; END IF;
+  v_conf := app.equipos_en_conflicto_rt14(p_torneo, v_uid);
+  IF cardinality(v_conf) > 0 THEN
+    v_afect := CASE WHEN v_hay THEN ARRAY[pa.local_id, pa.visitante_id] ELSE ARRAY(SELECT id FROM app.inscripcion WHERE torneo_id = p_torneo) END;
+    IF v_afect && v_conf THEN RAISE EXCEPTION 'conflicto_interes' USING ERRCODE = 'TC403', DETAIL = 'rt14'; END IF;
+  END IF;
+  RETURN jsonb_build_object('rol', v_rol, 'uid', v_uid);
+END $$;
+
+-- ============ 15. Operación de eventos (registrar · anular · corregir) ============
+-- registrar: {tipo, jugador_id, minuto?, modo?}  — modo ∈ nuevo|atribuir y OBLIGATORIO en gol/autogol (nunca suma automática); prohibido en tarjetas.
+--   nuevo: el marcador del equipo acreditado sube 1 (máx. 99) y el evento queda vinculado a ese gol.
+--   atribuir: el gol YA está en el marcador como «sin autor» (sin_autor ≥ 1): el marcador no cambia.
+--   gol → equipo del jugador; autogol → el equipo RIVAL del jugador.
+-- anular: {evento_id, efecto?, motivo?} — efecto ∈ restar|conservar OBLIGATORIO en gol/autogol (conservar deja un gol sin autor); prohibido en tarjetas.
+-- corregir (solo finalizado): {goles_local, goles_visitante, motivo(≥10), anular?: [uuid], nuevos?: [{tipo, jugador_id, minuto?}]}: marcador final EXPLÍCITO.
+-- Solo en_juego admite registrar/anular (suspendido, programado, wo y finalizado no). Cada operación sube la versión del partido (una sola ganadora por versión).
+CREATE FUNCTION app.operar_evento(p_intento uuid, p_torneo uuid, p_partido uuid, p_operacion text, p_version integer, p_clave uuid, p_datos jsonb)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE a jsonb; v_uid uuid; v_rol text; v_sid uuid; pa app.partido; pn app.partido; v_numero integer; v_huella bytea; v_prev app.operacion_evento; v_datos jsonb := COALESCE(p_datos, '{}'::jsonb);
+        v_permitidas text[]; v_gl smallint; v_gv smallint; v_motivo text; v_resp jsonb; v_estado text; v_cn text; v_tipo text; v_modo text; v_efecto text; v_min smallint;
+        j app.jugador; ev app.evento_partido; c record; v_adv jsonb := '[]'::jsonb; v_acred uuid; v_id uuid; x jsonb; v_ids uuid[]; v_nuevos uuid[] := '{}'; v_anulados integer := 0;
+        v_prev_roja boolean; v_prev_amar integer; v_dif boolean;
+BEGIN
+  IF p_operacion IS NULL OR p_operacion NOT IN ('registrar', 'anular', 'corregir') THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+  a := app.autorizar_5e(p_intento, 'partido.evento_' || p_operacion, p_torneo, p_partido);
+  v_uid := (a ->> 'uid')::uuid; v_rol := a ->> 'rol'; v_sid := (app.claims() ->> 'sid')::uuid;
+  v_permitidas := CASE p_operacion WHEN 'registrar' THEN ARRAY['tipo', 'jugador_id', 'minuto', 'modo']
+                                   WHEN 'anular' THEN ARRAY['evento_id', 'efecto', 'motivo']
+                                   ELSE ARRAY['goles_local', 'goles_visitante', 'motivo', 'anular', 'nuevos'] END;
+  IF p_version IS NULL OR p_version < 1 OR p_clave IS NULL OR jsonb_typeof(v_datos) <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(v_datos) k WHERE k <> ALL (v_permitidas)) THEN
+    RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+  END IF;
+  PERFORM 1 FROM app.torneo WHERE id = p_torneo FOR SHARE;
+  SELECT * INTO pa FROM app.partido WHERE id = p_partido AND torneo_id = p_torneo FOR UPDATE;      -- serializa TODAS las operaciones del partido (eventos y marcador)
+  IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+  v_huella := sha256(convert_to(p_operacion || '|' || p_partido::text || '|' || p_version::text || '|' || v_datos::text, 'UTF8'));
+  SELECT * INTO v_prev FROM app.operacion_evento WHERE usuario_id = v_uid AND clave = p_clave;
+  IF FOUND THEN
+    IF v_prev.huella <> v_huella OR v_prev.partido_id <> p_partido OR v_prev.torneo_id <> p_torneo OR v_prev.operacion <> p_operacion THEN
+      RAISE EXCEPTION 'clave_idempotencia_reutilizada' USING ERRCODE = 'TC409';
+    END IF;
+    PERFORM app.registrar_ejecucion(p_intento);
+    RETURN v_prev.respuesta || jsonb_build_object('repetida', true);
+  END IF;
+  IF pa.version <> p_version THEN
+    RAISE EXCEPTION 'version_desactualizada' USING ERRCODE = 'TC409',
+      DETAIL = app.json_resultado_5e(pa, (SELECT numero FROM app.jornada WHERE id = pa.jornada_id))::text;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM app.calendario cc WHERE cc.id = pa.calendario_id AND cc.estado = 'vigente') THEN RAISE EXCEPTION 'calendario_archivado' USING ERRCODE = 'TC409'; END IF;
+  SELECT * INTO c FROM app.eventos_equipo_5e2(pa.id);
+  v_gl := pa.goles_local; v_gv := pa.goles_visitante;
+
+  IF p_operacion = 'registrar' THEN
+    IF pa.estado <> 'en_juego' THEN RAISE EXCEPTION 'partido_no_admite_eventos' USING ERRCODE = 'TC409'; END IF;
+    v_tipo := v_datos ->> 'tipo';
+    IF jsonb_typeof(v_datos -> 'tipo') IS DISTINCT FROM 'string' OR v_tipo NOT IN ('gol', 'autogol', 'amarilla', 'roja')
+       OR jsonb_typeof(v_datos -> 'jugador_id') IS DISTINCT FROM 'string' OR (v_datos ->> 'jugador_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       OR (v_datos ? 'minuto' AND jsonb_typeof(v_datos -> 'minuto') <> 'null' AND (jsonb_typeof(v_datos -> 'minuto') <> 'number' OR (v_datos ->> 'minuto') !~ '^[0-9]{1,3}$' OR (v_datos ->> 'minuto')::integer > 150))
+       OR (v_datos ? 'modo' AND (jsonb_typeof(v_datos -> 'modo') <> 'string' OR (v_datos ->> 'modo') NOT IN ('nuevo', 'atribuir'))) THEN
+      RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+    END IF;
+    v_min := CASE WHEN jsonb_typeof(v_datos -> 'minuto') = 'number' THEN (v_datos ->> 'minuto')::smallint END;
+    v_modo := v_datos ->> 'modo';
+    SELECT * INTO j FROM app.jugador WHERE id = (v_datos ->> 'jugador_id')::uuid AND torneo_id = p_torneo FOR SHARE;       -- una baja concurrente espera o ya se vio
+    IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+    IF j.inscripcion_id NOT IN (pa.local_id, pa.visitante_id) THEN RAISE EXCEPTION 'jugador_fuera_del_partido' USING ERRCODE = 'TC422'; END IF;
+    IF j.estado <> 'activo' THEN RAISE EXCEPTION 'jugador_no_activo' USING ERRCODE = 'TC409'; END IF;
+    IF v_tipo IN ('gol', 'autogol') THEN
+      IF v_modo IS NULL THEN RAISE EXCEPTION 'modo_obligatorio' USING ERRCODE = 'TC422'; END IF;
+      v_acred := CASE WHEN (v_tipo = 'gol') = (j.inscripcion_id = pa.local_id) THEN pa.local_id ELSE pa.visitante_id END;     -- el autogol se acredita al rival
+      IF v_modo = 'nuevo' THEN
+        IF (CASE WHEN v_acred = pa.local_id THEN v_gl ELSE v_gv END) >= 99 THEN RAISE EXCEPTION 'marcador_maximo' USING ERRCODE = 'TC409'; END IF;
+        IF v_acred = pa.local_id THEN v_gl := v_gl + 1; ELSE v_gv := v_gv + 1; END IF;
+      ELSE
+        IF (CASE WHEN v_acred = pa.local_id THEN v_gl - c.ev_local ELSE v_gv - c.ev_visitante END) < 1 THEN RAISE EXCEPTION 'sin_gol_sin_autor' USING ERRCODE = 'TC409'; END IF;
+      END IF;
+    ELSIF v_modo IS NOT NULL THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+    END IF;
+    -- Advertencias (RD-EVT-06): no bloquean.
+    SELECT EXISTS (SELECT 1 FROM app.evento_partido WHERE partido_id = pa.id AND jugador_id = j.id AND tipo = 'roja' AND estado = 'activo') INTO v_prev_roja;
+    SELECT count(*) INTO v_prev_amar FROM app.evento_partido WHERE partido_id = pa.id AND jugador_id = j.id AND tipo = 'amarilla' AND estado = 'activo';
+    IF v_prev_roja THEN v_adv := v_adv || to_jsonb('jugador_expulsado'::text); END IF;
+    IF v_tipo = 'amarilla' AND v_prev_amar >= 1 AND NOT v_prev_roja THEN v_adv := v_adv || to_jsonb('segunda_amarilla_sugerir_roja'::text); END IF;
+    UPDATE app.partido SET goles_local = v_gl, goles_visitante = v_gv, version = pa.version + 1, actualizado_por = v_uid WHERE id = pa.id RETURNING * INTO pn;
+    INSERT INTO app.evento_partido (torneo_id, partido_id, inscripcion_id, jugador_id, tipo, minuto, creado_por) VALUES (p_torneo, pa.id, j.inscripcion_id, j.id, v_tipo, v_min, v_uid) RETURNING * INTO ev;
+    v_id := ev.id;
+    INSERT INTO app.historial_evento (torneo_id, partido_id, evento_id, operacion, version_partido, tipo, inscripcion_id, jugador_id, minuto, modo, via, actor_id, rol_actor, clave_operacion)
+    VALUES (p_torneo, pa.id, ev.id, 'registrar', pn.version, v_tipo, j.inscripcion_id, j.id, v_min, v_modo, 'en_juego', v_uid, v_rol, p_clave);
+    PERFORM app.registrar_auditoria('evento.registrado', v_uid, v_rol, 'partido', pn.id, p_torneo,
+      jsonb_build_object('version', pa.version, 'goles_local', pa.goles_local, 'goles_visitante', pa.goles_visitante),
+      jsonb_build_object('evento_id', ev.id, 'tipo', v_tipo, 'jugador_id', j.id, 'modo', v_modo, 'version', pn.version, 'goles_local', pn.goles_local, 'goles_visitante', pn.goles_visitante), NULL, 'api', v_sid);
+
+  ELSIF p_operacion = 'anular' THEN
+    IF pa.estado <> 'en_juego' THEN RAISE EXCEPTION 'partido_no_admite_eventos' USING ERRCODE = 'TC409'; END IF;
+    v_motivo := NULLIF(btrim(v_datos ->> 'motivo'), '');
+    IF jsonb_typeof(v_datos -> 'evento_id') IS DISTINCT FROM 'string' OR (v_datos ->> 'evento_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       OR (v_datos ? 'efecto' AND (jsonb_typeof(v_datos -> 'efecto') <> 'string' OR (v_datos ->> 'efecto') NOT IN ('restar', 'conservar')))
+       OR (v_datos ? 'motivo' AND (jsonb_typeof(v_datos -> 'motivo') <> 'string' OR v_motivo IS NULL OR char_length(v_motivo) > 200 OR v_motivo ~ '[[:cntrl:]]')) THEN
+      RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+    END IF;
+    SELECT * INTO ev FROM app.evento_partido WHERE id = (v_datos ->> 'evento_id')::uuid AND partido_id = pa.id AND torneo_id = p_torneo FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+    IF ev.estado <> 'activo' THEN RAISE EXCEPTION 'evento_ya_anulado' USING ERRCODE = 'TC409'; END IF;
+    v_efecto := v_datos ->> 'efecto';
+    IF ev.tipo IN ('gol', 'autogol') THEN
+      IF v_efecto IS NULL THEN RAISE EXCEPTION 'efecto_obligatorio' USING ERRCODE = 'TC422'; END IF;
+      v_acred := CASE WHEN (ev.tipo = 'gol') = (ev.inscripcion_id = pa.local_id) THEN pa.local_id ELSE pa.visitante_id END;
+      IF v_efecto = 'restar' THEN
+        IF v_acred = pa.local_id THEN v_gl := v_gl - 1; ELSE v_gv := v_gv - 1; END IF;
+      END IF;
+    ELSIF v_efecto IS NOT NULL THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+    END IF;
+    UPDATE app.evento_partido SET estado = 'anulado', anulado_por = v_uid, anulado_en = now(), efecto_marcador = v_efecto WHERE id = ev.id;
+    -- Nunca marcadores negativos: por el invariante, marcador ≥ eventos activos (ya sin este evento) ≥ 0; el CHECK del partido es la red final.
+    UPDATE app.partido SET goles_local = v_gl, goles_visitante = v_gv, version = pa.version + 1, actualizado_por = v_uid WHERE id = pa.id RETURNING * INTO pn;
+    v_id := ev.id;
+    INSERT INTO app.historial_evento (torneo_id, partido_id, evento_id, operacion, version_partido, tipo, inscripcion_id, jugador_id, minuto, efecto, via, motivo, actor_id, rol_actor, clave_operacion)
+    VALUES (p_torneo, pa.id, ev.id, 'anular', pn.version, ev.tipo, ev.inscripcion_id, ev.jugador_id, ev.minuto, v_efecto, 'en_juego', v_motivo, v_uid, v_rol, p_clave);
+    PERFORM app.registrar_auditoria('evento.anulado', v_uid, v_rol, 'partido', pn.id, p_torneo,
+      jsonb_build_object('version', pa.version, 'goles_local', pa.goles_local, 'goles_visitante', pa.goles_visitante),
+      jsonb_build_object('evento_id', ev.id, 'tipo', ev.tipo, 'efecto', v_efecto, 'version', pn.version, 'goles_local', pn.goles_local, 'goles_visitante', pn.goles_visitante), v_motivo, 'api', v_sid);
+
+  ELSE   -- corregir (finalizado): atómico, con motivo, historial y marcador final explícito
+    IF pa.estado <> 'finalizado' THEN RAISE EXCEPTION 'transicion_no_permitida' USING ERRCODE = 'TC409'; END IF;
+    v_motivo := NULLIF(btrim(v_datos ->> 'motivo'), '');
+    IF v_motivo IS NULL OR jsonb_typeof(v_datos -> 'motivo') <> 'string' OR char_length(v_motivo) < 10 THEN RAISE EXCEPTION 'motivo_obligatorio' USING ERRCODE = 'TC422'; END IF;
+    IF char_length(v_motivo) > 200 OR v_motivo ~ '[[:cntrl:]]' THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+    IF NOT (v_datos ? 'goles_local' AND v_datos ? 'goles_visitante') THEN RAISE EXCEPTION 'marcador_obligatorio' USING ERRCODE = 'TC422'; END IF;
+    v_gl := app.marcador_valido_5e(v_datos -> 'goles_local'); v_gv := app.marcador_valido_5e(v_datos -> 'goles_visitante');
+    IF v_gl IS NULL OR v_gv IS NULL THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+    IF (v_datos ? 'anular' AND (jsonb_typeof(v_datos -> 'anular') <> 'array' OR jsonb_array_length(v_datos -> 'anular') > 20))
+       OR (v_datos ? 'nuevos' AND (jsonb_typeof(v_datos -> 'nuevos') <> 'array' OR jsonb_array_length(v_datos -> 'nuevos') > 20)) THEN
+      RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+    END IF;
+    v_dif := (v_gl, v_gv) IS DISTINCT FROM (pa.goles_local, pa.goles_visitante);
+    PERFORM set_config('app.corr_evento', 'on', true);
+    -- 1) anulaciones (efecto sobre el marcador: el marcador final explícito manda)
+    v_ids := '{}';
+    FOR x IN SELECT value FROM jsonb_array_elements(COALESCE(v_datos -> 'anular', '[]'::jsonb)) LOOP
+      IF jsonb_typeof(x) <> 'string' OR (x #>> '{}') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+      IF (x #>> '{}')::uuid = ANY (v_ids) THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+      v_ids := v_ids || (x #>> '{}')::uuid;
+      SELECT * INTO ev FROM app.evento_partido WHERE id = (x #>> '{}')::uuid AND partido_id = pa.id AND torneo_id = p_torneo FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+      IF ev.estado <> 'activo' THEN RAISE EXCEPTION 'evento_ya_anulado' USING ERRCODE = 'TC409'; END IF;
+      UPDATE app.evento_partido SET estado = 'anulado', anulado_por = v_uid, anulado_en = now() WHERE id = ev.id;
+      v_anulados := v_anulados + 1;
+    END LOOP;
+    IF v_anulados = 0 AND NOT v_dif AND jsonb_array_length(COALESCE(v_datos -> 'nuevos', '[]'::jsonb)) = 0 THEN RAISE EXCEPTION 'sin_cambios' USING ERRCODE = 'TC409'; END IF;
+    -- 2) marcador final explícito (el guardián exige marcador ≥ eventos activos restantes)
+    UPDATE app.partido SET goles_local = v_gl, goles_visitante = v_gv, version = pa.version + 1, actualizado_por = v_uid WHERE id = pa.id RETURNING * INTO pn;
+    -- 3) eventos nuevos (el guardián posterior exige que no superen el marcador)
+    FOR x IN SELECT value FROM jsonb_array_elements(COALESCE(v_datos -> 'nuevos', '[]'::jsonb)) LOOP
+      IF jsonb_typeof(x) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(x) k WHERE k NOT IN ('tipo', 'jugador_id', 'minuto'))
+         OR jsonb_typeof(x -> 'tipo') IS DISTINCT FROM 'string' OR (x ->> 'tipo') NOT IN ('gol', 'autogol', 'amarilla', 'roja')
+         OR jsonb_typeof(x -> 'jugador_id') IS DISTINCT FROM 'string' OR (x ->> 'jugador_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         OR (x ? 'minuto' AND jsonb_typeof(x -> 'minuto') <> 'null' AND (jsonb_typeof(x -> 'minuto') <> 'number' OR (x ->> 'minuto') !~ '^[0-9]{1,3}$' OR (x ->> 'minuto')::integer > 150)) THEN
+        RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
+      END IF;
+      SELECT * INTO j FROM app.jugador WHERE id = (x ->> 'jugador_id')::uuid AND torneo_id = p_torneo FOR SHARE;
+      IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+      INSERT INTO app.evento_partido (torneo_id, partido_id, inscripcion_id, jugador_id, tipo, minuto, creado_por)
+      VALUES (p_torneo, pa.id, j.inscripcion_id, j.id, x ->> 'tipo', CASE WHEN jsonb_typeof(x -> 'minuto') = 'number' THEN (x ->> 'minuto')::smallint END, v_uid) RETURNING * INTO ev;
+      v_nuevos := v_nuevos || ev.id;
+    END LOOP;
+    -- historial: una fila por evento (misma versión del partido) y una fila de corrección del resultado
+    INSERT INTO app.historial_evento (torneo_id, partido_id, evento_id, operacion, version_partido, tipo, inscripcion_id, jugador_id, minuto, via, motivo, actor_id, rol_actor, clave_operacion)
+      SELECT p_torneo, pa.id, e.id, 'anular', pn.version, e.tipo, e.inscripcion_id, e.jugador_id, e.minuto, 'correccion', v_motivo, v_uid, v_rol, p_clave FROM app.evento_partido e WHERE e.id = ANY (v_ids);
+    INSERT INTO app.historial_evento (torneo_id, partido_id, evento_id, operacion, version_partido, tipo, inscripcion_id, jugador_id, minuto, via, motivo, actor_id, rol_actor, clave_operacion)
+      SELECT p_torneo, pa.id, e.id, 'registrar', pn.version, e.tipo, e.inscripcion_id, e.jugador_id, e.minuto, 'correccion', v_motivo, v_uid, v_rol, p_clave FROM app.evento_partido e WHERE e.id = ANY (v_nuevos);
+    PERFORM app.registrar_auditoria('evento.corregido', v_uid, v_rol, 'partido', pn.id, p_torneo,
+      jsonb_build_object('version', pa.version, 'goles_local', pa.goles_local, 'goles_visitante', pa.goles_visitante),
+      jsonb_build_object('version', pn.version, 'goles_local', pn.goles_local, 'goles_visitante', pn.goles_visitante, 'anulados', v_anulados, 'nuevos', cardinality(v_nuevos)), v_motivo, 'api', v_sid);
+  END IF;
+
+  INSERT INTO app.historial_resultado (torneo_id, partido_id, version_resultante, operacion, estado_anterior, estado_nuevo,
+                                       goles_local_antes, goles_visitante_antes, goles_local_despues, goles_visitante_despues, wo_tipo, motivo, actor_id, rol_actor, clave_operacion)
+  VALUES (p_torneo, pa.id, pn.version, CASE WHEN p_operacion = 'corregir' THEN 'corregir' ELSE 'evento' END, pa.estado, pn.estado,
+          pa.goles_local, pa.goles_visitante, pn.goles_local, pn.goles_visitante, pn.wo_tipo, v_motivo, v_uid, v_rol, p_clave);
+  SELECT numero INTO v_numero FROM app.jornada WHERE id = pn.jornada_id;
+  v_resp := jsonb_build_object('ok', true, 'repetida', false, 'partido', app.json_resultado_5e(pn, v_numero), 'evento_id', v_id,
+                               'eventos_nuevos', to_jsonb(v_nuevos), 'eventos_anulados', v_anulados, 'advertencias', v_adv);
+  INSERT INTO app.operacion_evento (usuario_id, clave, operacion, torneo_id, partido_id, huella, respuesta) VALUES (v_uid, p_clave, p_operacion, p_torneo, pn.id, v_huella, v_resp);
+  PERFORM app.registrar_ejecucion(p_intento);
+  RETURN v_resp;
+EXCEPTION
+  WHEN unique_violation OR check_violation OR not_null_violation OR foreign_key_violation OR invalid_text_representation OR numeric_value_out_of_range THEN
+    GET STACKED DIAGNOSTICS v_estado = RETURNED_SQLSTATE, v_cn = CONSTRAINT_NAME;
+    PERFORM app.error_restriccion_5e2(v_cn, v_estado);
+END $$;
+
+-- ============ 16. Lectura de eventos (administración con nombres; editor asignado con etiqueta y dorsal) ============
+CREATE FUNCTION app.listar_eventos(p_torneo uuid, p_partido uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE v_uid uuid := app.usuario_actual(); a jsonb; v_admin boolean; pa app.partido;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'sesion_no_vigente' USING ERRCODE = 'TC401'; END IF;
+  v_admin := app.mfa_requerido(v_uid);
+  IF v_admin THEN
+    a := app.autorizar_5b(p_torneo);
+    IF NOT a ? 'rol' THEN RETURN a; END IF;
+  ELSIF NOT app.es_editor_asignado_5e(p_torneo, p_partido, v_uid) THEN
+    PERFORM app.registrar_evento('acceso.denegado', v_uid, (app.claims() ->> 'sid')::uuid, 'denegado', jsonb_build_object('motivo', 'sin_permiso', 'origen', '5e'));
+    RETURN jsonb_build_object('ok', false, 'codigo', 'acceso_denegado', 'motivo', 'sin_permiso');
+  END IF;
+  SELECT * INTO pa FROM app.partido WHERE id = p_partido AND torneo_id = p_torneo;
+  IF NOT FOUND THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422'; END IF;
+  RETURN jsonb_build_object('ok', true,
+    'partido', app.json_resultado_5e(pa, (SELECT numero FROM app.jornada WHERE id = pa.jornada_id)),
+    'eventos', COALESCE((SELECT jsonb_agg(app.json_evento_5e2(e, v_admin) ORDER BY e.minuto NULLS LAST, e.orden) FROM app.evento_partido e WHERE e.partido_id = pa.id), '[]'::jsonb),
+    'jugadores', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', j.id, 'inscripcion_id', j.inscripcion_id, 'dorsal', j.dorsal, 'etiqueta', app.etiqueta_jugador_5e2(j.id))
+                                              || CASE WHEN v_admin THEN jsonb_build_object('nombre', j.nombre, 'apellidos', j.apellidos) ELSE '{}'::jsonb END
+                                            ORDER BY j.inscripcion_id, j.dorsal NULLS LAST, j.apellidos, j.nombre, j.id)
+                             FROM app.jugador j WHERE j.torneo_id = p_torneo AND j.inscripcion_id IN (pa.local_id, pa.visitante_id) AND j.estado = 'activo'), '[]'::jsonb));
+END $$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA app FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.operar_evento(uuid, uuid, uuid, text, integer, uuid, jsonb), app.listar_eventos(uuid, uuid) TO authenticated;
