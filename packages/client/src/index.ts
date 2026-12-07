@@ -15,7 +15,9 @@ export type CodigoError =
   // 5D: calendario (conflictos y restricciones; códigos propios de la API).
   | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida"
   // 5E-1: resultados.
-  | "transicion_no_permitida" | "confirmacion_requerida" | "wo_no_habilitado" | "motivo_obligatorio" | "marcador_obligatorio";
+  | "transicion_no_permitida" | "confirmacion_requerida" | "wo_no_habilitado" | "motivo_obligatorio" | "marcador_obligatorio"
+  // 5E-2: jugadores y plantillas.
+  | "dorsal_duplicado" | "jugador_no_editable" | "jugador_pendiente_verificacion" | "sin_cambios";
 
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
@@ -147,6 +149,27 @@ export interface SolicitudOperacion {
 export interface ConflictoVersion { codigo: "version_desactualizada"; version_vigente: number; partido: PartidoResultado }
 export interface RespuestaOperacion { ok: true; repetida: boolean; torneo_iniciado: boolean; inicio_registrado: boolean; partido: PartidoResultado }
 
+// ----- 5E-2: jugadores y plantillas (solo nombre, apellidos, dorsal, posición y marca interna de menor; sin datos de contacto ni de identidad) -----
+export type EstadoJugador = "activo" | "pendiente_verificacion" | "baja" | "rechazado";
+export type PosicionJugador = "portero" | "defensa" | "mediocampista" | "delantero";
+export interface Jugador {
+  id: string; inscripcion_id: string; nombre: string; apellidos: string; dorsal: number | null; posicion: PosicionJugador | null;
+  es_menor: boolean; estado: EstadoJugador; version: number;
+}
+export interface EquipoRef { id: string; nombre: string; abreviatura: string }
+export interface EquipoPlantilla extends EquipoRef { color_principal: string; color_secundario: string; jugadores: Jugador[]; bajas: number }
+export interface PendienteVerificacion { jugador: Jugador; equipo: EquipoRef; coincidencias: { jugador: Jugador; equipo: EquipoRef }[]; puede_resolver: boolean }
+export interface VistaPlantillas {
+  ok: true; rol_efectivo: string; equipos: EquipoPlantilla[]; pendientes: PendienteVerificacion[]; conflicto: { equipos: string[]; puede_ejecutar: boolean };
+}
+export interface MiPlantilla { torneo: { id: string; nombre: string }; equipo: Omit<EquipoPlantilla, "jugadores" | "bajas">; jugadores: Jugador[]; bajas: number }
+export type OperacionJugador = "alta" | "editar" | "baja" | "verificar";
+export interface DatosJugador { nombre?: string; apellidos?: string; es_menor?: boolean; dorsal?: number | null; posicion?: PosicionJugador | null; motivo?: string; decision?: "homonimo" | "misma_persona" }
+export interface SolicitudJugador {
+  torneo_id: string; inscripcion_id: string; operacion: OperacionJugador; jugador_id?: string; version_base?: number; clave_idempotencia: string; datos?: DatosJugador;
+}
+export interface RespuestaJugador { ok: true; repetida: boolean; jugador_id: string; estado: EstadoJugador; version: number; requiere_verificacion: boolean }
+
 export interface ConfigCliente {
   /** Base de las operaciones de autenticación (en desarrollo: la pasarela local). */
   authBase: string;
@@ -158,6 +181,7 @@ export interface ConfigCliente {
 
 const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "transicion_no_permitida", "confirmacion_requerida", "wo_no_habilitado", "motivo_obligatorio", "marcador_obligatorio",
+  "dorsal_duplicado", "jugador_no_editable", "jugador_pendiente_verificacion", "sin_cambios",
   "credenciales_invalidas", "intentos_excedidos", "token_invalido", "token_vencido", "sesion_no_vigente", "acceso_denegado",
   "registro_no_permitido", "mfa_invalido", "mfa_no_enrolado", "mfa_ya_enrolado", "sin_enrolamiento_pendiente", "entrada_invalida",
   "error_interno", "torneo_duplicado", "equipo_nombre_duplicado", "equipo_abreviatura_duplicada", "cupo_equipos_agotado", "version_desactualizada",
@@ -273,6 +297,10 @@ export function crearCliente(cfg: ConfigCliente) {
       llamar<{ ok: true; items: EntradaHistorial[] }>(`${cfg.rpcBase}/historial_partido`, token, { torneo_id, partido_id }),
     /** La clave de idempotencia la genera la interfaz por intención y se reutiliza en los reintentos de esa misma intención. */
     operarPartido: (token: string, d: SolicitudOperacion) => llamar<RespuestaOperacion>(`${cfg.rpcBase}/operar_partido`, token, d as unknown as Record<string, unknown>),
+    // ----- 5E-2 -----
+    obtenerPlantillas: (token: string, torneo_id: string) => llamar<VistaPlantillas>(`${cfg.rpcBase}/obtener_plantillas`, token, { torneo_id }),
+    misPlantillas: (token: string) => llamar<{ ok: true; items: MiPlantilla[] }>(`${cfg.rpcBase}/mis_plantillas`, token, {}),
+    operarJugador: (token: string, d: SolicitudJugador) => llamar<RespuestaJugador>(`${cfg.rpcBase}/operar_jugador`, token, d as unknown as Record<string, unknown>),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),
   };

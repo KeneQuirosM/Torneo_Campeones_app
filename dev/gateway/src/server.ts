@@ -11,6 +11,7 @@ import { EntradaInvalida, OPERACIONES_5B, sqlOperacion, validar } from "./rutas5
 import { OperacionRechazada } from "./intentos.ts";
 import { ErrorRuta5d, manejar5d } from "./rutas5d.ts";
 import { manejar5e, RUTAS_5E } from "./rutas5e.ts";
+import { manejar5e2, RUTAS_5E2 } from "./rutas5e2.ts";
 import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
@@ -277,6 +278,14 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
       try { r5e = await manejar5e(ruta, cuerpo, sesion5e, bd); }
       catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
       if (r5e) { res.statusCode = 200; res.end(JSON.stringify(r5e)); return; }
+    }
+    // ===== 5E-2 · jugadores y plantillas: esquemas cerrados; permisos, duplicados, versión e idempotencia en la base (P-A). =====
+    if (ruta.startsWith("/rpc/") && (RUTAS_5E2 as readonly string[]).includes(ruta.slice(5))) {
+      const sesion5e2 = await autenticar(req);
+      let r5e2: Record<string, unknown> | null;
+      try { r5e2 = await manejar5e2(ruta, cuerpo, sesion5e2, bd); }
+      catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
+      if (r5e2) { res.statusCode = 200; res.end(JSON.stringify(r5e2)); return; }
     }
     const op5c = ruta.startsWith("/rpc/") && Object.hasOwn(OPERACIONES_5C, ruta.slice(5)) ? OPERACIONES_5C[ruta.slice(5)] : undefined;
     if (op5c) {

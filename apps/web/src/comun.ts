@@ -63,6 +63,10 @@ export const MENSAJES: Partial<Record<CodigoError, string>> = {
   wo_no_habilitado: "El reglamento vigente no habilita el W.O.",
   motivo_obligatorio: "Escriba un motivo de al menos 10 caracteres.",
   marcador_obligatorio: "Escriba el marcador de ambos equipos (enteros de 0 a 99).",
+  // 5E-2: jugadores y plantillas.
+  dorsal_duplicado: "Ese dorsal ya lo usa otro jugador activo del equipo.",
+  jugador_no_editable: "Ese jugador está dado de baja o fue rechazado y ya no se edita.",
+  jugador_pendiente_verificacion: "El nombre de un jugador en verificación no se cambia: lo resuelve el organizador.",
   sin_conexion: "No hay conexión con el servidor. Revise su red e intente de nuevo.",
 };
 const MOTIVOS_DENEGADO: Record<string, string> = {

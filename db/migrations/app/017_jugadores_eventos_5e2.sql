@@ -396,7 +396,8 @@ BEGIN
     SELECT jsonb_agg(jsonb_build_object('torneo', jsonb_build_object('id', t.id, 'nombre', t.nombre),
         'equipo', jsonb_build_object('id', i.id, 'nombre', i.nombre, 'abreviatura', i.abreviatura, 'color_principal', i.color_principal, 'color_secundario', i.color_secundario),
         'jugadores', COALESCE((SELECT jsonb_agg(app.json_jugador_5e2(j) ORDER BY j.dorsal NULLS LAST, j.apellidos, j.nombre, j.id) FROM app.jugador j
-                                WHERE j.inscripcion_id = i.id AND j.torneo_id = i.torneo_id AND j.estado IN ('activo', 'pendiente_verificacion')), '[]'::jsonb)) ORDER BY t.nombre, i.nombre)
+                                WHERE j.inscripcion_id = i.id AND j.torneo_id = i.torneo_id AND j.estado IN ('activo', 'pendiente_verificacion')), '[]'::jsonb),
+        'bajas', (SELECT count(*) FROM app.jugador j WHERE j.inscripcion_id = i.id AND j.torneo_id = i.torneo_id AND j.estado = 'baja')) ORDER BY t.nombre, i.nombre)
       FROM app.rol_torneo r JOIN app.usuario u ON u.id = r.usuario_id AND u.estado = 'activo'
       JOIN app.inscripcion i ON i.id = r.inscripcion_id AND i.torneo_id = r.torneo_id JOIN app.torneo t ON t.id = r.torneo_id
      WHERE r.usuario_id = v_uid AND r.rol = 'delegado' AND r.estado = 'activa'), '[]'::jsonb));

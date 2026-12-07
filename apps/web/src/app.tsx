@@ -8,17 +8,18 @@ import { SeccionTorneos } from "./torneos/seccion.tsx";
 import { SeccionAccesos } from "./accesos/seccion.tsx";
 import { AceptarInvitacion } from "./accesos/aceptar.tsx";
 import { MisPartidos } from "./torneos/mis-partidos.tsx";
+import { MiEquipo } from "./torneos/plantillas.tsx";
 import { MisAccesos } from "./accesos/mis-accesos.tsx";
 
-type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos";
-const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos" };
+type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo";
+const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo" };
 const TOKEN_INVITACION = /^invitacion\/([A-Za-z0-9_-]{43})$/;
 
 // El token vive solo en memoria (no se persiste). Es una credencial sintética de desarrollo.
 interface Credencial { token: string; siguiente: SiguientePaso }
 
 const leerHash = (): string => window.location.hash.replace(/^#\/?/, "");
-const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
+const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
 
 export function App(): JSX.Element {
   const [hash, setHash] = useState<string>(leerHash());
@@ -76,7 +77,8 @@ export function App(): JSX.Element {
         {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); if (tokenInv) setRetorno("invitacion"); ir(c.siguiente === "ninguno" ? (tokenInv ? "invitacion" : "perfil") : "mfa"); }} /> : null}
         {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
-        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a></p> : null}
+        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a></p> : null}
+        {ruta === "mi-equipo" && cred ? <MiEquipo token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "mis-partidos" && cred ? <MisPartidos token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "panel" && cred ? <Panel token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "invitacion" ? <AceptarInvitacion tokenInvitacion={tokenInv} cred={cred} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} alIniciarSesion={() => ir("ingresar")} alUsar={() => setTokenInv(null)} /> : null}

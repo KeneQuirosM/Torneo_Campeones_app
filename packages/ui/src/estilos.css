@@ -82,6 +82,7 @@ a { color: var(--tc-violeta-claro); }
 .tc-secreto { font-family: var(--tc-fuente-mono); letter-spacing: .08em; word-break: break-all; background: var(--tc-campo); border: 1px dashed var(--tc-linea-campo); border-radius: 10px; padding: 10px 12px; }
 .tc-lista { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
 .tc-fila { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+.tc-dorsal { display: inline-block; min-width: 2.2em; text-align: center; font-weight: 700; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--tc-linea-campo); background: var(--tc-campo); color: var(--tc-texto); }
 @media (prefers-reduced-motion: reduce) { .tc-cargando { animation: none; } * { scroll-behavior: auto !important; } }
 
 /* ===== 5B: torneos, equipos y organizadores ===== */
