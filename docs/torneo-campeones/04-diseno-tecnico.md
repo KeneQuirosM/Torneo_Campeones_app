@@ -729,3 +729,24 @@ Estado: **en desarrollo, sin aprobación**. Alcance exclusivo de 5E-1. **Fuera d
 **Conflicto de versión (RD-RES-04).** `operar_partido` evalúa la autorización y la idempotencia ANTES de la versión; si la versión base no es la vigente, lanza `TC409 version_desactualizada` con `DETAIL` = JSON del partido vigente (el mismo que usan las lecturas, sin correo del editor). La pasarela responde HTTP 409 `{codigo, version_vigente, partido}` reconstruyendo el partido campo a campo desde una lista blanca (nunca texto libre de la base). Un actor no autorizado, o de un torneo ajeno, recibe 403/422 sin ningún dato del partido. No se sobrescribe nada; el rechazo queda como intento `fallida` (P-A). La interfaz muestra «Versión vigente: N · estado · marcador» y ofrece «Ver el estado vigente». El `version_desactualizada` del disparador (escrituras directas) no adjunta partido.
 
 **Limitaciones conocidas.** Sin consistencia marcador–eventos (Q-30, 5E-2). Sin reabrir (Q-40b).
+
+## 22. Módulo 5E-2 — jugadores, plantillas y eventos (implementado en desarrollo, 2026-12-07; **sin aprobación**)
+
+Migración `017_jugadores_eventos_5e2.sql` (única nueva). Datos sintéticos (`*@ejemplo.invalid`). Decisiones B1–B4 del responsable.
+
+**Alcance interno (B1).** Sin vistas públicas de jugadores, goleadores ni tarjetas. Sin documento, correo, teléfono, dirección, foto ni fecha de nacimiento. `es_menor` es interno y no autoriza publicación. El editor ve solo etiqueta y dorsal de los equipos de sus partidos asignados (PRV-11: «Jugador n.º 9 (ABV)»); el administrador ve además nombres. Homónimos (nombre normalizado igual): se levanta una verificación; el organizador puede aceptar que son personas distintas (auditado). `normalizar_texto` no pliega Ñ.
+
+**Jugadores.** `app.jugador` (baja lógica, versión, idempotencia por usuario+clave), `coincidencia_jugador`, `historial_jugador` y `operacion_jugador` (solo anexado). Funciones `autorizar_jugador`, `operar_jugador`, `obtener_plantillas`, `mis_plantillas`. Dorsal único por equipo entre activos. Delegado: solo su equipo (RT-14 sobre su conjunto de equipos).
+
+**Eventos y marcador (B2–B4).** Tipos: gol, autogol, tarjeta amarilla, tarjeta roja. Invariante `0 ≤ eventos_T ≤ marcador_T ≤ 99`, con `eventos_T` = goles activos de jugadores de T + autogoles activos de jugadores del rival; `sin_autor_T = marcador_T − eventos_T` es derivado (nunca un jugador ficticio, no entra en goleadores, no bloquea finalizar; se advierte la diferencia). Lo hace cumplir el disparador `partido_eventos_guarda`, así que marcador manual, finalizar y la corrección de 5E-1 lo respetan.
+- Registrar gol/autogol exige `modo`: `nuevo` (suma 1, máx. 99) o `atribuir` (requiere `sin_autor ≥ 1`; el marcador no cambia). El autogol acredita al rival. Tarjetas no llevan modo ni efecto.
+- Anular un gol exige `efecto`: `restar` (no deja marcador negativo) o `conservar` (queda como gol sin autor).
+- Registro y anulación ordinarios solo con el partido `en_juego`. Los finalizados usan únicamente `operar_evento('corregir')`: atómica (anular → marcador final → nuevos), con motivo ≥ 10 y historial; excluye al editor. La interfaz proyecta el piso del marcador con los cambios marcados.
+- Concurrencia: `FOR SHARE` torneo + `FOR UPDATE` partido; cada operación incrementa `partido.version` (409 `version_desactualizada` con versión vigente); idempotencia por (usuario, clave) antes de la versión. P-A con auditoría de rechazos y RT-14 vía `autorizar_5e`. Advertencias no bloqueantes: `segunda_amarilla_sugerir_roja`, `jugador_expulsado`.
+- RD-WO-06: estructuralmente inviolable (los eventos solo existen desde `en_juego`; `wo` solo parte de `programado`); el disparador `wo_con_eventos` es una red defensiva.
+
+**Posible contradicción a presentar.** Los fixtures «suma mayor» de RD-EVT-04 (eventos > marcador) quedan **rechazados** por la consistencia B3; se detuvo ese cambio concreto y se deja para decisión.
+
+**Pruebas.** pgTAP 1119/0 (17: 78 casos; 18: 134), Vitest 178/178, Playwright 58/58 (`plantillas5e2`, `eventos5e2`), escáner de secretos sin hallazgos. Evidencia: `evidencia-5e/20–23` (plantillas) y `30–34` (eventos), escritorio y móvil.
+
+**Pendientes.** Q-31 (cierre de plantilla), Q-41 (provisional), Q-20/PRV-02..06 (exposición pública), anonimización/Q-42, goleadores para la fase de estadísticas, Q-29, Q-40(b), 5E-3.

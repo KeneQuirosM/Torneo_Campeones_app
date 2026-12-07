@@ -1015,3 +1015,8 @@
 - El responsable aceptó funcionalmente 5E-1 con una corrección obligatoria. **RD-RES-04:** el 409 por versión desactualizada ahora devuelve `version_vigente` y el partido vigente (solo si el actor está autorizado; lista blanca de campos; sin detalle SQL), sin sobrescribir cambios ajenos; idempotencia y concurrencia intactas. Se editó la migración 016 (aún sin aprobar ni integrar; no es una migración histórica).
 - Pruebas: pgTAP 907/0, Vitest 160/160, Playwright 50/50, secretos y build sin hallazgos.
 - **5E-1 — ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES.** 5E-2 y 5E-3 siguen pendientes (5E no está cerrado). Sin merge, PR ni despliegue.
+
+## 2026-12-07 — 5E-2 (jugadores, plantillas y eventos) implementado en desarrollo
+
+- Rama `claude/fase-5e-resultados`: migración 017, rutas de pasarela, interfaz de plantillas y eventos, pruebas y evidencia (`evidencia-5e/20–34`). Pruebas: pgTAP 1119/0, Vitest 178/178, Playwright 58/58, secretos sin hallazgos. Diseño en `04-diseno-tecnico.md` §22.
+- **Estado: en desarrollo, sin aprobación.** Posible contradicción: los fixtures «suma mayor» de RD-EVT-04 se rechazan por B3. Sin merge, PR ni despliegue; 5E-3 no iniciado.

@@ -1516,3 +1516,10 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **Pruebas en desarrollo:** pgTAP 907/0; Vitest 160/160; Playwright 50/50 (incluye regresión 5A–5D); typecheck, build y escáner de secretos sin hallazgos. Datos sintéticos (`*@ejemplo.invalid`).
 - **Condiciones pendientes:** 5E-2 (eventos de jugadores; Q-20) y 5E-3 (sincronización sin conexión) **no iniciadas: 5E no está cerrado**; Q-29, Q-40(b), Q-30 y RD-WO-06 (enganche en 5E-2); RF-ACC-17; condiciones de producción de 5A–5D.
 - **No implica:** integración a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación real de sesiones, límites de frecuencia o accesibilidad manual (RNF-02). Condiciones pendientes sin cambios: RF-ACC-17, Q-20, Q-29, Q-40(b) y las ya listadas.
+
+### Registro de 5E-2 (2026-12-07) — **EN DESARROLLO, SIN APROBACIÓN**
+
+- **Alcance:** jugadores, plantillas y eventos (gol, autogol, tarjetas) con conciliación marcador–eventos, según decisiones B1–B4. Sin vistas públicas ni goleadores.
+- **Pruebas:** pgTAP 1119/0; Vitest 178/178; Playwright 58/58; escáner de secretos sin hallazgos. Datos sintéticos.
+- **Pendientes:** decisión sobre los fixtures «suma mayor» de RD-EVT-04; Q-31, Q-41, Q-20/PRV-02..06, Q-42, goleadores (estadísticas), Q-29, Q-40(b), 5E-3.
+- **No implica:** merge a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación de sesiones, límites de frecuencia o RNF-02.
