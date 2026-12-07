@@ -21,9 +21,11 @@ export class ErrorApi extends Error {
   readonly codigo: CodigoError;
   readonly estado: number;
   readonly motivo: string | null;
-  constructor(codigo: CodigoError, estado: number, motivo: string | null = null) {
+  /** RD-RES-04: en `version_desactualizada` de un partido, el estado vigente que la API ya autorizó a consultar. */
+  readonly vigente: PartidoResultado | null;
+  constructor(codigo: CodigoError, estado: number, motivo: string | null = null, vigente: PartidoResultado | null = null) {
     super(codigo);
-    this.codigo = codigo; this.estado = estado; this.motivo = motivo;
+    this.codigo = codigo; this.estado = estado; this.motivo = motivo; this.vigente = vigente;
   }
 }
 
@@ -141,6 +143,8 @@ export interface DatosOperacion { goles_local?: number; goles_visitante?: number
 export interface SolicitudOperacion {
   torneo_id: string; partido_id: string; operacion: OperacionPartido; version_base: number; clave_idempotencia: string; datos?: DatosOperacion;
 }
+/** Cuerpo 409 de `operarPartido` ante versión desactualizada (RD-RES-04). */
+export interface ConflictoVersion { codigo: "version_desactualizada"; version_vigente: number; partido: PartidoResultado }
 export interface RespuestaOperacion { ok: true; repetida: boolean; torneo_iniciado: boolean; inicio_registrado: boolean; partido: PartidoResultado }
 
 export interface ConfigCliente {
@@ -189,7 +193,8 @@ export function crearCliente(cfg: ConfigCliente) {
     try { json = texto ? (JSON.parse(texto) as Record<string, unknown>) : {}; } catch { /* cuerpo no JSON */ }
     if (!r.ok) {
       const c = typeof json["codigo"] === "string" && CODIGOS.has(json["codigo"]) ? (json["codigo"] as CodigoError) : "desconocido";
-      throw new ErrorApi(c, r.status, typeof json["motivo"] === "string" ? json["motivo"] : null);
+      const p = json["partido"], v = typeof p === "object" && p !== null && Number.isInteger((p as { version?: unknown }).version) && c === "version_desactualizada" ? (p as PartidoResultado) : null;
+      throw new ErrorApi(c, r.status, typeof json["motivo"] === "string" ? json["motivo"] : null, v);
     }
     return json as T;
   };

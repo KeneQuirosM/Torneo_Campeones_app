@@ -216,7 +216,8 @@ describe("idempotencia y concurrencia", () => {
     const estados = [r1.estado, r2.estado].sort();
     expect(estados).toEqual([200, 409]);
     const perdedor = r1.estado === 409 ? r1 : r2;
-    expect(perdedor.json).toEqual({ codigo: "version_desactualizada" });
+    expect(perdedor.json!["codigo"]).toBe("version_desactualizada");
+    expect(perdedor.json!["version_vigente"]).toBe(3);                    // RD-RES-04: la respuesta lleva la versión vigente (la de quien ganó)
     const f = await fila(p.id);
     expect(f.version).toBe(3);
     expect([f.goles_local, f.goles_visitante]).toEqual(r1.estado === 200 ? [3, 0] : [0, 4]);
@@ -376,6 +377,81 @@ describe("W.O. individual y doble, reversión e inicio irreversible", () => {
     expect(w.estado).toBe(409); expect(w.json).toEqual({ codigo: "wo_no_habilitado" });
     expect((await op(org, b, b.partidos[0]!, "iniciar", 1)).estado).toBe(200);
     expect(await inicios(a.id)).toBe(0); expect(await inicios(b.id)).toBe(1);
+  });
+});
+
+describe("RD-RES-04: conflicto de versión con la versión vigente", () => {
+  it("409 con versión vigente y estado actual autorizado; el resultado confirmado se conserva y no se filtra nada interno", async () => {
+    const a = await armar();
+    const p = a.partidos[0]!;
+    expect((await op(org, a, p, "iniciar", 1)).estado).toBe(200);
+    expect((await op(org, a, p, "marcador", 2, { goles_local: 2, goles_visitante: 1 })).estado).toBe(200);
+    // org2 sigue con la versión 2 (la que vio antes) e intenta pisar el marcador ya confirmado.
+    const antes = await historial(p.id);
+    const r = await op(org2, a, p, "marcador", 2, { goles_local: 9, goles_visitante: 9 });
+    expect(r.estado).toBe(409);
+    expect(r.json!["codigo"]).toBe("version_desactualizada");
+    expect(r.json!["version_vigente"]).toBe(3);
+    const v = r.json!["partido"] as Record<string, unknown>;
+    expect(v["id"]).toBe(p.id);
+    expect(v["version"]).toBe(3);
+    expect(v["estado"]).toBe("en_juego");
+    expect([v["goles_local"], v["goles_visitante"]]).toEqual([2, 1]);
+    expect(Object.keys(r.json!).sort()).toEqual(["codigo", "partido", "version_vigente"]);
+    expect(Object.keys(v).sort()).toEqual(["estado", "fecha", "goles_local", "goles_visitante", "hora", "id", "jornada", "jornada_id", "local", "sede", "version", "visitante", "vuelta", "wo_tipo"]);
+    expect(r.texto).not.toMatch(/@|correo|editor|SELECT|constraint|violates|TC4|torneo_id/i);   // sin datos personales ni detalle SQL
+    // Nada se sobrescribió ni se registró como éxito.
+    const f = await fila(p.id);
+    expect([f.version, f.goles_local, f.goles_visitante]).toEqual([3, 2, 1]);
+    expect(await historial(p.id)).toBe(antes);
+    // La recuperación: reintentar con la versión vigente que devolvió el conflicto funciona.
+    const ok = await op(org2, a, p, "marcador", r.json!["version_vigente"] as number, { goles_local: 2, goles_visitante: 2 });
+    expect(ok.estado).toBe(200);
+    expect((await fila(p.id)).goles_visitante).toBe(2);
+    // El rechazo quedó registrado como fallida en P-A (no huérfano).
+    const fallidas = (await intentos(a.id)).filter((i) => i.resultado === "fallida");
+    expect(fallidas.length).toBeGreaterThanOrEqual(1);
+    expect((await intentos(a.id)).filter((i) => i.resultado === null)).toHaveLength(0);
+  });
+  it("la idempotencia sigue primero: repetir la solicitud ya aplicada devuelve la respuesta original, no un conflicto", async () => {
+    const a = await armar();
+    const p = a.partidos[1]!;
+    const clave = randomUUID();
+    const r1 = await op(org, a, p, "iniciar", 1, undefined, clave);
+    const r2 = await op(org, a, p, "iniciar", 1, undefined, clave);
+    expect(r1.estado).toBe(200); expect(r2.estado).toBe(200); expect(r2.json!["repetida"]).toBe(true);
+    const r3 = await op(org, a, p, "iniciar", 1);   // clave nueva con versión vieja: conflicto con versión vigente
+    expect(r3.estado).toBe(409); expect(r3.json!["version_vigente"]).toBe(2);
+  });
+  it("sin autorización o en un torneo ajeno no se devuelve ningún dato del partido", async () => {
+    const a = await armar();
+    const p = a.partidos[2]!;
+    expect((await op(org, a, p, "iniciar", 1)).estado).toBe(200);
+    // Editor del torneo sin asignación a este partido: la autorización falla ANTES que la versión.
+    const sinAsignar = await op(ed3, a, p, "marcador", 1, { goles_local: 1, goles_visitante: 0 });
+    expect(sinAsignar.estado).toBe(403);
+    expect(sinAsignar.json).not.toHaveProperty("partido"); expect(sinAsignar.json).not.toHaveProperty("version_vigente");
+    // Torneo ajeno (sin rol): 403 sin datos aunque la versión sea errónea.
+    const t = await rpc("crear_torneo", dueno2, { clave_idempotencia: randomUUID(), nombre: `Liga ${randomUUID().slice(0, 8)}`, temporada: "2026", vueltas: 1 });
+    const idAjeno = t.json!["resultado"].torneo.id as string;
+    const ajeno = await rpc("operar_partido", org, { torneo_id: idAjeno, partido_id: p.id, operacion: "iniciar", version_base: 1, clave_idempotencia: randomUUID() });
+    expect(ajeno.estado).toBe(403);
+    expect(ajeno.texto).not.toMatch(/partido|version_vigente|estado/);
+    // Partido de otro torneo con el torneo propio: 422, sin datos.
+    const otro = await armar();
+    const cruz = await op(org, a, otro.partidos[0]!, "iniciar", 99);
+    expect(cruz.estado).toBe(422); expect(cruz.json).toEqual({ codigo: "entrada_invalida" });
+    expect((await fila(otro.partidos[0]!.id)).estado).toBe("programado");
+  });
+  it("el editor asignado recibe el estado vigente sin el correo de otros editores", async () => {
+    const a = await armar();
+    const p = a.partidos[0]!;
+    await admin.query("INSERT INTO app.asignacion_editor_partido (torneo_id, partido_id, editor_id, asignado_por) VALUES ($1,$2,$3,$4)", [a.id, p.id, usuario("editor_5e").id, usuario("dueno_5e").id]);
+    expect((await op(org, a, p, "iniciar", 1)).estado).toBe(200);
+    const r = await op(ed1, a, p, "iniciar", 1);
+    expect(r.estado).toBe(409);
+    expect(r.json!["version_vigente"]).toBe(2);
+    expect(r.texto).not.toMatch(/@|correo/i);
   });
 });
 

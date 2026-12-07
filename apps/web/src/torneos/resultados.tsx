@@ -19,8 +19,11 @@ const MIN_MOTIVO = 10;
 const fechaHora = (iso: string): string => new Date(iso).toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" });
 const fechaCorta = (f: string | null): string => (f ? new Date(`${f}T12:00:00`).toLocaleDateString("es-CR", { weekday: "short", day: "numeric", month: "short" }) : "Fecha por definir");
 
-type Fallo = { texto: string; conflictoVersion: boolean; rt14: boolean };
-const fallo = (e: unknown): Fallo => ({ texto: mensaje(e), conflictoVersion: e instanceof ErrorApi && e.codigo === "version_desactualizada", rt14: e instanceof ErrorApi && e.codigo === "conflicto_interes" });
+type Fallo = { texto: string; conflictoVersion: boolean; rt14: boolean; vigente: PartidoResultado | null };
+const fallo = (e: unknown): Fallo => ({
+  texto: mensaje(e), conflictoVersion: e instanceof ErrorApi && e.codigo === "version_desactualizada", rt14: e instanceof ErrorApi && e.codigo === "conflicto_interes",
+  vigente: e instanceof ErrorApi ? e.vigente : null,
+});
 
 const marcador = (l: number | null, v: number | null): string => (l === null || v === null ? "—" : `${l} – ${v}`);
 const entero = (t: string): number | null => (/^\d{1,2}$/.test(t.trim()) ? Number(t) : null);
@@ -97,7 +100,13 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
       {err ? (
         <Aviso tono="error" alerta titulo={err.conflictoVersion ? "El partido cambió" : undefined}>
           {err.texto}
-          {err.conflictoVersion ? <> <Boton variante="contorno" onClick={p.alRecargar}>Recargar el partido</Boton></> : null}
+          {err.vigente ? (
+            <p data-testid="version-vigente">
+              Versión vigente: {err.vigente.version} · {ETIQUETA_ESTADO[err.vigente.estado]} · marcador {marcador(err.vigente.goles_local, err.vigente.goles_visitante)}.
+              Su cambio no se aplicó; revise el estado actual y repita la operación si todavía corresponde.
+            </p>
+          ) : null}
+          {err.conflictoVersion ? <> <Boton variante="contorno" onClick={p.alRecargar}>Ver el estado vigente</Boton></> : null}
         </Aviso>
       ) : null}
 

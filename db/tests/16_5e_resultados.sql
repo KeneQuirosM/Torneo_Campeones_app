@@ -27,6 +27,15 @@ $$;
 CREATE FUNCTION pg_temp.op(p_op text, p_torneo uuid, p_partido uuid, p_version integer, p_datos jsonb DEFAULT '{}'::jsonb, p_clave uuid DEFAULT gen_random_uuid()) RETURNS jsonb LANGUAGE sql VOLATILE AS $$
   SELECT app.operar_partido(app.iniciar_intento('partido.' || p_op, p_torneo, sha256(convert_to(gen_random_uuid()::text, 'UTF8'))), p_torneo, p_partido, p_op, p_version, p_clave, p_datos)
 $$;
+CREATE FUNCTION pg_temp.detalle_conflicto() RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE d text;
+BEGIN
+  PERFORM pg_temp.op('marcador', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000c1', 1, '{"goles_local":1,"goles_visitante":0}'::jsonb);
+  RETURN NULL;
+EXCEPTION WHEN SQLSTATE 'TC409' THEN
+  GET STACKED DIAGNOSTICS d = PG_EXCEPTION_DETAIL;
+  RETURN d::jsonb;
+END $f$;
 CREATE FUNCTION pg_temp.est(p uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
   SELECT estado || ':' || COALESCE(goles_local::text, '-') || '-' || COALESCE(goles_visitante::text, '-') || ':' || COALESCE(wo_tipo, '-') || ':v' || version FROM app.partido WHERE id = p
 $$;
@@ -124,6 +133,9 @@ SELECT is(pg_temp.n($$SELECT count(*) FROM app.resultado_intento r JOIN app.inte
 SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a8', '00000000-0000-4000-8000-0000000000b8');
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT pg_temp.op('marcador', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000c1', 1, '{"goles_local":1,"goles_visitante":0}'::jsonb)$$, 'TC409', 'version_desactualizada', 'versión desactualizada: sin sobrescritura silenciosa');
+SELECT is(pg_temp.detalle_conflicto() ->> 'id', '00000000-0000-4000-8000-0000000000c1', 'RD-RES-04: el conflicto adjunta el estado vigente del mismo partido');
+SELECT is('v' || (pg_temp.detalle_conflicto() ->> 'version'), split_part(pg_temp.est('00000000-0000-4000-8000-0000000000c1'), ':', 4), 'RD-RES-04: la versión adjunta es la vigente');
+SELECT ok(NOT (pg_temp.detalle_conflicto() ? 'editor') AND NOT (pg_temp.detalle_conflicto()::text ~ '@'), 'RD-RES-04: sin correo ni datos del editor en el detalle');
 SELECT throws_ok($$SELECT pg_temp.op('marcador', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000c1', 2, '{"goles_local":-1,"goles_visitante":0}'::jsonb)$$, 'TC422', 'entrada_invalida', 'marcador negativo rechazado');
 SELECT throws_ok($$SELECT pg_temp.op('marcador', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000c1', 2, '{"goles_local":100,"goles_visitante":0}'::jsonb)$$, 'TC422', 'entrada_invalida', 'marcador 100 rechazado (tope 99)');
 SELECT throws_ok($$SELECT pg_temp.op('marcador', '00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000c1', 2, '{"goles_local":1.5,"goles_visitante":0}'::jsonb)$$, 'TC422', 'entrada_invalida', 'marcador no entero rechazado');

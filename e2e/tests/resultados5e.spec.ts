@@ -250,8 +250,11 @@ test.describe.serial("5E-1: organizador, editor asignado y conflicto de versión
     await enfrentamiento(pO, x, y).getByRole("button", { name: "Iniciar partido" }).click();
     await expect(pO.getByText("El partido cambió")).toBeVisible();
     await expect(pO.getByText("Otra persona modificó este registro")).toBeVisible();
+    await expect(pO.getByTestId("version-vigente")).toContainText("Versión vigente: 2 · En juego");   // RD-RES-04: la versión vigente viene en la respuesta 409
+    await expect(pO.getByTestId("version-vigente")).toContainText("Su cambio no se aplicó");
+    await expect(enfrentamiento(pO, x, y).getByTestId("estado-partido")).toHaveText("Programado");   // la vista no se pisó con datos ajenos hasta que la persona decide recargar
     await sinViolaciones(pO); await capturarAmbos(pO, "09-conflicto-version");
-    await pO.getByRole("button", { name: "Recargar el partido" }).click();
+    await pO.getByRole("button", { name: "Ver el estado vigente" }).click();
     await expect(enfrentamiento(pO, x, y).getByTestId("estado-partido")).toHaveText("En juego");
     await enfrentamiento(pO, x, y).getByRole("button", { name: "Registrar marcador" }).click();
     await goles(enfrentamiento(pO, x, y), "1", "0");

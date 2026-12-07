@@ -290,7 +290,12 @@ BEGIN
     PERFORM app.registrar_ejecucion(p_intento);
     RETURN v_prev.respuesta || jsonb_build_object('repetida', true);
   END IF;
-  IF pa.version <> p_version THEN RAISE EXCEPTION 'version_desactualizada' USING ERRCODE = 'TC409'; END IF;     -- sin sobrescritura silenciosa (RD-RES-04)
+  -- Sin sobrescritura silenciosa (RD-RES-04). La autorización ya se resolvió arriba: el DETAIL lleva solo el estado vigente de ESTE partido
+  -- (mismo JSON que las lecturas; sin correo del editor) para que el cliente recupere la versión vigente sin otra consulta.
+  IF pa.version <> p_version THEN
+    RAISE EXCEPTION 'version_desactualizada' USING ERRCODE = 'TC409',
+      DETAIL = app.json_resultado_5e(pa, (SELECT numero FROM app.jornada WHERE id = pa.jornada_id))::text;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM app.calendario c WHERE c.id = pa.calendario_id AND c.estado = 'vigente') THEN RAISE EXCEPTION 'calendario_archivado' USING ERRCODE = 'TC409'; END IF;
   -- Motivo: obligatorio (10–200) en W.O., reversión y corrección; opcional (1–200) al suspender y reanudar.
   v_motivo := NULLIF(btrim(v_datos ->> 'motivo'), '');

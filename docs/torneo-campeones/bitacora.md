@@ -1009,3 +1009,9 @@
 ## 2026-12-06 — 5E-1 (resultados en línea) implementado en desarrollo
 
 - Rama `claude/fase-5e-resultados`: migración 016, rutas de pasarela con P-A y RT-14, interfaz de resultados y de editor, pruebas pgTAP/Vitest/Playwright y evidencia visual en `evidencia-5e/`. Pruebas: pgTAP 904/0, Vitest 156/156, Playwright 50/50. **Sin aprobación, sin merge, sin PR, sin despliegue.** 5E-2 y 5E-3 no iniciadas.
+
+## 2026-12-07 — Aceptación de 5E-1 en desarrollo y corrección de RD-RES-04
+
+- El responsable aceptó funcionalmente 5E-1 con una corrección obligatoria. **RD-RES-04:** el 409 por versión desactualizada ahora devuelve `version_vigente` y el partido vigente (solo si el actor está autorizado; lista blanca de campos; sin detalle SQL), sin sobrescribir cambios ajenos; idempotencia y concurrencia intactas. Se editó la migración 016 (aún sin aprobar ni integrar; no es una migración histórica).
+- Pruebas: pgTAP 907/0, Vitest 160/160, Playwright 50/50, secretos y build sin hallazgos.
+- **5E-1 — ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES.** 5E-2 y 5E-3 siguen pendientes (5E no está cerrado). Sin merge, PR ni despliegue.

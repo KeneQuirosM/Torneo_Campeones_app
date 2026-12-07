@@ -15,6 +15,19 @@ import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken
 
 const MAX_CUERPO = 4096;
 
+const CAMPOS_PARTIDO = ["id", "jornada_id", "jornada", "vuelta", "local", "visitante", "estado", "goles_local", "goles_visitante", "wo_tipo", "fecha", "hora", "sede", "version"] as const;
+const CAMPOS_EQUIPO = ["id", "nombre", "abreviatura", "color_principal", "color_secundario"] as const;
+const copiar = (o: Record<string, unknown>, campos: readonly string[]): Record<string, unknown> => Object.fromEntries(campos.map((k) => [k, o[k] ?? null]));
+/** Interpreta el DETAIL de `version_desactualizada`: solo el JSON del partido vigente, copiado campo a campo (nunca texto libre de la base). */
+function partidoVigente(detalle: string | undefined): Record<string, unknown> | null {
+  try {
+    const o = JSON.parse(detalle ?? "") as Record<string, unknown>;
+    if (typeof o !== "object" || o === null || !Number.isInteger(o["version"])) return null;
+    const eq = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null ? copiar(v as Record<string, unknown>, CAMPOS_EQUIPO) : null);
+    return { ...copiar(o, CAMPOS_PARTIDO), local: eq(o["local"]), visitante: eq(o["visitante"]) };
+  } catch { return null; }
+}
+
 class ErrorHttp extends Error {
   readonly estado: number;
   readonly codigo: string;
@@ -310,7 +323,11 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
           const det = (e as { detail?: string }).detail;
           if ((msg === "acceso_denegado" || msg === "conflicto_interes") && typeof det === "string" && /^[a-z0-9_]{1,64}$/.test(det)) cuerpo = { codigo: msg, motivo: det };
         }
-        else if (code === "TC409") { estado = 409; cuerpo = { codigo: msg }; }   // conflicto: códigos propios de la base, sin detalle SQL
+        else if (code === "TC409") {   // conflicto: códigos propios de la base, sin detalle SQL
+          estado = 409; cuerpo = { codigo: msg };
+          // RD-RES-04: la base adjunta el estado vigente del partido (ya autorizado). Se reconstruye con una lista blanca de campos.
+          if (msg === "version_desactualizada") { const p = partidoVigente((e as { detail?: string }).detail); if (p) cuerpo = { codigo: msg, version_vigente: p["version"], partido: p }; }
+        }
         else if (code === "TC422") { estado = 422; cuerpo = { codigo: msg === "motivo_obligatorio" || msg === "marcador_obligatorio" ? msg : "entrada_invalida" }; }
         else if (code === "TC501") { estado = 409; cuerpo = { codigo: "decision_pendiente" }; }   // RD-REG-02 abierta: falla cerrado, sin detalle
         // Cualquier otro error: 500 genérico, sin revelar información de la base.

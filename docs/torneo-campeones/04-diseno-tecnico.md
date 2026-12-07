@@ -726,4 +726,6 @@ Estado: **en desarrollo, sin aprobación**. Alcance exclusivo de 5E-1. **Fuera d
 
 **Interfaz.** Pestaña «Resultados» (por jornada: marcador, estado, iniciar/suspender/reanudar/finalizar con resumen de confirmación, W.O. individual y doble, corrección con motivo, historial) y `#/mis-partidos` para el editor. Una clave de idempotencia por intención.
 
-**Limitaciones conocidas.** Ante `version_desactualizada` la API devuelve solo el código; la interfaz recarga y muestra la versión vigente (RD-RES-04 pedía además devolverla en la respuesta). Sin consistencia marcador–eventos (Q-30, 5E-2). Sin reabrir (Q-40b).
+**Conflicto de versión (RD-RES-04).** `operar_partido` evalúa la autorización y la idempotencia ANTES de la versión; si la versión base no es la vigente, lanza `TC409 version_desactualizada` con `DETAIL` = JSON del partido vigente (el mismo que usan las lecturas, sin correo del editor). La pasarela responde HTTP 409 `{codigo, version_vigente, partido}` reconstruyendo el partido campo a campo desde una lista blanca (nunca texto libre de la base). Un actor no autorizado, o de un torneo ajeno, recibe 403/422 sin ningún dato del partido. No se sobrescribe nada; el rechazo queda como intento `fallida` (P-A). La interfaz muestra «Versión vigente: N · estado · marcador» y ofrece «Ver el estado vigente». El `version_desactualizada` del disparador (escrituras directas) no adjunta partido.
+
+**Limitaciones conocidas.** Sin consistencia marcador–eventos (Q-30, 5E-2). Sin reabrir (Q-40b).
