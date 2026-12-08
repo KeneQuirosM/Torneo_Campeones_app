@@ -118,6 +118,7 @@ test.describe.serial("5E-2 · eventos: dueño, goles sin autor, corrección ató
     // anular el primer gol con efecto «conservar»: queda como gol sin autor
     const e1 = card.getByTestId("evento").filter({ hasText: "Gol" }).filter({ hasText: "12′" });
     await e1.getByRole("button", { name: /^Anular/ }).click();
+    await card.getByLabel("Motivo de la anulación").fill("El gol fue anotado por otro jugador");
     await expect(card.getByRole("button", { name: "Confirmar anulación" })).toBeDisabled();   // el efecto es obligatorio en goles
     await card.getByLabel(/conservarlo en el marcador/).check();
     await card.getByRole("button", { name: "Confirmar anulación" }).click();

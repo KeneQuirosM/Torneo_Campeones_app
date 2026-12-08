@@ -176,10 +176,10 @@ export function PanelEventos({ token, alPerder, torneoId, partidoId, alHecho }: 
               <label class="tc-opcion"><input type="radio" name={`ef-${partidoId}`} checked={efecto === "conservar"} onChange={() => setEfecto("conservar")} />El gol sí ocurrió, el autor estaba mal: conservarlo en el marcador como gol sin autor</label>
             </fieldset>
           ) : null}
-          <Campo id={`ea-${partidoId}`} etiqueta="Motivo (opcional)" valor={motivo} alCambiar={setMotivo} maxLength={200} />
+          <Campo id={`ea-${partidoId}`} etiqueta="Motivo de la anulación" valor={motivo} alCambiar={setMotivo} maxLength={200} requerido ayuda="Mínimo 10 caracteres. Queda en el historial y la auditoría." />
           <div class="tc-acciones">
-            <Boton disabled={ocupado || ((anulando.tipo === "gol" || anulando.tipo === "autogol") && efecto === "")}
-              onClick={() => { void correr("anular", { evento_id: anulando.id, ...(efecto ? { efecto } : {}), ...(motivo.trim() ? { motivo: motivo.trim() } : {}) }, "Evento anulado."); }}>Confirmar anulación</Boton>
+            <Boton disabled={ocupado || motivo.trim().length < 10 || ((anulando.tipo === "gol" || anulando.tipo === "autogol") && efecto === "")}
+              onClick={() => { void correr("anular", { evento_id: anulando.id, ...(efecto ? { efecto } : {}), motivo: motivo.trim() }, "Evento anulado."); }}>Confirmar anulación</Boton>
             <Boton variante="contorno" onClick={() => setAnulando(null)}>Cancelar</Boton>
           </div>
         </div>

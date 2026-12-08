@@ -115,7 +115,7 @@ describe("esquemas cerrados y autenticación", () => {
       { ...b, operacion: "borrar" }, { ...b, version_base: 0 }, { ...b, clave_idempotencia: "x" }, { ...b, estado: "en_juego" },
       { ...b, datos: { ...b.datos, tipo: "penal" } }, { ...b, datos: { ...b.datos, modo: "auto" } }, { ...b, datos: { ...b.datos, minuto: 151 } }, { ...b, datos: { ...b.datos, minuto: -1 } },
       { ...b, datos: { ...b.datos, minuto: "5" } }, { ...b, datos: { ...b.datos, jugador_id: "x" } }, { ...b, datos: { ...b.datos, nombre: "Pepe" } }, { ...b, datos: { ...b.datos, goles_local: 3 } },
-      { ...b, operacion: "anular", datos: { evento_id: randomUUID(), efecto: "borrar" } }, { ...b, operacion: "anular", datos: { evento_id: "x" } },
+      { ...b, operacion: "anular", datos: { evento_id: randomUUID(), efecto: "borrar", motivo: "Motivo suficiente" } }, { ...b, operacion: "anular", datos: { evento_id: "x", motivo: "Motivo suficiente" } },
       { ...b, operacion: "corregir", datos: { goles_local: 100, goles_visitante: 0, motivo: "Motivo suficiente" } },
       { ...b, operacion: "corregir", datos: { goles_local: 1, goles_visitante: 0, motivo: "Motivo suficiente", anular: "x" } },
       { ...b, operacion: "corregir", datos: { goles_local: 1, goles_visitante: 0, motivo: "Motivo suficiente", nuevos: [{ tipo: "gol", jugador_id: j, extra: 1 }] } },
@@ -159,12 +159,15 @@ describe("contratos marcador–eventos (B3) y estados (B4)", () => {
     const nada = await ev(dueno, a, p, "registrar", ver, { tipo: "gol", jugador_id: vj1, modo: "atribuir" });
     expect(nada.estado).toBe(409); expect(nada.json).toEqual({ codigo: "sin_gol_sin_autor" });
     // 4) anular con efecto explícito
-    const sinEfecto = await ev(dueno, a, p, "anular", ver, { evento_id: eg });
+    const sinEfecto = await ev(dueno, a, p, "anular", ver, { evento_id: eg, motivo: "Motivo suficiente" });
     expect(sinEfecto.estado).toBe(422); expect(sinEfecto.json).toEqual({ codigo: "efecto_obligatorio" });
+    const sinMotivo = await ev(dueno, a, p, "anular", ver, { evento_id: eg, efecto: "conservar" });
+    expect(sinMotivo.estado).toBe(422); expect(sinMotivo.json).toEqual({ codigo: "motivo_obligatorio" });
+    expect((await ev(dueno, a, p, "anular", ver, { evento_id: eg, efecto: "conservar", motivo: "corto" })).json).toEqual({ codigo: "motivo_obligatorio" });
     const cons = await ev(dueno, a, p, "anular", ver, { evento_id: eg, efecto: "conservar", motivo: "Autor equivocado" });
     expect(cons.json!["partido"]).toMatchObject({ goles_local: 3, reconciliacion: { eventos_local: 1, sin_autor_local: 2 } });
     ver = cons.json!["partido"].version;
-    const dos = await ev(dueno, a, p, "anular", ver, { evento_id: eg, efecto: "restar" });
+    const dos = await ev(dueno, a, p, "anular", ver, { evento_id: eg, efecto: "restar", motivo: "Motivo suficiente" });
     expect(dos.estado).toBe(409); expect(dos.json).toEqual({ codigo: "evento_ya_anulado" });
     // 5) el marcador manual no baja de los eventos activos
     const bajo = await opP(dueno, a, p, "marcador", ver, { goles_local: 0, goles_visitante: 0 });
@@ -313,7 +316,7 @@ describe("editor asignado (vista mínima), roles, RT-14 y P-A", () => {
     expect(lista.texto).not.toMatch(/Jug[A-D](Uno|Dos)|Apellido[A-D]/);                       // PRV-11: solo etiqueta y dorsal
     expect(lista.json!["jugadores"][0]).not.toHaveProperty("nombre");
     expect(lista.json!["jugadores"][0]["etiqueta"]).toMatch(/^Jugador n\.º \d+ \([A-Z]+\)$/);
-    expect((await ev(ed, a, p, "anular", ver, { evento_id: r.json!["evento_id"], efecto: "restar" })).estado).toBe(200);
+    expect((await ev(ed, a, p, "anular", ver, { evento_id: r.json!["evento_id"], efecto: "restar", motivo: "Motivo suficiente" })).estado).toBe(200);
     // sin permiso: editor sin asignación, delegado sin rol administrativo y organizador delegado de un equipo del partido
     const ajeno = await rpc("listar_eventos", ed2, { torneo_id: a.id, partido_id: p.id });
     expect(ajeno.estado).toBe(403);

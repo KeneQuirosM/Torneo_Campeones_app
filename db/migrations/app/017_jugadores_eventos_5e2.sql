@@ -648,7 +648,7 @@ END $$;
 --   nuevo: el marcador del equipo acreditado sube 1 (máx. 99) y el evento queda vinculado a ese gol.
 --   atribuir: el gol YA está en el marcador como «sin autor» (sin_autor ≥ 1): el marcador no cambia.
 --   gol → equipo del jugador; autogol → el equipo RIVAL del jugador.
--- anular: {evento_id, efecto?, motivo?} — efecto ∈ restar|conservar OBLIGATORIO en gol/autogol (conservar deja un gol sin autor); prohibido en tarjetas.
+-- anular: {evento_id, efecto?, motivo (obligatorio, ≥10)} — efecto ∈ restar|conservar OBLIGATORIO en gol/autogol (conservar deja un gol sin autor); prohibido en tarjetas.
 -- corregir (solo finalizado): {goles_local, goles_visitante, motivo(≥10), anular?: [uuid], nuevos?: [{tipo, jugador_id, minuto?}]}: marcador final EXPLÍCITO.
 -- Solo en_juego admite registrar/anular (suspendido, programado, wo y finalizado no). Cada operación sube la versión del partido (una sola ganadora por versión).
 CREATE FUNCTION app.operar_evento(p_intento uuid, p_torneo uuid, p_partido uuid, p_operacion text, p_version integer, p_clave uuid, p_datos jsonb)
@@ -731,6 +731,7 @@ BEGIN
   ELSIF p_operacion = 'anular' THEN
     IF pa.estado <> 'en_juego' THEN RAISE EXCEPTION 'partido_no_admite_eventos' USING ERRCODE = 'TC409'; END IF;
     v_motivo := NULLIF(btrim(v_datos ->> 'motivo'), '');
+    IF NOT (v_datos ? 'motivo') OR (jsonb_typeof(v_datos -> 'motivo') = 'string' AND (v_motivo IS NULL OR char_length(v_motivo) < 10)) THEN RAISE EXCEPTION 'motivo_obligatorio' USING ERRCODE = 'TC422'; END IF;
     IF jsonb_typeof(v_datos -> 'evento_id') IS DISTINCT FROM 'string' OR (v_datos ->> 'evento_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
        OR (v_datos ? 'efecto' AND (jsonb_typeof(v_datos -> 'efecto') <> 'string' OR (v_datos ->> 'efecto') NOT IN ('restar', 'conservar')))
        OR (v_datos ? 'motivo' AND (jsonb_typeof(v_datos -> 'motivo') <> 'string' OR v_motivo IS NULL OR char_length(v_motivo) > 200 OR v_motivo ~ '[[:cntrl:]]')) THEN
