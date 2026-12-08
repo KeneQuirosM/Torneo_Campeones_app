@@ -133,8 +133,8 @@ test.describe.serial("5E-2 · eventos: dueño, goles sin autor, corrección ató
     const card = tarjetas(page).filter({ hasText: local }).filter({ hasText: visitante }).first();
     await card.getByRole("button", { name: "Finalizar", exact: true }).click();
     await card.getByLabel(`Goles de ${local}`).fill("0");
-    await expect(card.getByText(/No puede ser menor que los/)).toBeVisible();                // nunca por debajo de los goles con autor
-    await expect(card.getByRole("button", { name: "Revisar y finalizar" })).toBeDisabled();
+    await expect(card.getByText(/No puede ser menor que los/)).toHaveCount(0);                // Q-30 B: ya no hay mínimo; solo se advierte
+    await expect(card.getByRole("button", { name: "Revisar y finalizar" })).toBeEnabled();
     await card.getByLabel(`Goles de ${local}`).fill("3");
     await card.getByRole("button", { name: "Revisar y finalizar" }).click();
     await expect(card.getByTestId("aviso-sin-autor")).toContainText(`${local}: 2`);
@@ -157,6 +157,47 @@ test.describe.serial("5E-2 · eventos: dueño, goles sin autor, corrección ató
     await expect(card.getByTestId("historial")).toContainText("Corregir resultado");
     await expect(card.getByTestId("historial")).toContainText("Evento");
     await capturarAmbos(page, "33-historial-eventos");
+  });
+
+  test("exceso de eventos: marcador por debajo del gol atribuido se advierte, se puede finalizar y corregir (Q-30 B)", async () => {
+    await expect(page.getByRole("heading", { name: "Resumen de partidos" })).toBeVisible();
+    const libre = tarjetas(page).filter({ hasText: "Programado" }).filter({ hasNotText: "Editor:" }).first();
+    const [loc, vis] = await nombresDe(libre);
+    await libre.getByRole("button", { name: "Iniciar partido" }).click();
+    await expect(page.getByText("Partido iniciado.")).toBeVisible();
+    const card = tarjetas(page).filter({ hasText: loc }).filter({ hasText: vis }).first();
+    await card.getByRole("button", { name: "Eventos", exact: true }).click();
+    await registrar(card.getByTestId("panel-eventos"), "Gol", 1, /Es un gol nuevo/, "20");
+    await expect(page.getByText("Gol registrado.")).toBeVisible();
+    await expect(card.getByTestId("marcador")).toHaveText("1 – 0");
+    // el marcador oficial baja a 0-0: se permite (no hay mínimo) y se advierte el exceso de eventos
+    await card.getByRole("button", { name: "Registrar marcador" }).click();
+    await card.getByLabel(`Goles de ${loc}`).fill("0");
+    await expect(card.getByRole("button", { name: "Guardar marcador" })).toBeEnabled();
+    await card.getByRole("button", { name: "Guardar marcador" }).click();
+    await expect(page.getByText("Marcador registrado.")).toBeVisible();
+    await expect(card.getByTestId("marcador")).toHaveText("0 – 0");
+    await expect(card.getByTestId("exceso-eventos").first()).toContainText(`${loc} 1`);
+    await sinViolaciones(page); await capturarAmbos(page, "35-exceso-eventos");
+    // finalizar con exceso: advertencia clara, sin bloqueo, con confirmación
+    await card.getByRole("button", { name: "Finalizar", exact: true }).click();
+    await card.getByLabel(`Goles de ${loc}`).fill("0");
+    await card.getByRole("button", { name: "Revisar y finalizar" }).click();
+    await expect(card.getByTestId("aviso-exceso-eventos")).toContainText(`${loc}: 1`);
+    await sinViolaciones(page); await capturarAmbos(page, "36-finalizar-con-exceso");
+    await card.getByRole("button", { name: "Confirmar finalización" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Partido finalizado.")).toBeVisible();
+    await expect(card.getByTestId("estado-partido")).toHaveText("Finalizado");
+    await expect(card.getByTestId("exceso-eventos").first()).toContainText(`${loc} 1`);          // la diferencia sigue visible
+    // corregir un finalizado que mantiene el exceso: se puede guardar con la advertencia
+    await card.getByRole("button", { name: "Corregir resultado" }).click();
+    await card.getByLabel(`Goles de ${vis}`).fill("1");
+    await card.getByLabel("Motivo de la corrección").fill("El acta oficial registra un gol del visitante");
+    await expect(card.getByTestId("aviso-exceso-correccion")).toContainText(`${loc}: 1`);
+    await sinViolaciones(page); await capturarAmbos(page, "37-correccion-con-exceso");
+    await card.getByRole("button", { name: "Guardar corrección" }).click();
+    await expect(page.getByText("Resultado corregido. Quedó en el historial.")).toBeVisible();
   });
 
   test("el editor asignado registra eventos con teclado y ve solo etiqueta y dorsal (sin nombres de jugadores)", async ({ browser }) => {

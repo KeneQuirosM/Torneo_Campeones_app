@@ -68,10 +68,10 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
 
   const l = entero(gl), v = entero(gv);
   const rec = m.reconciliacion;
-  const piso = panel === "corregir" && corr.piso ? corr.piso : rec ? { local: rec.eventos_local, visitante: rec.eventos_visitante } : null;
-  const sinL = piso && l !== null ? l - piso.local : null, sinV = piso && v !== null ? v - piso.visitante : null;
-  const bajoEventos = (sinL !== null && sinL < 0) || (sinV !== null && sinV < 0);   // el marcador nunca baja de los goles con autor (la base lo exige)
-  const marcadorOk = l !== null && v !== null && !bajoEventos;
+  // Q-30 B: el marcador oficial manda. Las diferencias con los goles atribuidos solo se advierten; nunca impiden guardar ni finalizar.
+  const sinL = rec && l !== null ? Math.max(0, l - rec.eventos_local) : null, sinV = rec && v !== null ? Math.max(0, v - rec.eventos_visitante) : null;
+  const excL = rec && l !== null ? Math.max(0, rec.eventos_local - l) : null, excV = rec && v !== null ? Math.max(0, rec.eventos_visitante - v) : null;
+  const marcadorOk = l !== null && v !== null;
   const motivoOk = motivo.trim().length >= MIN_MOTIVO;
 
   const ejecutar = async (operacion: OperacionPartido, datos: Record<string, unknown> | undefined, exito: string): Promise<void> => {
@@ -148,11 +148,16 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
         <div class="tc-tarjeta tc-panel-op" role="group" aria-label={panel === "marcador" ? "Registrar marcador" : panel === "finalizar" ? "Finalizar partido" : "Corregir resultado"}>
           <div class="tc-dos">
             <Campo id={`gl-${m.id}`} etiqueta={`Goles de ${m.local.nombre}`} valor={gl} alCambiar={(x) => { setGl(x); setRevisando(false); }} modoEntrada="numeric" maxLength={2} requerido
-              error={gl !== "" && l === null ? "Escriba un entero entre 0 y 99." : sinL !== null && sinL < 0 ? `No puede ser menor que los ${piso!.local} goles con autor.` : null} />
+              error={gl !== "" && l === null ? "Escriba un entero entre 0 y 99." : null} />
             <Campo id={`gv-${m.id}`} etiqueta={`Goles de ${m.visitante.nombre}`} valor={gv} alCambiar={(x) => { setGv(x); setRevisando(false); }} modoEntrada="numeric" maxLength={2} requerido
-              error={gv !== "" && v === null ? "Escriba un entero entre 0 y 99." : sinV !== null && sinV < 0 ? `No puede ser menor que los ${piso!.visitante} goles con autor.` : null} />
+              error={gv !== "" && v === null ? "Escriba un entero entre 0 y 99." : null} />
           </div>
           {panel === "corregir" ? <Campo id={`mo-${m.id}`} etiqueta="Motivo de la corrección" valor={motivo} alCambiar={setMotivo} maxLength={200} requerido ayuda={`Mínimo ${MIN_MOTIVO} caracteres. Queda en el historial y la auditoría.`} /> : null}
+          {panel === "corregir" && ((excL ?? 0) > 0 || (excV ?? 0) > 0) && !corr.anular.length && !corr.nuevos.length ? (
+            <Aviso tono="aviso" titulo="Eventos de gol que exceden el marcador">
+              <span data-testid="aviso-exceso-correccion">{m.local.nombre}: {excL ?? 0} · {m.visitante.nombre}: {excV ?? 0}.</span> Con este marcador hay más goles con autor que goles. El marcador oficial manda; se puede guardar así.
+            </Aviso>
+          ) : null}
           {panel === "corregir" && m.estado === "finalizado" ? <CorreccionEventos token={p.token} alPerder={p.alPerder} torneoId={p.torneoId} partidoId={m.id} cambios={corr} alCambiar={setCorr} /> : null}
           {panel === "marcador" ? (
             <Boton disabled={!marcadorOk || ocupado} onClick={() => { void ejecutar("marcador", { goles_local: l!, goles_visitante: v! }, "Marcador registrado."); }}>Guardar marcador</Boton>
@@ -167,6 +172,11 @@ export function TarjetaPartido(p: PropsPartido): JSX.Element {
                 {(sinL ?? 0) > 0 || (sinV ?? 0) > 0 ? (
                   <Aviso tono="aviso" titulo="Goles sin autor">
                     <span data-testid="aviso-sin-autor">{m.local.nombre}: {sinL ?? 0} · {m.visitante.nombre}: {sinV ?? 0}.</span> El marcador es mayor que los goles con autor registrados. Se puede finalizar así: esa diferencia queda como «goles sin autor» y no cuenta en goleadores.
+                  </Aviso>
+                ) : null}
+                {(excL ?? 0) > 0 || (excV ?? 0) > 0 ? (
+                  <Aviso tono="aviso" titulo="Eventos de gol que exceden el marcador">
+                    <span data-testid="aviso-exceso-eventos">{m.local.nombre}: {excL ?? 0} · {m.visitante.nombre}: {excV ?? 0}.</span> Hay más goles con autor registrados que goles en el marcador. El marcador oficial manda; se puede finalizar así, pero conviene revisar o anular esos eventos.
                   </Aviso>
                 ) : null}
                 <p>Al finalizar, el partido se cierra. Después solo se puede cambiar con una corrección que exige motivo y queda en el historial.</p>

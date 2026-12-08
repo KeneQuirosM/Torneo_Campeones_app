@@ -20,7 +20,7 @@ export type CodigoError =
   | "dorsal_duplicado" | "jugador_no_editable" | "jugador_pendiente_verificacion" | "sin_cambios"
   // 5E-2: eventos y reconciliación marcador–eventos.
   | "partido_no_admite_eventos" | "jugador_fuera_del_partido" | "jugador_no_activo" | "modo_obligatorio" | "efecto_obligatorio" | "sin_gol_sin_autor"
-  | "marcador_maximo" | "marcador_menor_que_eventos" | "evento_ya_anulado" | "evento_excede_marcador" | "tope_eventos" | "wo_con_eventos";
+  | "marcador_maximo" | "marcador_negativo" | "evento_ya_anulado" | "tope_eventos" | "wo_con_eventos";
 
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
@@ -128,7 +128,7 @@ export type TipoWo = "local_ausente" | "visitante_ausente" | "doble";
 /** Acciones que ofrece la API: las ocho operaciones de 5E-1 y «evento» (registrar o anular eventos con el partido en juego). */
 export type AccionPartido = OperacionPartido | "evento";
 /** B2/B3: «sin autor» es un valor DERIVADO (marcador − goles con autor), nunca un jugador ficticio. Nulo en W.O. y sin marcador. */
-export interface Reconciliacion { eventos_local: number; eventos_visitante: number; sin_autor_local: number; sin_autor_visitante: number; consistente: boolean }
+export interface Reconciliacion { eventos_local: number; eventos_visitante: number; sin_autor_local: number; sin_autor_visitante: number; exceso_eventos_local: number; exceso_eventos_visitante: number; consistente: boolean }
 export interface PartidoResultado {
   id: string; jornada_id: string; jornada: number; vuelta: 1 | 2; local: EquipoCalendario; visitante: EquipoCalendario;
   estado: EstadoPartido; goles_local: number | null; goles_visitante: number | null; wo_tipo: TipoWo | null;
@@ -209,7 +209,7 @@ const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "transicion_no_permitida", "confirmacion_requerida", "wo_no_habilitado", "motivo_obligatorio", "marcador_obligatorio",
   "dorsal_duplicado", "jugador_no_editable", "jugador_pendiente_verificacion", "sin_cambios",
   "partido_no_admite_eventos", "jugador_fuera_del_partido", "jugador_no_activo", "modo_obligatorio", "efecto_obligatorio", "sin_gol_sin_autor",
-  "marcador_maximo", "marcador_menor_que_eventos", "evento_ya_anulado", "evento_excede_marcador", "tope_eventos", "wo_con_eventos",
+  "marcador_maximo", "marcador_negativo", "evento_ya_anulado", "tope_eventos", "wo_con_eventos",
   "credenciales_invalidas", "intentos_excedidos", "token_invalido", "token_vencido", "sesion_no_vigente", "acceso_denegado",
   "registro_no_permitido", "mfa_invalido", "mfa_no_enrolado", "mfa_ya_enrolado", "sin_enrolamiento_pendiente", "entrada_invalida",
   "error_interno", "torneo_duplicado", "equipo_nombre_duplicado", "equipo_abreviatura_duplicada", "cupo_equipos_agotado", "version_desactualizada",

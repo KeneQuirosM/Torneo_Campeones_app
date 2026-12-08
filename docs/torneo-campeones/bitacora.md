@@ -1025,3 +1025,10 @@
 
 - Se reutilizó todo el trabajo previo (migración 017, rutas, interfaz, pruebas). Se completó: **motivo obligatorio (≥10) al anular eventos** (base, interfaz y pruebas) y prueba pgTAP directa de RD-WO-06. Pruebas: pgTAP 1122/0, Vitest 178/178, Playwright 58/58, typecheck, build y secretos sin hallazgos. Capturas nuevas 30–34 (escritorio y móvil); evidencias de otros módulos intactas.
 - **Presentado para revisión; no aceptado.** Sin merge, PR ni despliegue; 5E-3 no iniciado.
+
+## 2026-12-08 — RD-EVT-04 resuelta (opción B) y 5E-2 aceptado en desarrollo
+
+- **Decisión del responsable:** el marcador oficial es la referencia; se permiten discrepancias con los goles registrados (faltan autores o hay eventos excedentes); la finalización advierte y no se bloquea. Confirma Q-30 B y elimina la restricción no aprobada `eventos ≤ marcador`.
+- **Implementación:** migración 017 (sin disparador de piso; `sin_autor = max(0, …)`, `exceso_eventos = max(0, …)`; `restar` rechaza marcador negativo con `marcador_negativo`; `wo_con_eventos` conservada), pasarela y cliente (campos `exceso_eventos_*`), interfaz (advertencias al finalizar, corregir y en el resumen; sin mínimo del marcador).
+- **Pruebas:** pgTAP 1133/0; Vitest 179/179; Playwright 59/59 (regresión 5A–5E-1 incluida); typecheck, build y escáner de secretos sin hallazgos. Evidencia `evidencia-5e/35–37`.
+- **5E-2: ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES.** 5E-3 sigue pendiente: **5E no está cerrado**. Sin merge, PR ni despliegue.

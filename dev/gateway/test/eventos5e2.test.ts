@@ -169,9 +169,14 @@ describe("contratos marcador–eventos (B3) y estados (B4)", () => {
     ver = cons.json!["partido"].version;
     const dos = await ev(dueno, a, p, "anular", ver, { evento_id: eg, efecto: "restar", motivo: "Motivo suficiente" });
     expect(dos.estado).toBe(409); expect(dos.json).toEqual({ codigo: "evento_ya_anulado" });
-    // 5) el marcador manual no baja de los eventos activos
+    // 5) Q-30 B: el marcador manual puede quedar por debajo de los goles atribuidos (exceso de eventos, solo se advierte)
     const bajo = await opP(dueno, a, p, "marcador", ver, { goles_local: 0, goles_visitante: 0 });
-    expect(bajo.estado).toBe(409); expect(bajo.json).toEqual({ codigo: "marcador_menor_que_eventos" });
+    expect(bajo.estado, bajo.texto).toBe(200);
+    expect(bajo.json!["partido"].reconciliacion).toMatchObject({ eventos_local: 1, sin_autor_local: 0, exceso_eventos_local: 1, consistente: false });
+    const atr = await ev(dueno, a, p, "registrar", bajo.json!["partido"].version, { tipo: "gol", jugador_id: a.jugadores[l]![0], modo: "atribuir" });
+    expect(atr.estado).toBe(409); expect(atr.json).toEqual({ codigo: "sin_gol_sin_autor" });            // no quedan goles sin autor
+    const resto = await opP(dueno, a, p, "marcador", bajo.json!["partido"].version, { goles_local: 3, goles_visitante: 0 });
+    expect(resto.estado, resto.texto).toBe(200); ver = resto.json!["partido"].version;
     // la lectura administrativa muestra nombres y la diferencia
     const lista = await rpc("listar_eventos", dueno, { torneo_id: a.id, partido_id: p.id });
     expect(lista.estado, lista.texto).toBe(200);
@@ -184,6 +189,22 @@ describe("contratos marcador–eventos (B3) y estados (B4)", () => {
     expect(fin.json!["partido"]).toMatchObject({ estado: "finalizado", goles_local: 3, reconciliacion: { sin_autor_local: 2, consistente: false } });
     expect(await activos(p.id)).toBe(2);
     expect(await n("SELECT count(*) AS n FROM app.evento_partido WHERE partido_id = $1 AND jugador_id IS NULL", [p.id])).toBe(0);
+  });
+  it("Q-30 B: finalizar con eventos excedentes se permite con advertencia; «restar» no deja negativos; el 409 trae la versión vigente", async () => {
+    const a = await armar(); const p = a.partidos[0]!; const [l] = eqIdx(a, p);
+    let ver = await enJuego(a, p);
+    const g = await ev(dueno, a, p, "registrar", ver, { tipo: "gol", jugador_id: a.jugadores[l]![0], modo: "nuevo" });
+    expect(g.estado, g.texto).toBe(200); ver = g.json!["partido"].version;
+    const bajo = await opP(dueno, a, p, "marcador", ver, { goles_local: 0, goles_visitante: 0 });
+    expect(bajo.estado, bajo.texto).toBe(200); const vBajo = bajo.json!["partido"].version;
+    const neg = await ev(dueno, a, p, "anular", vBajo, { evento_id: g.json!["evento_id"], efecto: "restar", motivo: "Motivo suficiente" });
+    expect(neg.estado).toBe(409); expect(neg.json).toEqual({ codigo: "marcador_negativo" });
+    expect((await partidoDe(a, p)).version).toBe(vBajo);                                               // el rechazo no consumió versión
+    const viejo = await opP(dueno, a, p, "finalizar", ver, { confirma: true });
+    expect(viejo.estado).toBe(409); expect(viejo.json).toMatchObject({ codigo: "version_desactualizada", version_vigente: vBajo });
+    const fin = await opP(dueno, a, p, "finalizar", vBajo, { confirma: true });
+    expect(fin.estado, fin.texto).toBe(200);                                                           // no se bloquea por la diferencia
+    expect(fin.json!["partido"]).toMatchObject({ estado: "finalizado", goles_local: 0, goles_visitante: 0, reconciliacion: { eventos_local: 1, exceso_eventos_local: 1, sin_autor_local: 0, consistente: false } });
   });
   it("máximo 99: un gol nuevo con 99 y el autogol que acreditaría el 100 se rechazan; atribuir sigue siendo válido", async () => {
     const a = await armar(); const p = a.partidos[0]!; const [l, v] = eqIdx(a, p);
@@ -281,17 +302,19 @@ describe("corrección atómica de un finalizado", () => {
     const corto = await ev(dueno, a, p, "corregir", ver, { goles_local: 1, goles_visitante: 0, motivo: "corto" });
     expect(corto.estado).toBe(422); expect(corto.json).toEqual({ codigo: "motivo_obligatorio" });
     const bajo = await ev(dueno, a, p, "corregir", ver, { goles_local: 1, goles_visitante: 0, motivo: MOT });
-    expect(bajo.estado).toBe(409); expect(bajo.json).toEqual({ codigo: "marcador_menor_que_eventos" });
-    const exceso = await ev(dueno, a, p, "corregir", ver, { goles_local: 2, goles_visitante: 0, motivo: MOT, nuevos: [{ tipo: "gol", jugador_id: a.jugadores[v]![0] }] });
-    expect(exceso.estado).toBe(409); expect(exceso.json).toEqual({ codigo: "evento_excede_marcador" });
+    expect(bajo.estado, bajo.texto).toBe(200);                                                        // Q-30 B: se permite y se informa el exceso
+    expect(bajo.json!["partido"].reconciliacion).toMatchObject({ eventos_local: 2, exceso_eventos_local: 1, sin_autor_local: 0, consistente: false });
+    ver = bajo.json!["partido"].version;
+    const mal = await ev(dueno, a, p, "corregir", ver, { goles_local: 2, goles_visitante: 0, motivo: MOT, anular: [randomUUID()], nuevos: [{ tipo: "gol", jugador_id: a.jugadores[v]![0] }] });
+    expect(mal.estado).toBe(422);
     expect(await activos(p.id)).toBe(2); expect((await partidoDe(a, p)).version).toBe(ver);          // todo o nada
     const ok = await ev(dueno, a, p, "corregir", ver, { goles_local: 1, goles_visitante: 1, motivo: MOT, anular: [g2.json!["evento_id"]], nuevos: [{ tipo: "gol", jugador_id: a.jugadores[v]![0], minuto: 70 }] });
     expect(ok.estado, ok.texto).toBe(200);
     expect(ok.json!["partido"]).toMatchObject({ estado: "finalizado", goles_local: 1, goles_visitante: 1, version: ver + 1, reconciliacion: { consistente: true } });
     expect(ok.json).toMatchObject({ eventos_anulados: 1 }); expect(ok.json!["eventos_nuevos"]).toHaveLength(1);
     expect(await n("SELECT count(*) AS n FROM app.historial_evento WHERE partido_id = $1 AND via = 'correccion' AND motivo = $2", [p.id, MOT])).toBe(2);
-    expect(await n("SELECT count(*) AS n FROM app.historial_resultado WHERE partido_id = $1 AND operacion = 'corregir'", [p.id])).toBe(1);
-    expect(await n("SELECT count(*) AS n FROM app.auditoria WHERE accion = 'evento.corregido' AND torneo_id = $1", [a.id])).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM app.historial_resultado WHERE partido_id = $1 AND operacion = 'corregir'", [p.id])).toBe(2);
+    expect(await n("SELECT count(*) AS n FROM app.auditoria WHERE accion = 'evento.corregido' AND torneo_id = $1", [a.id])).toBe(2);
     // el editor no corrige
     const sinPermiso = await ev(ed, a, p, "corregir", ver + 1, { goles_local: 1, goles_visitante: 2, motivo: MOT });
     expect(sinPermiso.estado).toBe(403);

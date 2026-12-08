@@ -25,8 +25,13 @@ export function ResumenReconciliacion({ m }: { m: PartidoResultado }): JSX.Eleme
       <p>Goles con autor registrados: {m.local.abreviatura} {r.eventos_local} – {r.eventos_visitante} {m.visitante.abreviatura}.</p>
       {r.consistente ? <p>El marcador coincide con los eventos.</p> : (
         <Aviso tono="aviso" titulo="Marcador distinto de los eventos">
-          <span data-testid="sin-autor">Goles sin autor: {m.local.nombre} {r.sin_autor_local} · {m.visitante.nombre} {r.sin_autor_visitante}.</span>{" "}
-          El marcador manda; la diferencia no inventa jugadores y no cuenta en goleadores. Puede atribuirlos con un evento o finalizar así.
+          {r.sin_autor_local + r.sin_autor_visitante > 0 ? (
+            <p data-testid="sin-autor">Goles sin autor: {m.local.nombre} {r.sin_autor_local} · {m.visitante.nombre} {r.sin_autor_visitante}. El marcador manda; la diferencia no inventa jugadores y no cuenta en goleadores. Puede atribuirlos con un evento.</p>
+          ) : null}
+          {r.exceso_eventos_local + r.exceso_eventos_visitante > 0 ? (
+            <p data-testid="exceso-eventos">Eventos de gol que exceden el marcador: {m.local.nombre} {r.exceso_eventos_local} · {m.visitante.nombre} {r.exceso_eventos_visitante}. El marcador oficial manda; revise o anule esos eventos si hay un error.</p>
+          ) : null}
+          <p>Se puede finalizar o corregir así: la diferencia solo se advierte.</p>
         </Aviso>
       )}
     </div>
@@ -188,7 +193,7 @@ export function PanelEventos({ token, alPerder, torneoId, partidoId, alHecho }: 
   );
 }
 
-export interface CambiosEventos { anular: string[]; nuevos: NuevoEvento[]; /** Goles con autor que quedarían tras aplicar los cambios (piso del marcador final). */ piso?: { local: number; visitante: number } }
+export interface CambiosEventos { anular: string[]; nuevos: NuevoEvento[] }
 /** Eventos dentro de la corrección atómica de un partido FINALIZADO: marcar eventos a anular y agregar eventos nuevos. El marcador final lo escribe la persona. */
 export function CorreccionEventos({ token, alPerder, torneoId, partidoId, cambios, alCambiar }: {
   token: string; alPerder: (e: unknown) => boolean; torneoId: string; partidoId: string; cambios: CambiosEventos; alCambiar: (c: CambiosEventos) => void;
@@ -201,18 +206,7 @@ export function CorreccionEventos({ token, alPerder, torneoId, partidoId, cambio
   if (estado !== "ok" || !vista) return <EstadoVista estado={estado === "ok" ? "error" : estado} alReintentar={recargar} />;
   const m = vista.partido, min2 = minutoEntero(min), activos = vista.eventos.filter((e) => e.estado === "activo");
   const jug = (id: string): JugadorPartido | undefined => vista.jugadores.find((j) => j.id === id);
-  // Goles con autor tras aplicar los cambios marcados: gol suma al equipo del jugador, autogol al rival (misma regla que la base).
-  const acredita = (tipo: TipoEvento, insc: string): "local" | "visitante" | null => {
-    if (tipo !== "gol" && tipo !== "autogol") return null;
-    const esLocal = insc === m.local.id;
-    return (tipo === "gol") === esLocal ? "local" : "visitante";
-  };
-  const cambiar = (c: CambiosEventos): void => {
-    const piso = { local: m.reconciliacion?.eventos_local ?? 0, visitante: m.reconciliacion?.eventos_visitante ?? 0 };
-    for (const e of activos) if (c.anular.includes(e.id)) { const a = acredita(e.tipo, e.inscripcion_id); if (a) piso[a] -= 1; }
-    for (const n of c.nuevos) { const j = jug(n.jugador_id); const a = j ? acredita(n.tipo, j.inscripcion_id) : null; if (a) piso[a] += 1; }
-    alCambiar({ ...c, piso });
-  };
+  const cambiar = (c: CambiosEventos): void => { alCambiar(c); };
   return (
     <fieldset class="tc-grupo" data-testid="correccion-eventos">
       <legend>Eventos del partido</legend>
@@ -223,7 +217,7 @@ export function CorreccionEventos({ token, alPerder, torneoId, partidoId, cambio
           Anular: {e.minuto !== null ? `${e.minuto}′ · ` : ""}{ETIQUETA_TIPO[e.tipo]} · {nombreJugador(e.jugador)}
         </label>
       ))}
-      <p class="tc-ayuda">Anular un gol no cambia el marcador por sí solo: escriba abajo el marcador final correcto. El marcador nunca puede quedar por debajo de los goles con autor.</p>
+      <p class="tc-ayuda">Anular un gol no cambia el marcador por sí solo: escriba abajo el marcador final correcto. Si queda por debajo de los goles con autor, se advierte pero se puede guardar.</p>
       {cambios.nuevos.map((n, i) => (
         <p key={`${n.jugador_id}-${i}`} data-testid="evento-nuevo">Nuevo: {ETIQUETA_TIPO[n.tipo]} · {jug(n.jugador_id) ? nombreJugador(jug(n.jugador_id)!) : n.jugador_id}{n.minuto !== undefined ? ` · ${n.minuto}′` : ""}{" "}
           <Boton variante="contorno" onClick={() => cambiar({ ...cambios, nuevos: cambios.nuevos.filter((_, k) => k !== i) })}>Quitar</Boton></p>

@@ -409,10 +409,12 @@ GRANT EXECUTE ON FUNCTION app.operar_jugador(uuid, uuid, uuid, text, uuid, integ
 
 -- =====================================================================================================================================
 -- INCREMENTO 2 · EVENTOS (goles, autogoles, amarillas, rojas) y reconciliación con el marcador (B2, B3, B4)
--- Contrato de reconciliación (verificable, sin suma automática):
---   eventos_T   = goles ACTIVOS de jugadores de T + autogoles ACTIVOS de jugadores del rival de T
---   sin_autor_T = marcador_T − eventos_T            (valor DERIVADO; nunca un jugador ficticio; nunca negativo)
---   Invariante de base de datos: 0 ≤ eventos_T ≤ marcador_T ≤ 99, en todo UPDATE del partido y en todo evento nuevo. `wo` exento y sin eventos.
+-- Contrato de reconciliación (RD-EVT-04, Q-30 B; decisión del responsable: el marcador oficial manda):
+--   eventos_T        = goles ACTIVOS de jugadores de T + autogoles ACTIVOS de jugadores del rival de T
+--   sin_autor_T      = max(0, marcador_T − eventos_T)   (DERIVADO; nunca un jugador ficticio ni un evento automático)
+--   exceso_eventos_T = max(0, eventos_T − marcador_T)   (DERIVADO)
+--   consistente      = ningún sin_autor ni exceso en ningún equipo. Se permiten ambas discrepancias, con advertencia; no bloquean.
+--   Invariante de base de datos: 0 ≤ marcador ≤ 99. `wo` exento y sin eventos (RD-WO-07).
 -- =====================================================================================================================================
 
 -- ============ 9. Catálogo de operaciones (P-A) y de auditoría ============
@@ -521,7 +523,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
     'fecha', p.fecha, 'hora', to_char(p.hora, 'HH24:MI'), 'sede', p.sede, 'version', p.version,
     'reconciliacion', CASE WHEN p.goles_local IS NULL OR p.estado = 'wo' THEN NULL ELSE
        (SELECT jsonb_build_object('eventos_local', c.ev_local, 'eventos_visitante', c.ev_visitante,
-                                  'sin_autor_local', p.goles_local - c.ev_local, 'sin_autor_visitante', p.goles_visitante - c.ev_visitante,
+                                  'sin_autor_local', greatest(0, p.goles_local - c.ev_local), 'sin_autor_visitante', greatest(0, p.goles_visitante - c.ev_visitante),
+                                  'exceso_eventos_local', greatest(0, c.ev_local - p.goles_local), 'exceso_eventos_visitante', greatest(0, c.ev_visitante - p.goles_visitante),
                                   'consistente', p.goles_local = c.ev_local AND p.goles_visitante = c.ev_visitante)
           FROM app.eventos_equipo_5e2(p.id) c) END)
 $$;
@@ -541,18 +544,11 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
 $$;
 
 -- ============ 12. Guardas de base de datos (red de seguridad independiente de las funciones) ============
--- Partido: el marcador nunca queda por debajo de los eventos activos, y un `wo` no tiene eventos (RD-WO-06, RD-EVT-09).
+-- Partido: un `wo` no tiene eventos (RD-WO-06, RD-EVT-09). El marcador puede quedar por debajo de los eventos (Q-30 B: se advierte, no se bloquea).
 CREATE FUNCTION app.partido_eventos_guarda() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE c record;
 BEGIN
   IF NEW.estado = 'wo' AND EXISTS (SELECT 1 FROM app.evento_partido WHERE partido_id = NEW.id AND estado = 'activo') THEN
     RAISE EXCEPTION 'wo_con_eventos' USING ERRCODE = 'TC409';
-  END IF;
-  IF NEW.goles_local IS NOT NULL AND NEW.estado <> 'wo' THEN
-    SELECT * INTO c FROM app.eventos_equipo_5e2(NEW.id);
-    IF NEW.goles_local < c.ev_local OR NEW.goles_visitante < c.ev_visitante THEN
-      RAISE EXCEPTION 'marcador_menor_que_eventos' USING ERRCODE = 'TC409';
-    END IF;
   END IF;
   RETURN NEW;
 END $$;
@@ -582,19 +578,6 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE TRIGGER evento_guarda BEFORE INSERT OR UPDATE OR DELETE ON app.evento_partido FOR EACH ROW EXECUTE FUNCTION app.evento_guarda();
-
--- Tras insertar un evento: los eventos activos del equipo no pueden superar su marcador (sin gol sin marcador).
-CREATE FUNCTION app.evento_reconciliacion_guarda() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE c record; pa app.partido;
-BEGIN
-  SELECT * INTO pa FROM app.partido WHERE id = NEW.partido_id;
-  SELECT * INTO c FROM app.eventos_equipo_5e2(NEW.partido_id);
-  IF pa.goles_local IS NULL OR c.ev_local > pa.goles_local OR c.ev_visitante > pa.goles_visitante THEN
-    RAISE EXCEPTION 'evento_excede_marcador' USING ERRCODE = 'TC409';
-  END IF;
-  RETURN NULL;
-END $$;
-CREATE TRIGGER evento_reconciliacion_guarda AFTER INSERT ON app.evento_partido FOR EACH ROW EXECUTE FUNCTION app.evento_reconciliacion_guarda();
 
 -- ============ 13. Presentación mínima (PRV-11: el editor ve etiqueta y dorsal, nunca el nombre) ============
 CREATE FUNCTION app.etiqueta_jugador_5e2(p_jugador uuid) RETURNS text
@@ -746,11 +729,12 @@ BEGIN
       v_acred := CASE WHEN (ev.tipo = 'gol') = (ev.inscripcion_id = pa.local_id) THEN pa.local_id ELSE pa.visitante_id END;
       IF v_efecto = 'restar' THEN
         IF v_acred = pa.local_id THEN v_gl := v_gl - 1; ELSE v_gv := v_gv - 1; END IF;
+        IF v_gl < 0 OR v_gv < 0 THEN RAISE EXCEPTION 'marcador_negativo' USING ERRCODE = 'TC409'; END IF;
       END IF;
     ELSIF v_efecto IS NOT NULL THEN RAISE EXCEPTION 'entrada_invalida' USING ERRCODE = 'TC422';
     END IF;
     UPDATE app.evento_partido SET estado = 'anulado', anulado_por = v_uid, anulado_en = now(), efecto_marcador = v_efecto WHERE id = ev.id;
-    -- Nunca marcadores negativos: por el invariante, marcador ≥ eventos activos (ya sin este evento) ≥ 0; el CHECK del partido es la red final.
+    -- Nunca marcadores negativos: «restar» se rechaza (marcador_negativo) si dejaría un marcador por debajo de 0; el CHECK del partido es la red final.
     UPDATE app.partido SET goles_local = v_gl, goles_visitante = v_gv, version = pa.version + 1, actualizado_por = v_uid WHERE id = pa.id RETURNING * INTO pn;
     v_id := ev.id;
     INSERT INTO app.historial_evento (torneo_id, partido_id, evento_id, operacion, version_partido, tipo, inscripcion_id, jugador_id, minuto, efecto, via, motivo, actor_id, rol_actor, clave_operacion)
@@ -786,9 +770,9 @@ BEGIN
       v_anulados := v_anulados + 1;
     END LOOP;
     IF v_anulados = 0 AND NOT v_dif AND jsonb_array_length(COALESCE(v_datos -> 'nuevos', '[]'::jsonb)) = 0 THEN RAISE EXCEPTION 'sin_cambios' USING ERRCODE = 'TC409'; END IF;
-    -- 2) marcador final explícito (el guardián exige marcador ≥ eventos activos restantes)
+    -- 2) marcador final explícito (puede quedar por debajo de los eventos restantes: se advierte)
     UPDATE app.partido SET goles_local = v_gl, goles_visitante = v_gv, version = pa.version + 1, actualizado_por = v_uid WHERE id = pa.id RETURNING * INTO pn;
-    -- 3) eventos nuevos (el guardián posterior exige que no superen el marcador)
+    -- 3) eventos nuevos (pueden superar el marcador: se advierte)
     FOR x IN SELECT value FROM jsonb_array_elements(COALESCE(v_datos -> 'nuevos', '[]'::jsonb)) LOOP
       IF jsonb_typeof(x) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(x) k WHERE k NOT IN ('tipo', 'jugador_id', 'minuto'))
          OR jsonb_typeof(x -> 'tipo') IS DISTINCT FROM 'string' OR (x ->> 'tipo') NOT IN ('gol', 'autogol', 'amarilla', 'roja')

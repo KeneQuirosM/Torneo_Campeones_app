@@ -1517,9 +1517,17 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **Condiciones pendientes:** 5E-2 (eventos de jugadores; Q-20) y 5E-3 (sincronización sin conexión) **no iniciadas: 5E no está cerrado**; Q-29, Q-40(b), Q-30 y RD-WO-06 (enganche en 5E-2); RF-ACC-17; condiciones de producción de 5A–5D.
 - **No implica:** integración a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación real de sesiones, límites de frecuencia o accesibilidad manual (RNF-02). Condiciones pendientes sin cambios: RF-ACC-17, Q-20, Q-29, Q-40(b) y las ya listadas.
 
-### Registro de 5E-2 (2026-12-07) — **EN DESARROLLO, SIN APROBACIÓN**
+### Registro de 5E-2 (2026-12-07) — *[superado por el registro de aceptación del 2026-12-08, más abajo]*
 
 - **Alcance:** jugadores, plantillas y eventos (gol, autogol, tarjetas) con conciliación marcador–eventos, según decisiones B1–B4. Sin vistas públicas ni goleadores.
 - **Pruebas:** pgTAP 1122/0; Vitest 178/178; Playwright 58/58; escáner de secretos sin hallazgos. Datos sintéticos.
 - **Pendientes:** decisión sobre los fixtures «suma mayor» de RD-EVT-04; Q-31, Q-41, Q-20/PRV-02..06, Q-42, goleadores (estadísticas), Q-29, Q-40(b), 5E-3.
+- **No implica:** merge a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación de sesiones, límites de frecuencia o RNF-02.
+
+### Registro de aceptación de 5E-2 (2026-12-08) — **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES**
+
+- **Decisión del responsable (2026-12-08):** aprobada la **opción B para RD-EVT-04**: el marcador oficial es la referencia; se permiten discrepancias en ambos sentidos con advertencia; no se bloquea la finalización por la diferencia. Confirma Q-30 B y retira la restricción de implementación no aprobada `eventos ≤ marcador`. Fórmulas: `sin_autor = max(0, marcador − goles_atribuidos)`, `exceso_eventos = max(0, goles_atribuidos − marcador)`; autogoles a favor del rival; `consistente` solo sin ninguna diferencia.
+- **Alcance aceptado:** jugadores, plantillas, homónimos, bajas lógicas y dorsales; eventos (gol, autogol, amarilla, roja) con motivo obligatorio al anular; conciliación; corrección atómica de finalizados; permisos por rol (editor con etiqueta y dorsal, sin datos personales). Sin vistas públicas ni goleadores. Migración 017 (única nueva; las históricas intactas).
+- **Pruebas:** pgTAP 1133/0; Vitest 179/179; Playwright 59/59 (incluye regresión 5A–5E-1, axe y teclado); typecheck, build y escáner sin hallazgos. Datos sintéticos (`*@ejemplo.invalid`). Evidencia: `evidencia-5e/20–23` y `30–37`.
+- **Condiciones pendientes:** (1) **estadísticas:** no implementar ni publicar goleadores basándose directamente en eventos excedentes hasta aprobar el contrato de estadísticas (no bloquea 5E-2); (2) Q-20 y PRV-02..06 (exposición pública); (3) Q-31 (cierre de plantilla); (4) Q-41 (provisional) y Q-42/anonimización; (5) Q-29 y Q-40(b), no habilitados; (6) RF-ACC-17; (7) condiciones para producción de 5A–5D; (8) **5E-3 (sincronización sin conexión) no iniciado: 5E NO está cerrado.**
 - **No implica:** merge a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación de sesiones, límites de frecuencia o RNF-02.
