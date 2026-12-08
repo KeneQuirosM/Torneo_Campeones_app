@@ -1018,5 +1018,10 @@
 
 ## 2026-12-07 — 5E-2 (jugadores, plantillas y eventos) implementado en desarrollo
 
-- Rama `claude/fase-5e-resultados`: migración 017, rutas de pasarela, interfaz de plantillas y eventos, pruebas y evidencia (`evidencia-5e/20–34`). Pruebas: pgTAP 1119/0, Vitest 178/178, Playwright 58/58, secretos sin hallazgos. Diseño en `04-diseno-tecnico.md` §22.
+- Rama `claude/fase-5e-resultados`: migración 017, rutas de pasarela, interfaz de plantillas y eventos, pruebas y evidencia (`evidencia-5e/20–34`). Pruebas: pgTAP 1122/0, Vitest 178/178, Playwright 58/58, secretos sin hallazgos. Diseño en `04-diseno-tecnico.md` §22.
 - **Estado: en desarrollo, sin aprobación.** Posible contradicción: los fixtures «suma mayor» de RD-EVT-04 se rechazan por B3. Sin merge, PR ni despliegue; 5E-3 no iniciado.
+
+## 2026-12-08 — 5E-2: cierre de funcionalidades para revisión
+
+- Se reutilizó todo el trabajo previo (migración 017, rutas, interfaz, pruebas). Se completó: **motivo obligatorio (≥10) al anular eventos** (base, interfaz y pruebas) y prueba pgTAP directa de RD-WO-06. Pruebas: pgTAP 1122/0, Vitest 178/178, Playwright 58/58, typecheck, build y secretos sin hallazgos. Capturas nuevas 30–34 (escritorio y móvil); evidencias de otros módulos intactas.
+- **Presentado para revisión; no aceptado.** Sin merge, PR ni despliegue; 5E-3 no iniciado.

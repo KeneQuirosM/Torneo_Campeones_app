@@ -1520,6 +1520,6 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 ### Registro de 5E-2 (2026-12-07) — **EN DESARROLLO, SIN APROBACIÓN**
 
 - **Alcance:** jugadores, plantillas y eventos (gol, autogol, tarjetas) con conciliación marcador–eventos, según decisiones B1–B4. Sin vistas públicas ni goleadores.
-- **Pruebas:** pgTAP 1119/0; Vitest 178/178; Playwright 58/58; escáner de secretos sin hallazgos. Datos sintéticos.
+- **Pruebas:** pgTAP 1122/0; Vitest 178/178; Playwright 58/58; escáner de secretos sin hallazgos. Datos sintéticos.
 - **Pendientes:** decisión sobre los fixtures «suma mayor» de RD-EVT-04; Q-31, Q-41, Q-20/PRV-02..06, Q-42, goleadores (estadísticas), Q-29, Q-40(b), 5E-3.
 - **No implica:** merge a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación de sesiones, límites de frecuencia o RNF-02.

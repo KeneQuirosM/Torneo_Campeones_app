@@ -740,13 +740,13 @@ Migración `017_jugadores_eventos_5e2.sql` (única nueva). Datos sintéticos (`*
 
 **Eventos y marcador (B2–B4).** Tipos: gol, autogol, tarjeta amarilla, tarjeta roja. Invariante `0 ≤ eventos_T ≤ marcador_T ≤ 99`, con `eventos_T` = goles activos de jugadores de T + autogoles activos de jugadores del rival; `sin_autor_T = marcador_T − eventos_T` es derivado (nunca un jugador ficticio, no entra en goleadores, no bloquea finalizar; se advierte la diferencia). Lo hace cumplir el disparador `partido_eventos_guarda`, así que marcador manual, finalizar y la corrección de 5E-1 lo respetan.
 - Registrar gol/autogol exige `modo`: `nuevo` (suma 1, máx. 99) o `atribuir` (requiere `sin_autor ≥ 1`; el marcador no cambia). El autogol acredita al rival. Tarjetas no llevan modo ni efecto.
-- Anular un gol exige `efecto`: `restar` (no deja marcador negativo) o `conservar` (queda como gol sin autor).
+- Anular un evento exige `motivo` (≥10 caracteres, queda en historial y auditoría). Anular un gol o autogol exige además `efecto`: `restar` (no deja marcador negativo) o `conservar` (queda como gol sin autor).
 - Registro y anulación ordinarios solo con el partido `en_juego`. Los finalizados usan únicamente `operar_evento('corregir')`: atómica (anular → marcador final → nuevos), con motivo ≥ 10 y historial; excluye al editor. La interfaz proyecta el piso del marcador con los cambios marcados.
 - Concurrencia: `FOR SHARE` torneo + `FOR UPDATE` partido; cada operación incrementa `partido.version` (409 `version_desactualizada` con versión vigente); idempotencia por (usuario, clave) antes de la versión. P-A con auditoría de rechazos y RT-14 vía `autorizar_5e`. Advertencias no bloqueantes: `segunda_amarilla_sugerir_roja`, `jugador_expulsado`.
-- RD-WO-06: estructuralmente inviolable (los eventos solo existen desde `en_juego`; `wo` solo parte de `programado`); el disparador `wo_con_eventos` es una red defensiva.
+- RD-WO-06: estructuralmente inviolable (los eventos solo existen desde `en_juego`; `wo` solo parte de `programado`). La prueba pgTAP directa confirma que un partido con eventos no pasa a W.O. (`transicion_no_permitida`); el disparador `wo_con_eventos` queda como red defensiva adicional.
 
 **Posible contradicción a presentar.** Los fixtures «suma mayor» de RD-EVT-04 (eventos > marcador) quedan **rechazados** por la consistencia B3; se detuvo ese cambio concreto y se deja para decisión.
 
-**Pruebas.** pgTAP 1119/0 (17: 78 casos; 18: 134), Vitest 178/178, Playwright 58/58 (`plantillas5e2`, `eventos5e2`), escáner de secretos sin hallazgos. Evidencia: `evidencia-5e/20–23` (plantillas) y `30–34` (eventos), escritorio y móvil.
+**Pruebas.** pgTAP 1122/0 (17: 78 casos; 18: 137), Vitest 178/178, Playwright 58/58 (`plantillas5e2`, `eventos5e2`), escáner de secretos sin hallazgos. Evidencia: `evidencia-5e/20–23` (plantillas) y `30–34` (eventos), escritorio y móvil.
 
 **Pendientes.** Q-31 (cierre de plantilla), Q-41 (provisional), Q-20/PRV-02..06 (exposición pública), anonimización/Q-42, goleadores para la fase de estadísticas, Q-29, Q-40(b), 5E-3.
