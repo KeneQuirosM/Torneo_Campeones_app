@@ -1,8 +1,9 @@
+import { useState } from "preact/hooks";
 import type { ComponentChildren, JSX } from "preact";
 import type { FichaTorneo } from "@torneo/client";
-import { Aviso, Boton, Chip, EstadoVista } from "@torneo/ui";
+import { Aviso, AreaTexto, Boton, Chip, EstadoVista } from "@torneo/ui";
 import { api } from "../api.ts";
-import { ir, useCarga } from "../comun.ts";
+import { ir, mensaje, useCarga } from "../comun.ts";
 import { textoVueltas } from "./listado.tsx";
 import type { PropsSeccion } from "./seccion.tsx";
 
@@ -18,7 +19,7 @@ export function Marco(p: PropsSeccion & { id: string; seccion: string; children:
     <>
       <p><a href="#/torneos">← Todos los torneos</a></p>
       <h2>{t.nombre}</h2>
-      <div class="tc-meta" style={{ marginBottom: "12px" }}><span>Temporada {t.temporada}</span><span>{textoVueltas(t.vueltas)}</span><Chip>Borrador</Chip><Chip tono="ok">{f.rol_efectivo === "dueno" ? "Su rol: dueño" : "Su rol: organizador"}</Chip></div>
+      <div class="tc-meta" style={{ marginBottom: "12px" }}><span>Temporada {t.temporada}</span><span>{textoVueltas(t.vueltas)}</span><Chip tono={t.estado === "publicado" ? "ok" : undefined}>{t.estado === "publicado" ? "Publicado" : "Borrador"}</Chip><Chip tono="ok">{f.rol_efectivo === "dueno" ? "Su rol: dueño" : "Su rol: organizador"}</Chip></div>
       <nav aria-label="Secciones del torneo">
         <ul class="tc-nav">
           {enlace("resumen", base, "Resumen")}
@@ -42,19 +43,50 @@ const NOMBRE_CRITERIO: Record<string, string> = {
 };
 export const nombreCriterio = (c: string): string => NOMBRE_CRITERIO[c] ?? c;
 
-export function Resumen({ ficha }: { ficha: FichaTorneo }): JSX.Element {
-  const t = ficha.torneo, r = ficha.reglamento;
+export function Resumen({ ficha, token, alPerder, recargar }: PropsSeccion & { ficha: FichaTorneo; recargar: () => void }): JSX.Element {
+  const t = ficha.torneo, r = ficha.reglamento, publicado = t.estado === "publicado";
+  const [motivo, setMotivo] = useState("");
+  const [despub, setDespub] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const cambiar = async (publicar: boolean): Promise<void> => {
+    setErr(null); setOcupado(true);
+    try { await api.publicarTorneo(token, t.id, publicar, publicar ? undefined : motivo.trim()); setDespub(false); setMotivo(""); recargar(); }
+    catch (e) { if (!alPerder(e)) setErr(mensaje(e)); } finally { setOcupado(false); }
+  };
   return (
     <>
       <section class="tc-tarjeta" aria-labelledby="t-ficha">
         <h2 id="t-ficha">Ficha del torneo</h2>
         {t.descripcion ? <p>{t.descripcion}</p> : <p class="tc-ayuda">Sin descripción.</p>}
         <div class="tc-fila"><span>Tipo</span><strong>Liga</strong></div>
-        <div class="tc-fila"><span>Estado</span><Chip>Borrador</Chip></div>
+        <div class="tc-fila"><span>Estado</span><Chip tono={publicado ? "ok" : undefined}>{publicado ? "Publicado" : "Borrador"}</Chip></div>
         <div class="tc-fila"><span>Equipos inscritos</span><strong data-testid="conteo-equipos">{ficha.equipos} de {ficha.cupo}</strong></div>
         <div class="tc-fila"><span>Reglamento vigente</span><strong>Versión {r.version}</strong></div>
       </section>
-      <Aviso tono="info" titulo="Alcance de esta etapa">El torneo está en borrador. Puede generar y publicar el calendario por jornada; los resultados, las estadísticas y la publicación pública llegarán en módulos posteriores.</Aviso>
+      <section class="tc-tarjeta" aria-labelledby="t-pub">
+        <h2 id="t-pub">Publicación</h2>
+        {err ? <Aviso tono="error" alerta>{err}</Aviso> : null}
+        {publicado ? (
+          <>
+            <p>El torneo es visible sin iniciar sesión. Solo se muestran las jornadas publicadas, sus resultados oficiales y la clasificación; nunca jugadores, eventos ni datos de contacto.</p>
+            <p><a href={`#/publico/${t.id}`} data-testid="enlace-publico">Ver la página pública</a></p>
+            {despub ? (
+              <>
+                <AreaTexto id="motivo-despub" etiqueta="Motivo de la despublicación" valor={motivo} alCambiar={setMotivo} maxLength={200} />
+                <Boton disabled={ocupado || motivo.trim().length === 0} onClick={() => { void cambiar(false); }}>Confirmar despublicación</Boton>
+                {" "}<Boton variante="contorno" onClick={() => { setDespub(false); setMotivo(""); }}>Cancelar</Boton>
+              </>
+            ) : <Boton variante="contorno" onClick={() => setDespub(true)}>Despublicar torneo</Boton>}
+          </>
+        ) : (
+          <>
+            <p>Al publicar el torneo, cualquier persona podrá ver su nombre, los equipos, las jornadas que usted publique, los resultados oficiales y la clasificación. No se publican jugadores, eventos, correos ni invitaciones. Las jornadas siguen en borrador hasta que las publique en «Calendario».</p>
+            <Boton disabled={ocupado} onClick={() => { void cambiar(true); }}>Publicar torneo</Boton>
+          </>
+        )}
+      </section>
+      <Aviso tono="info" titulo="Alcance de esta etapa">Cierre de jornada o torneo, resolución manual de empates y estadísticas de jugadores no están habilitados todavía: no tienen contrato aprobado.</Aviso>
     </>
   );
 }

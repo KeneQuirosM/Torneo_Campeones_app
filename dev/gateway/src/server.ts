@@ -12,6 +12,7 @@ import { OperacionRechazada } from "./intentos.ts";
 import { ErrorRuta5d, manejar5d } from "./rutas5d.ts";
 import { manejar5e, RUTAS_5E } from "./rutas5e.ts";
 import { manejar5e2, RUTAS_5E2 } from "./rutas5e2.ts";
+import { manejarPublico, RUTAS_PUBLICAS } from "./rutaspublicas.ts";
 import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
@@ -135,6 +136,14 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
     if (req.method === "GET" && ruta === "/salud") { res.statusCode = 200; res.end(JSON.stringify({ estado: "ok", entorno: "desarrollo" })); return; }
     if (req.method !== "POST") throw new ErrorHttp(404, "no_encontrado");
     const cuerpo = await leerCuerpo(req);
+
+    // ===== 5F · lecturas públicas sin sesión (lista blanca; la visibilidad la decide la base) =====
+    if ((RUTAS_PUBLICAS as readonly string[]).includes(ruta)) {
+      let rp: Record<string, unknown> | null;
+      try { rp = await manejarPublico(ruta, cuerpo, bd); }
+      catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
+      if (rp) { res.statusCode = 200; res.end(JSON.stringify(rp)); return; }
+    }
 
     if (ruta === "/dev-auth/iniciar-sesion") {
       const correo = texto(cuerpo["correo"], 254);

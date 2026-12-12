@@ -53,7 +53,8 @@ test.describe("flujos de 5A con identidades sintéticas", () => {
     await page.goto("/#/ingresar");
     await expect(page.getByText("No hay registro abierto: solo se accede con una invitación.")).toBeVisible();
     for (const t of ["Crear cuenta", "Registrarse", "Regístrese", "Registro de usuario"]) await expect(page.getByText(t, { exact: false })).toHaveCount(0);
-    await expect(page.getByRole("link")).toHaveCount(1);                       // solo «Saltar al contenido»
+    await expect(page.getByRole("link")).toHaveCount(2);                       // solo «Saltar al contenido» y el acceso público de solo lectura (5F), sin registro
+    await expect(page.getByRole("link", { name: /Ver torneos publicados/ })).toHaveAttribute("href", "#/publico");
     await page.getByLabel("Correo electrónico").fill("nadie@ejemplo.invalid");
     await page.getByLabel("Contraseña").fill("incorrecta");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();

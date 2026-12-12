@@ -35,7 +35,7 @@ export function SeccionTorneos(p: PropsSeccion & { ruta: string }): JSX.Element 
         b === "plantillas" ? <Plantillas {...p} ficha={ficha} /> :
         b === "organizadores" ? <Organizadores {...p} ficha={ficha} /> :
         b === "accesos" ? <AccesosTorneo {...p} torneoId={ficha.torneo.id} esDueno={ficha.rol_efectivo === "dueno"} /> :
-        <Resumen ficha={ficha} />}
+        <Resumen {...p} ficha={ficha} recargar={recargar} />}
     </Marco>
   );
 }

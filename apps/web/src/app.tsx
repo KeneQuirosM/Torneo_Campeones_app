@@ -9,17 +9,18 @@ import { SeccionAccesos } from "./accesos/seccion.tsx";
 import { AceptarInvitacion } from "./accesos/aceptar.tsx";
 import { MisPartidos } from "./torneos/mis-partidos.tsx";
 import { MiEquipo } from "./torneos/plantillas.tsx";
+import { SeccionPublica } from "./publico/publico.tsx";
 import { MisAccesos } from "./accesos/mis-accesos.tsx";
 
-type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo";
-const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo" };
+type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico";
+const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo", publico: "Torneos publicados" };
 const TOKEN_INVITACION = /^invitacion\/([A-Za-z0-9_-]{43})$/;
 
 // El token vive solo en memoria (no se persiste). Es una credencial sintética de desarrollo.
 interface Credencial { token: string; siguiente: SiguientePaso }
 
 const leerHash = (): string => window.location.hash.replace(/^#\/?/, "");
-const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
+const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo", "publico"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
 
 export function App(): JSX.Element {
   const [hash, setHash] = useState<string>(leerHash());
@@ -51,7 +52,7 @@ export function App(): JSX.Element {
     if (primeraCarga.current) { primeraCarga.current = false; return; }
     titulo.current?.focus();
   }, [hash]);
-  useEffect(() => { if (!cred && ruta !== "ingresar" && ruta !== "invitacion") ir("ingresar"); }, [cred, ruta]);
+  useEffect(() => { if (!cred && ruta !== "ingresar" && ruta !== "invitacion" && ruta !== "publico") ir("ingresar"); }, [cred, ruta]);
 
   const salirPorSesionPerdida = (e: unknown): boolean => {
     if (!esSesionPerdida(e)) return false;
@@ -75,6 +76,7 @@ export function App(): JSX.Element {
         <h1 ref={titulo} tabIndex={-1}>{TITULOS[ruta]}</h1>
         {ruta === "ingresar" && !AUTENTICACION_CONFIGURADA ? <Aviso tono="error" titulo="Autenticación no configurada" alerta>Este entorno no tiene un proveedor de autenticación configurado. No es posible iniciar sesión.</Aviso> : null}
         {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); if (tokenInv) setRetorno("invitacion"); ir(c.siguiente === "ninguno" ? (tokenInv ? "invitacion" : "perfil") : "mfa"); }} /> : null}
+        {ruta === "publico" ? <SeccionPublica ruta={hash} /> : null}
         {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
         {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a></p> : null}
@@ -114,6 +116,7 @@ function Ingresar({ alIniciar, aviso }: { alIniciar: (c: Credencial) => void; av
       <Campo id="contrasena" etiqueta="Contraseña" tipo="password" valor={contrasena} alCambiar={setContrasena} requerido autocompletar="current-password" />
       <Boton type="submit" bloque disabled={!correo || !contrasena}>Iniciar sesión</Boton>
       <p class="tc-ayuda" style={{ marginTop: "16px" }}>No hay registro abierto: solo se accede con una invitación.</p>
+      <p><a href="#/publico">Ver torneos publicados (sin iniciar sesión)</a></p>
     </form>
   );
 }

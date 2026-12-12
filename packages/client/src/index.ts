@@ -13,7 +13,7 @@ export type CodigoError =
   | "invitacion_rechazada" | "invitacion_duplicada" | "invitacion_no_pendiente" | "acceso_existente" | "operacion_rechazada"
   | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo"
   // 5D: calendario (conflictos y restricciones; códigos propios de la API).
-  | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida"
+  | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "no_encontrado" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida"
   // 5E-1: resultados.
   | "transicion_no_permitida" | "confirmacion_requerida" | "wo_no_habilitado" | "motivo_obligatorio" | "marcador_obligatorio"
   // 5E-2: jugadores y plantillas.
@@ -50,7 +50,7 @@ export interface Perfil {
 
 // ===== 5B: torneos, reglamento, equipos y organizadores =====
 export type Criterio = "puntos" | "diferencia_goles" | "goles_favor" | "enfrentamiento_directo" | "resolucion_manual";
-export interface Torneo { id: string; nombre: string; temporada: string; descripcion: string | null; tipo: "liga"; estado: "borrador"; vueltas: 1 | 2; creado_en: string }
+export interface Torneo { id: string; nombre: string; temporada: string; descripcion: string | null; tipo: "liga"; estado: "borrador" | "publicado"; vueltas: 1 | 2; creado_en: string }
 export interface Reglamento {
   version: number; vigente: boolean; puntos: { victoria: number; empate: number; derrota: number }; criterios: Criterio[];
   wo: { activo: boolean; marcador_ganador: number; marcador_perdedor: number }; motivo: string; creado_en: string;
@@ -141,6 +141,23 @@ export interface VistaClasificacion {
   ok: true; torneo_iniciado: boolean; rol_efectivo: string; calendario: boolean; filas: FilaClasificacion[]; criterios?: string[]; hasta_jornada?: number | null; resolucion_manual?: "no_habilitada";
   progreso?: { partidos_total: number; partidos_jugados: number; partidos_pendientes: number; suspendidos: number; jornadas_total: number; jornadas_completas: number; liga_completa: boolean; jornadas: ProgresoJornada[] };
 }
+// ----- 5F público: contratos de lectura sin sesión (lista blanca; sin identificadores internos ni datos personales) -----
+export interface EquipoPublico { nombre: string; abreviatura: string; color_principal: string; color_secundario: string }
+export interface TorneoPublicoItem { id: string; nombre: string; temporada: string; descripcion: string | null; vueltas: 1 | 2; equipos: number; jornadas_publicadas: number }
+export interface PartidoPublico {
+  local: EquipoPublico; visitante: EquipoPublico; estado: EstadoPartido; goles_local: number | null; goles_visitante: number | null; wo_tipo: TipoWo | null;
+  fecha: string | null; hora: string | null; sede: string | null;
+}
+export interface VistaTorneoPublico {
+  ok: true; generado_en: string;
+  torneo: { id: string; nombre: string; temporada: string; descripcion: string | null; vueltas: 1 | 2; publicado_en: string };
+  jornadas: { numero: number; vuelta: 1 | 2; partidos: PartidoPublico[] }[];
+}
+export interface FilaClasificacionPublica extends Omit<FilaClasificacion, "equipo"> { equipo: EquipoPublico }
+export interface VistaClasificacionPublica {
+  ok: true; generado_en: string; calendario: boolean; filas: FilaClasificacionPublica[]; criterios?: string[]; hasta_jornada?: number | null;
+  progreso?: VistaClasificacion["progreso"]; reglas_provisionales: string[];
+}
 export interface VistaResultados {
   ok: true; calendario: { id: string; version: number; vueltas: 1 | 2 } | null;
   jornadas: { id: string; numero: number; vuelta: 1 | 2; estado: "borrador" | "publicada"; partidos: PartidoAdministrado[] }[];
@@ -207,6 +224,8 @@ export interface ConfigCliente {
   authBase: string;
   /** Base de las operaciones de la aplicación (contrato permanente `app`). */
   rpcBase: string;
+  /** Base de las lecturas públicas sin sesión (p. ej. `/publico`). */
+  publicoBase: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
@@ -223,7 +242,7 @@ const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "inscripcion_bloqueada_por_calendario", "conflicto",
   "invitacion_rechazada", "invitacion_duplicada", "invitacion_no_pendiente", "acceso_existente", "operacion_rechazada",
   "delegado_en_otro_equipo", "equipo_con_delegado", "ultimo_dueno_activo",
-  "conflicto_interes", "decision_pendiente", "calendario_existente", "sin_calendario", "calendario_invalido", "cantidad_equipos_invalida", "equipos_no_coinciden", "consecuencias_sin_aceptar", "regeneracion_bloqueada", "advertencias_sin_confirmar", "jornada_inexistente", "jornada_otra_vuelta", "partido_no_programado", "calendario_archivado", "estado_sin_cambio", "autoasignacion_no_permitida", "editor_invalido", "editor_con_conflicto", "sin_cambios", "orden_invalido", "equipo_repetido_en_jornada", "intento_invalido", "intento_ya_resuelto", "partido_con_editor", "pareja_repetida",
+  "conflicto_interes", "decision_pendiente", "calendario_existente", "sin_calendario", "calendario_invalido", "cantidad_equipos_invalida", "equipos_no_coinciden", "consecuencias_sin_aceptar", "regeneracion_bloqueada", "advertencias_sin_confirmar", "jornada_inexistente", "jornada_otra_vuelta", "partido_no_programado", "calendario_archivado", "estado_sin_cambio", "no_encontrado", "autoasignacion_no_permitida", "editor_invalido", "editor_con_conflicto", "sin_cambios", "orden_invalido", "equipo_repetido_en_jornada", "intento_invalido", "intento_ya_resuelto", "partido_con_editor", "pareja_repetida",
 ]);
 
 const limpiar = (p: { torneo_id?: string; limite?: number; cursor?: string | null }): Record<string, unknown> =>
@@ -325,6 +344,12 @@ export function crearCliente(cfg: ConfigCliente) {
     asignarEditor: (token: string, torneo_id: string, partido_id: string, editor_id: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/asignar_editor`, token, { torneo_id, partido_id, editor_id }),
     quitarEditor: (token: string, torneo_id: string, partido_id: string, motivo: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/quitar_editor`, token, { torneo_id, partido_id, motivo }),
     // ----- 5E-1 -----
+    publicarTorneo: (token: string, torneo_id: string, publicar: boolean, motivo?: string) =>
+      llamar<{ ok: true; torneo: { id: string; estado: "borrador" | "publicado"; publicado_en: string | null } }>(`${cfg.rpcBase}/publicar_torneo`, token, { torneo_id, publicar, ...(motivo ? { motivo } : {}) }),
+    publicoTorneos: () => llamar<{ ok: true; generado_en: string; items: TorneoPublicoItem[] }>(`${cfg.publicoBase}/torneos`),
+    publicoTorneo: (torneo_id: string) => llamar<VistaTorneoPublico>(`${cfg.publicoBase}/torneo`, undefined, { torneo_id }),
+    publicoClasificacion: (torneo_id: string, hasta_jornada?: number) =>
+      llamar<VistaClasificacionPublica>(`${cfg.publicoBase}/clasificacion`, undefined, { torneo_id, ...(hasta_jornada !== undefined ? { hasta_jornada } : {}) }),
     obtenerClasificacion: (token: string, torneo_id: string, hasta_jornada?: number) => llamar<VistaClasificacion>(`${cfg.rpcBase}/obtener_clasificacion`, token, { torneo_id, ...(hasta_jornada !== undefined ? { hasta_jornada } : {}) }),
     obtenerResultados: (token: string, torneo_id: string) => llamar<VistaResultados>(`${cfg.rpcBase}/obtener_resultados`, token, { torneo_id }),
     misPartidos: (token: string) => llamar<{ ok: true; items: MiPartido[] }>(`${cfg.rpcBase}/mis_partidos`, token, {}),

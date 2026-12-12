@@ -1,9 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { ErrorApi, type FichaTorneo, type VistaClasificacion } from "@torneo/client";
-import { Aviso, Chip, EstadoVista, InsigniaEquipo } from "@torneo/ui";
+import { Aviso, Chip, EstadoVista } from "@torneo/ui";
 import { api } from "../api.ts";
 import type { PropsSeccion } from "./seccion.tsx";
+import { TablaClasificacion } from "./tabla-clasificacion.tsx";
 
 const NOMBRE_CRITERIO: Record<string, string> = {
   puntos: "Puntos", diferencia_goles: "Diferencia de goles", goles_favor: "Goles a favor", enfrentamiento_directo: "Enfrentamiento directo", resolucion_manual: "Resolución manual",
@@ -65,32 +66,7 @@ export function Clasificacion({ token, alPerder, ficha }: PropsSeccion & { ficha
             </select>
           </div>
         ) : null}
-        <div style={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="Tabla de clasificación, desplazable">
-          <table class="tc-tabla" data-testid="tabla-clasificacion">
-            <caption>Posiciones calculadas con los marcadores oficiales</caption>
-            <thead>
-              <tr>
-                <th scope="col"><abbr title="Posición">Pos.</abbr></th><th scope="col">Equipo</th>
-                <th scope="col"><abbr title="Partidos jugados">PJ</abbr></th><th scope="col"><abbr title="Ganados">G</abbr></th>
-                <th scope="col"><abbr title="Empatados">E</abbr></th><th scope="col"><abbr title="Perdidos">P</abbr></th>
-                <th scope="col"><abbr title="Goles a favor">GF</abbr></th><th scope="col"><abbr title="Goles en contra">GC</abbr></th>
-                <th scope="col"><abbr title="Diferencia de goles">DG</abbr></th><th scope="col"><abbr title="Puntos">Pts</abbr></th>
-              </tr>
-            </thead>
-            <tbody>
-              {vista.filas.map((f) => (
-                <tr key={f.equipo.id} data-testid="fila-clasificacion">
-                  <th scope="row">{f.posicion}{f.empate_sin_resolver ? <span title="Empate sin resolver"> =</span> : null}</th>
-                  <td>
-                    <InsigniaEquipo abreviatura={f.equipo.abreviatura} principal={f.equipo.color_principal} secundario={f.equipo.color_secundario} /> {f.equipo.nombre}
-                    {f.wo > 0 ? <> <Chip tono="error">{f.wo} W.O.</Chip></> : null}
-                  </td>
-                  <td>{f.pj}</td><td>{f.g}</td><td>{f.e}</td><td>{f.p}</td><td>{f.gf}</td><td>{f.gc}</td><td>{f.dg}</td><td><strong>{f.pts}</strong></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TablaClasificacion filas={vista.filas} />
         {sinResolver ? (
           <Aviso tono="aviso" titulo="Empate sin resolver">Los equipos marcados con «=» comparten posición: los criterios del reglamento no los separan. Se muestran en orden alfabético, que no es una ventaja. La resolución manual aún no está habilitada.</Aviso>
         ) : null}

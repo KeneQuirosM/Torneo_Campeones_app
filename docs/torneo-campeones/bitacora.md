@@ -1051,3 +1051,7 @@
 ## 2026-12-12 — Integración del circuito deportivo en `main`
 
 - *Fast-forward* de `main` (`57e1071`) con la rama `claude/circuito-deportivo-mvp` (código funcional `895316e` más un commit documental). Historia íntegra; solo se añade la migración 018; migraciones 001–017 intactas; sin automatización de despliegue. Pruebas del candidato: pgTAP 1174/0, Vitest 186/186, Playwright 64/64, typecheck, build y escáner sin hallazgos (el commit final solo toca documentación). Q-27 y Q-29 provisionales. Solo desarrollo; no autoriza producción.
+
+## 2026-12-12 — 5F público mínimo (en desarrollo)
+
+- Rama `claude/5f-publico-minimo` desde `main` (`0fcd77b`): migración 019, rutas `/publico/*`, publicación de torneo y vistas públicas (lista, clasificación, calendario y resultados). Pruebas: pgTAP 1225/0, Vitest 194/194, Playwright 72/72, typecheck, build y escáner sin hallazgos. Se actualizó la prueba 07 (mecanismo de ampliación del CHECK de estado, previsto en 006), las listas cerradas de privilegios (01, 06, 11), el catálogo de auditoría (09) y la prueba de flujos de 5A (ahora existe el enlace público de solo lectura en el acceso). Q-27 y Q-29 siguen provisionales. Sin merge, PR ni despliegue.
