@@ -142,15 +142,15 @@ SELECT throws_ok($$UPDATE app.inscripcion SET nombre = 'Real Alajuela C', versio
 ROLLBACK TO SAVEPOINT cal5d_b;
 
 -- ===== Mecanismo de ampliación de estados (migración controlada futura; todo se revierte) =====
-SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conname IN ('torneo_estado_5b','torneo_tipo_5b','inscripcion_estado_5b') AND contype = 'c'), 3, 'los CHECK de estado/tipo tienen nombre estable');
+SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conname IN ('torneo_estado_5f','torneo_tipo_5b','inscripcion_estado_5b') AND contype = 'c'), 3, 'los CHECK de estado/tipo tienen nombre estable');
 CREATE TEMP TABLE tmp_antes AS SELECT id, estado FROM app.torneo;
 SAVEPOINT ampliar;
-ALTER TABLE app.torneo DROP CONSTRAINT torneo_estado_5b;
-ALTER TABLE app.torneo ADD CONSTRAINT torneo_estado_5c CHECK (estado IN ('borrador', 'prueba_ampliacion'));
+ALTER TABLE app.torneo DROP CONSTRAINT torneo_estado_5f;
+ALTER TABLE app.torneo ADD CONSTRAINT torneo_estado_5g CHECK (estado IN ('borrador', 'publicado', 'prueba_ampliacion'));
 SELECT is((SELECT count(*)::int FROM app.torneo t JOIN tmp_antes a USING (id) WHERE t.estado = a.estado), (SELECT count(*)::int FROM tmp_antes), 'ampliar el CHECK no altera los datos existentes');
-SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conrelid = 'app.torneo'::regclass AND conname = 'torneo_estado_5c' AND pg_get_constraintdef(oid) ~ 'prueba_ampliacion'), 1, 'el conjunto ampliado queda definido por la nueva restricción');
+SELECT is((SELECT count(*)::int FROM pg_constraint WHERE conrelid = 'app.torneo'::regclass AND conname = 'torneo_estado_5g' AND pg_get_constraintdef(oid) ~ 'prueba_ampliacion'), 1, 'el conjunto ampliado queda definido por la nueva restricción');
 ROLLBACK TO ampliar;
-SELECT is((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'app.torneo'::regclass AND conname = 'torneo_estado_5b'), $c$CHECK ((estado = 'borrador'::text))$c$, 'tras revertir, solo existe borrador');
+SELECT ok((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'app.torneo'::regclass AND conname = 'torneo_estado_5f') ~ 'borrador.*publicado' AND NOT (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'app.torneo'::regclass AND conname = 'torneo_estado_5f') ~ 'prueba_ampliacion', 'tras revertir, solo existen borrador y publicado');
 
 SELECT * FROM finish();
 ROLLBACK;

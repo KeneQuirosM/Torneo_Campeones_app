@@ -40,16 +40,16 @@ RESET ROLE;
 -- Lista blanca de funciones ejecutables (una función nueva o un permiso nuevo rompe esta prueba hasta revisión).
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('anon', p.oid, 'EXECUTE')),
-          'registrar_cuenta', 'anon: solo registrar_cuenta (siempre rechaza)');
+          'publico_clasificacion,publico_listar_torneos,publico_obtener_torneo,registrar_cuenta', 'anon: registrar_cuenta (siempre rechaza) y las 3 lecturas públicas de 5F');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-          'acceso_panel,aceptar_invitacion,ajustar_partido,asignar_editor,asignar_organizador,confirmar_calendario,consultar_permisos,contexto_calendario,corregir_equipo,crear_torneo,crear_version_reglamento,historial_partido,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_editores_torneo,listar_equipos,listar_eventos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,mis_partidos,mis_plantillas,obtener_calendario,obtener_clasificacion,obtener_equipo,obtener_plantillas,obtener_resultados,obtener_torneo,operar_evento,operar_jugador,operar_partido,perfil_actual,previsualizar_ajuste,publicar_jornada,quitar_editor,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A, 14 de 5B, 8 de 5C y 11 de 5D (con P-A) y 4 de 5E-1 y 3 de 5E-2 y 2 de 5E-2 (eventos) y 1 de clasificación');
+          'acceso_panel,aceptar_invitacion,ajustar_partido,asignar_editor,asignar_organizador,confirmar_calendario,consultar_permisos,contexto_calendario,corregir_equipo,crear_torneo,crear_version_reglamento,historial_partido,iniciar_intento,inscribir_equipo,intentos_sin_resultado,invitar,listar_accesos,listar_asignaciones,listar_auditoria,listar_candidatos_organizador,listar_editores_torneo,listar_equipos,listar_eventos,listar_invitaciones,listar_reglamentos,listar_torneos,mis_accesos,mis_partidos,mis_plantillas,obtener_calendario,obtener_clasificacion,obtener_equipo,obtener_plantillas,obtener_resultados,obtener_torneo,operar_evento,operar_jugador,operar_partido,perfil_actual,previsualizar_ajuste,publicar_jornada,publicar_torneo,quitar_editor,registrar_cuenta,revocar_acceso,revocar_invitacion,revocar_organizador', 'authenticated: lista blanca de 3 funciones de 5A, 14 de 5B, 8 de 5C y 11 de 5D (con P-A) y 4 de 5E-1 y 3 de 5E-2 y 2 de 5E-2 (eventos) y 1 de clasificación');
 SELECT is((SELECT COALESCE(string_agg(p.proname, ',' ORDER BY p.proname), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'app' AND has_function_privilege('app_gateway', p.oid, 'EXECUTE')),
           'canjear_invitacion_nueva,cerrar_intento,registrar_evento', 'app_gateway: solo registrar_evento y canjear_invitacion_nueva (5C)');
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname IN ('app', 'dev', 'app_adapter') AND has_function_privilege('anon', p.oid, 'EXECUTE')
-             AND NOT (n.nspname = 'app' AND p.proname = 'registrar_cuenta')),
+             AND NOT (n.nspname = 'app' AND p.proname IN ('registrar_cuenta', 'publico_listar_torneos', 'publico_obtener_torneo', 'publico_clasificacion'))),
           0, 'anon sin otras funciones ejecutables (app, dev, app_adapter)');
 SELECT is((SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname IN ('dev', 'app_adapter') AND has_function_privilege('authenticated', p.oid, 'EXECUTE')),
