@@ -174,6 +174,54 @@ describe("visibilidad pública (§9.6)", () => {
   });
 });
 
+describe("publicar y despublicar solo afectan la visibilidad", () => {
+  const huella = async (a: Armado): Promise<string> => JSON.stringify([
+    (await admin.query("SELECT id, estado, goles_local, goles_visitante, wo_tipo, version FROM app.partido WHERE torneo_id = $1 ORDER BY id", [a.id])).rows,
+    (await admin.query("SELECT id, estado, numero FROM app.jornada WHERE torneo_id = $1 ORDER BY id", [a.id])).rows,
+    (await admin.query("SELECT id, version, estado FROM app.calendario WHERE torneo_id = $1 ORDER BY id", [a.id])).rows,
+    (await admin.query("SELECT count(*)::int AS n FROM app.historial_resultado WHERE torneo_id = $1", [a.id])).rows,
+  ]);
+  it("despublicar y volver a publicar no altera partidos, jornadas, calendario ni historial; la auditoría anterior se conserva y se anexa; la vista vuelve idéntica", async () => {
+    const a = await armar(); await jugar(a, a.partidos[0]!, 2, 1); await publicarTorneo(a); await publicarJornada(a, 1);
+    const antes = await huella(a); const vistaAntes = (await pub("clasificacion", { torneo_id: a.id })).json!["filas"];
+    const aud0 = (await admin.query("SELECT id, accion FROM app.auditoria WHERE torneo_id = $1 ORDER BY id", [a.id])).rows;
+    expect((await rpc("publicar_torneo", dueno, { torneo_id: a.id, publicar: false, motivo: "Corrección de datos" })).estado).toBe(200);
+    expect((await pub("torneo", { torneo_id: a.id })).estado).toBe(404); expect((await pub("clasificacion", { torneo_id: a.id })).estado).toBe(404);
+    expect(await huella(a)).toBe(antes);                                                            // nada deportivo cambió
+    expect((await admin.query("SELECT publicado_en FROM app.torneo WHERE id = $1", [a.id])).rows[0].publicado_en).toBeNull();
+    expect((await admin.query("SELECT count(*)::int AS n FROM app.jornada WHERE torneo_id = $1 AND estado = 'publicada'", [a.id])).rows[0].n).toBe(1);   // la jornada sigue publicada, pero inalcanzable
+    expect((await pub("torneos")).texto).not.toContain(a.id);
+    await publicarTorneo(a);
+    expect(await huella(a)).toBe(antes);
+    expect((await pub("clasificacion", { torneo_id: a.id })).json!["filas"]).toEqual(vistaAntes);
+    const aud1 = (await admin.query("SELECT id, accion, motivo FROM app.auditoria WHERE torneo_id = $1 ORDER BY id", [a.id])).rows;
+    expect(aud1.slice(0, aud0.length).map((r) => [r.id, r.accion])).toEqual(aud0.map((r) => [r.id, r.accion]));   // lo anterior intacto
+    expect(aud1.slice(aud0.length).map((r) => r.accion)).toEqual(["torneo.despublicado", "torneo.publicado"]);
+    expect(aud1.find((r) => r.accion === "torneo.despublicado")!.motivo).toBe("Corrección de datos");           // el motivo queda registrado
+  });
+  it("una jornada publicada de un torneo en borrador no es alcanzable públicamente; un partido en juego no publica marcador", async () => {
+    const a = await armar(); await publicarJornada(a, 1);                                          // torneo SIN publicar
+    expect((await pub("torneo", { torneo_id: a.id })).estado).toBe(404);
+    expect((await pub("clasificacion", { torneo_id: a.id })).estado).toBe(404);
+    expect(((await pub("torneos")).json!["items"] as { id: string }[]).some((x) => x.id === a.id)).toBe(false);
+    const p = a.partidos[0]!;
+    const i = await op(a, p, "iniciar", p.version); expect(i.estado).toBe(200);
+    expect((await op(a, p, "marcador", i.json!["partido"].version, { goles_local: 2, goles_visitante: 0 })).estado).toBe(200);
+    await publicarTorneo(a);
+    const j = (await pub("torneo", { torneo_id: a.id })).json!["jornadas"] as { partidos: Record<string, any>[] }[];
+    const enJuego = j.flatMap((x) => x.partidos).filter((x) => x.estado === "en_juego");
+    expect(enJuego.length).toBe(1);
+    for (const x of enJuego) expect([x.goles_local, x.goles_visitante]).toEqual([null, null]);
+    expect(sum(await tabla(a), "gf")).toBe(0);
+  });
+  it("el editor y el público no pueden publicar", async () => {
+    const a = await armar();
+    expect((await rpc("publicar_torneo", ed, { torneo_id: a.id, publicar: true })).estado).toBe(403);
+    expect((await post("/rpc/publicar_torneo", undefined, { torneo_id: a.id, publicar: true })).estado).toBe(401);
+    expect((await admin.query("SELECT estado FROM app.torneo WHERE id = $1", [a.id])).rows[0].estado).toBe("borrador");
+  });
+});
+
 describe("lista blanca y privacidad", () => {
   it("las respuestas públicas no contienen identificadores internos, correos, usuarios, editores ni jugadores", async () => {
     const a = await armar();

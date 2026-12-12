@@ -1055,3 +1055,7 @@
 ## 2026-12-12 — 5F público mínimo (en desarrollo)
 
 - Rama `claude/5f-publico-minimo` desde `main` (`0fcd77b`): migración 019, rutas `/publico/*`, publicación de torneo y vistas públicas (lista, clasificación, calendario y resultados). Pruebas: pgTAP 1225/0, Vitest 194/194, Playwright 72/72, typecheck, build y escáner sin hallazgos. Se actualizó la prueba 07 (mecanismo de ampliación del CHECK de estado, previsto en 006), las listas cerradas de privilegios (01, 06, 11), el catálogo de auditoría (09) y la prueba de flujos de 5A (ahora existe el enlace público de solo lectura en el acceso). Q-27 y Q-29 siguen provisionales. Sin merge, PR ni despliegue.
+
+## 2026-12-12 — 5F público mínimo: aceptado en desarrollo e integrado
+
+- Decisiones confirmadas: `borrador↔publicado` provisional (Q-40 abierto), despublicación con motivo y auditoría sin tocar partidos/calendario/resultados/historial, solo resultados oficiales (sin marcador de `en_juego`), sin jugadores ni datos personales; Q-20/PRV pendientes. Verificación focalizada con pruebas nuevas (publicar/despublicar solo cambia la visibilidad y conserva la auditoría; jornada publicada de torneo en borrador inalcanzable; en juego sin marcador; editor y público no publican). Sin defectos nuevos. pgTAP 1225/0, Vitest 197/197, Playwright 72/72 (una ejecución previa falló por tiempo en una prueba de 5E-1 que pasó aislada y en la repetición completa), typecheck, build y escáner limpios. *Fast-forward* de `main` desde `0fcd77b`. Solo desarrollo; 5F completo no está cerrado.
