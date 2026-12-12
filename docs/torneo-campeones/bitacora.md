@@ -1032,3 +1032,9 @@
 - **Implementación:** migración 017 (sin disparador de piso; `sin_autor = max(0, …)`, `exceso_eventos = max(0, …)`; `restar` rechaza marcador negativo con `marcador_negativo`; `wo_con_eventos` conservada), pasarela y cliente (campos `exceso_eventos_*`), interfaz (advertencias al finalizar, corregir y en el resumen; sin mínimo del marcador).
 - **Pruebas:** pgTAP 1133/0; Vitest 179/179; Playwright 59/59 (regresión 5A–5E-1 incluida); typecheck, build y escáner de secretos sin hallazgos. Evidencia `evidencia-5e/35–37`.
 - **5E-2: ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES.** 5E-3 sigue pendiente: **5E no está cerrado**. Sin merge, PR ni despliegue.
+
+## 2026-12-12 — Integración de 5E-1 y 5E-2 en `main`
+
+- *Fast-forward* de `main` (`1460f56`) a `03f9aea` (16 commits; historia íntegra, sin *force push*, *rebase* ni *squash*). Migraciones 001–015 intactas; se añaden 016 y 017. Sin despliegues automáticos (no hay `.github`) ni configuración de producción.
+- Pruebas en `03f9aea`: pgTAP 1133/0 (base recreada), Vitest 179/179, Playwright 59/59 (dos ejecuciones en `b0e67e3` y una en `03f9aea`), typecheck, build, escáner de secretos y `git diff --check` correctos.
+- Estado: 5E-1 y 5E-2 aceptados en desarrollo con condiciones pendientes; **5E-3 no iniciado**; 5F y 5G no iniciados. Se crea `CONTEXTO.md` y se adopta la metodología de entregas funcionales con informes breves. Próximo bloque: completar el circuito deportivo del MVP.

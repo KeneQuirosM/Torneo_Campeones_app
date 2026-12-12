@@ -60,7 +60,7 @@ Referencia estable: pgTAP 1133/0 · Vitest 179/179 · Playwright 59/59. Un inici
 6. Puerta de producción: autenticación real, accesibilidad manual, seguridad de despliegue.
 
 ## 8. Bloque actual y siguiente acción
-- **Bloque actual:** consolidación de 5E-1/5E-2 en `main` y adopción de la metodología (ver abajo). Sin trabajo funcional abierto.
+- **Bloque actual:** 5E-1 y 5E-2 integrados en `main` (`03f9aea`, 2026-12-12) y metodología adoptada. Sin trabajo funcional abierto.
 - **Siguiente acción recomendada:** *completar el circuito deportivo del MVP*: tabla de posiciones calculada desde marcadores oficiales (criterios de desempate del reglamento, W.O. incluido), cierre de jornada/torneo y vistas de consulta por rol, con pruebas y capturas. Decidir autónomamente lo rutinario; consultar solo lo sustancial (p. ej. exposición pública).
 
 ## 9. Metodología de trabajo (permanente)

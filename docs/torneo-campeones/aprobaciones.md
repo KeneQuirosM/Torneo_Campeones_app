@@ -1533,3 +1533,7 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **Pruebas:** pgTAP 1133/0; Vitest 179/179; Playwright 59/59 (incluye regresión 5A–5E-1, axe y teclado); typecheck, build y escáner sin hallazgos. Datos sintéticos (`*@ejemplo.invalid`). Evidencia: `evidencia-5e/20–23` y `30–37`.
 - **Condiciones pendientes:** (1) **estadísticas:** no implementar ni publicar goleadores basándose directamente en eventos excedentes hasta aprobar el contrato de estadísticas (no bloquea 5E-2); (2) Q-20 y PRV-02..06 (exposición pública); (3) Q-31 (cierre de plantilla); (4) Q-41 (provisional) y Q-42/anonimización; (5) Q-29 y Q-40(b), no habilitados; (6) RF-ACC-17; (7) condiciones para producción de 5A–5D; (8) **5E-3 (sincronización sin conexión) no iniciado: 5E NO está cerrado.**
 - **No implica:** merge a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación de sesiones, límites de frecuencia o RNF-02.
+
+## Integración de 5E-1 y 5E-2 en `main` (2026-12-12)
+
+- Autorizada por el responsable. *Fast-forward* `1460f56` → `03f9aea`; pruebas verdes (pgTAP 1133/0, Vitest 179/179, Playwright 59/59, secretos y build correctos). Las condiciones pendientes de 5E-1 y 5E-2 se conservan; 5E-3 no iniciado; ninguna seguridad de producción acreditada.
