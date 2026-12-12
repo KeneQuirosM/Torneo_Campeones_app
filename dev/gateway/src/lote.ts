@@ -33,8 +33,8 @@ export type Traductor = (e: unknown) => { estado: number; cuerpo: Record<string,
 const REINTENTO_UNICO = "version_desactualizada";
 
 export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclamos, bd: BaseDatos, traducir: Traductor): Promise<Resultado> {
-  for (const k of Object.keys(cuerpo)) if (!["torneo_id", "partido_id", "operaciones"].includes(k)) invalida();
-  const torneo = uuid(cuerpo["torneo_id"]), partido = uuid(cuerpo["partido_id"]);
+  for (const k of Object.keys(cuerpo)) if (!["torneo_id", "partido_id", "serie", "operaciones"].includes(k)) invalida();
+  const torneo = uuid(cuerpo["torneo_id"]), partido = uuid(cuerpo["partido_id"]), serie = uuid(cuerpo["serie"]);
   const lista = cuerpo["operaciones"];
   if (!Array.isArray(lista) || lista.length < 1 || lista.length > MAX_LOTE) return invalida();
   const ops = lista.map((x) => {
@@ -50,12 +50,27 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
   for (let i = 1; i < ops.length; i++) if (ops[i]!.secuencia !== ops[i - 1]!.secuencia + 1) return invalida();
   if (new Set(ops.map((o) => o.clave)).size !== ops.length) return invalida();
 
+  // OFF-25: la secuencia se valida en el servidor contra lo ya aplicado de esa serie (también entre lotes). Solo se registra lo que la base resolvió.
+  const marca = async (op: { clave: string; secuencia: number }, accion: "verificar" | "aplicada" | "rechazada"): Promise<string> => {
+    const res = await bd.conIdentidad(r, async (c) => (await c.query<{ r: { estado: string } }>("SELECT app.serie_sin_conexion($1, $2, $3, $4, $5) AS r", [partido, serie, op.secuencia, op.clave, accion])).rows[0]?.r);
+    if (!res) throw new ErrorRuta5d(500, "error_interno");
+    return res.estado;
+  };
   const resultados: ResultadoOperacion[] = [];
   let base: number | null = null;   // versión confirmada por la operación anterior del lote
   let bloqueo: string | null = null;
   for (const op of ops) {
     if (bloqueo) {
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "bloqueada", codigo: "operacion_anterior", motivo: bloqueo, repetida: false, version_servidor: null, partido: null });
+      continue;
+    }
+    const ver = await marca(op, "verificar");
+    if (ver !== "siguiente" && ver !== "duplicada") {
+      const alto = ver === "hueco" || ver === "secuencia_reutilizada";
+      const codigo = ver === "hueco" ? "secuencia_con_hueco" : ver === "secuencia_reutilizada" ? "secuencia_reutilizada" : ver === "rechazada_previa" ? "operacion_rechazada_previa" : "operacion_anterior";
+      // Un hueco o una secuencia reutilizada son anomalías: requieren decisión de la persona. Lo rechazado antes sigue rechazado (D-11); lo posterior queda bloqueado.
+      resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: ver === "bloqueada_por_rechazo" ? "bloqueada" : alto ? "en_conflicto" : "rechazada", codigo, motivo: null, repetida: false, version_servidor: null, partido: null });
+      if (ver !== "bloqueada_por_rechazo") bloqueo = `fallo_en_secuencia_${op.secuencia}`;
       continue;
     }
     const enviar = async (version: number): Promise<Resultado> => {
@@ -90,6 +105,7 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
       const p = (res["partido"] ?? null) as Record<string, unknown> | null;
       const v = p && typeof p["version"] === "number" ? (p["version"] as number) : null;
       if (v !== null) base = v;
+      if (ver === "siguiente") await marca(op, "aplicada");
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "confirmada", codigo: null, motivo: null, repetida: res["repetida"] === true, version_servidor: v, partido: p });
     } catch (e) {
       const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
@@ -101,6 +117,7 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
       const conflicto = h.estado === 409 && codigo !== "clave_idempotencia_reutilizada" && codigo !== "decision_pendiente" && codigo !== "confirmacion_requerida";
       const parcial = (h.cuerpo["partido"] ?? null) as Record<string, unknown> | null;
       const vigente = typeof h.cuerpo["version_vigente"] === "number" ? (h.cuerpo["version_vigente"] as number) : null;
+      if (!conflicto && ver === "siguiente") await marca(op, "rechazada");   // D-11: una operación rechazada no vuelve a ser válida reenviándola
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: conflicto ? "en_conflicto" : "rechazada", codigo, motivo: typeof h.cuerpo["motivo"] === "string" ? (h.cuerpo["motivo"] as string) : null, repetida: false, version_servidor: vigente, partido: parcial });
       bloqueo = `fallo_en_secuencia_${op.secuencia}`;
     }

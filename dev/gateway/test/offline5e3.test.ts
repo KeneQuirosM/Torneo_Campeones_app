@@ -12,9 +12,10 @@ import type { Fixtures } from "../../scripts/sembrar.ts";
 import { cargarConfig } from "../src/config.ts";
 import { iniciarPasarela, type Pasarela } from "../src/server.ts";
 import { codigo, paso } from "../src/totp.ts";
-import { AlmacenMemoria, Cola, ErrorCola, MAX_OPERACIONES, MAX_LOTE, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
+import { AlmacenMemoria, Cola, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
 
-const fx = JSON.parse(readFileSync(join(RAIZ, ".dev", "fixtures.torneo_test_gw.json"), "utf8")) as Fixtures;
+const BD = process.env["DEV_DB"] ?? "torneo_test_gw";
+const fx = JSON.parse(readFileSync(join(RAIZ, ".dev", `fixtures.${BD}.json`), "utf8")) as Fixtures;
 const env = JSON.parse(readFileSync(join(RAIZ, ".dev", "env.json"), "utf8")) as { admin_password: string; port: number; host: string };
 let pasarela: Pasarela, base: string, admin: pg.Client;
 type Resp = { estado: number; json: Record<string, any> | null; texto: string };
@@ -43,11 +44,11 @@ const entrar = async (k: string): Promise<string> => {
 const LETRAS = "ABCDEFGHIJKLMNOP";
 let dueno: string, ed: string, ed2: string, ed3: string;
 beforeAll(async () => {
-  process.env["DEV_DB"] = "torneo_test_gw";
+  process.env["DEV_DB"] = BD;
   process.env["GATEWAY_PORT"] = "0";
   pasarela = await iniciarPasarela(cargarConfig());
   base = `http://127.0.0.1:${pasarela.puerto}`;
-  admin = new pg.Client({ host: env.host, port: env.port, user: "torneo_dev_admin", password: env.admin_password, database: "torneo_test_gw" });
+  admin = new pg.Client({ host: env.host, port: env.port, user: "torneo_dev_admin", password: env.admin_password, database: BD });
   await admin.connect();
   dueno = await entrar("dueno_off5e3"); ed = await entrar("editor_off5e3"); ed2 = await entrar("editor2_off5e3"); ed3 = await entrar("editor3_off5e3");
 });
@@ -92,7 +93,7 @@ function dispositivo(token: string, usuarioId: string, almacen = new AlmacenMemo
   const enviar = async (par: { torneo_id: string; partido_id: string }, lote: OperacionLocal[]): Promise<ResultadoLote[]> => {
     if (!est.enLinea) throw new SinConexion();
     est.llamadas++;
-    const r = await rpc("sincronizar_lote", est.token, { ...par, operaciones: lote.map((o) => ({ clave_idempotencia: o.id, secuencia: o.secuencia, tipo: o.tipo, operacion: o.operacion, version_base: o.version_base, datos: o.datos })) });
+    const r = await rpc("sincronizar_lote", est.token, { ...par, serie: lote[0]!.serie, operaciones: lote.map((o) => ({ clave_idempotencia: o.id, secuencia: o.secuencia, tipo: o.tipo, operacion: o.operacion, version_base: o.version_base, datos: o.datos })) });
     if (r.estado === 401) throw new SesionInvalida();
     if (r.estado !== 200) throw Object.assign(new Error(`lote ${r.estado} ${r.texto}`), { estado: r.estado });
     return r.json!["resultados"] as ResultadoLote[];
@@ -107,18 +108,16 @@ describe("lote: esquema cerrado y autenticación", () => {
     const a = await armar(); const p = a.partidos[0]!;
     expect((await rpc("sincronizar_lote", undefined, { torneo_id: a.id, partido_id: p.id, operaciones: [] })).estado).toBe(401);
     const op = (o: Record<string, unknown>) => ({ clave_idempotencia: randomUUID(), secuencia: 1, tipo: "partido", operacion: "iniciar", version_base: 1, datos: {}, ...o });
+    const SERIE = randomUUID();
+    const c = (extra: Record<string, unknown>) => ({ torneo_id: a.id, partido_id: p.id, serie: SERIE, operaciones: [op({})], ...extra });
     const malos: unknown[] = [
-      { torneo_id: a.id, partido_id: p.id, operaciones: [] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: [op({ operacion: "wo" })] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: [op({ operacion: "corregir" })] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: [op({ tipo: "evento", operacion: "anular" })] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: [op({}), op({ secuencia: 3 })] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: [op({ clave_idempotencia: "x" })] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: [op({ extra: 1 })] },
-      { torneo_id: a.id, partido_id: p.id, extra: 1, operaciones: [op({})] },
-      { torneo_id: a.id, partido_id: p.id, operaciones: Array.from({ length: MAX_LOTE + 1 }, (_, i) => op({ secuencia: i + 1 })) },
+      c({ operaciones: [] }), c({ operaciones: [op({ operacion: "wo" })] }), c({ operaciones: [op({ operacion: "corregir" })] }),
+      c({ operaciones: [op({ tipo: "evento", operacion: "anular" })] }), c({ operaciones: [op({}), op({ secuencia: 3 })] }),
+      c({ operaciones: [op({ clave_idempotencia: "x" })] }), c({ operaciones: [op({ extra: 1 })] }), c({ extra: 1 }),
+      c({ operaciones: Array.from({ length: MAX_LOTE + 1 }, (_, i) => op({ secuencia: i + 1 })) }),
+      c({ serie: "no-uuid" }), c({ serie: undefined }),
     ];
-    for (const m of malos) expect((await rpc("sincronizar_lote", ed, m)).estado, JSON.stringify(m).slice(0, 80)).toBe(422);
+    for (const m of malos) expect((await rpc("sincronizar_lote", ed, m)).estado, JSON.stringify(m).slice(0, 90)).toBe(422);
   });
 });
 
@@ -159,7 +158,7 @@ describe("captura sin conexión y reconexión", () => {
       { clave_idempotencia: claves[1], secuencia: 2, tipo: "evento", operacion: "registrar", version_base: p.version, datos: { tipo: "gol", jugador_id: a.jugadores[l]![0], modo: "nuevo" } },
       { clave_idempotencia: claves[2], secuencia: 3, tipo: "partido", operacion: "marcador", version_base: p.version, datos: { goles_local: 2, goles_visitante: 0 } },
     ];
-    const cuerpo = { torneo_id: a.id, partido_id: p.id, operaciones: ops };
+    const cuerpo = { torneo_id: a.id, partido_id: p.id, serie: randomUUID(), operaciones: ops };
     const [r1, r2] = await Promise.all([rpc("sincronizar_lote", ed, cuerpo), rpc("sincronizar_lote", ed, cuerpo)]);
     expect(r1.estado, r1.texto).toBe(200); expect(r2.estado, r2.texto).toBe(200);
     // Cada operación quedó confirmada en ambas respuestas (una la aplicó y la otra la repitió) o, si la concurrencia chocó, en conflicto de versión sin duplicar.
@@ -185,7 +184,7 @@ describe("captura sin conexión y reconexión", () => {
     const inf = await d.sync(cola);
     expect(inf.confirmadas).toBe(1);
     expect(cola.ops[0]).toMatchObject({ estado: "confirmada" });
-    expect((await admin.query("SELECT count(*)::int AS n FROM app.historial_partido WHERE partido_id = $1 AND operacion = 'iniciar'", [p.id]).catch(() => ({ rows: [{ n: 1 }] }))).rows[0].n).toBe(1);
+    expect((await admin.query("SELECT count(*)::int AS n FROM app.historial_resultado WHERE partido_id = $1 AND operacion = 'iniciar'", [p.id])).rows[0].n).toBe(1);
   });
 });
 
@@ -312,5 +311,207 @@ describe("regresión: las rutas en línea siguen igual", () => {
     expect(i.estado, i.texto).toBe(200);
     const mal = await rpc("operar_partido", dueno, { torneo_id: a.id, partido_id: p.id, operacion: "iniciar", version_base: 1, clave_idempotencia: randomUUID() });
     expect([409, 422]).toContain(mal.estado);
+  });
+});
+
+// ===================== Cierre focalizado: secuencia entre lotes, revocación y límites =====================
+const filas = async (partido: string, serie?: string, resultado?: string): Promise<number> =>
+  Number((await admin.query("SELECT count(*)::int AS n FROM app.secuencia_sin_conexion WHERE partido_id = $1 AND ($2::uuid IS NULL OR serie = $2) AND ($3::text IS NULL OR resultado = $3)", [partido, serie ?? null, resultado ?? null])).rows[0].n);
+const marcadorOp = (i: number) => ({ goles_local: Math.ceil(i / 2), goles_visitante: Math.floor(i / 2) });
+/** Construye la cola local de un partido: iniciar + (n-1) marcadores que siempre cambian el resultado. `reanudarEn` mete una reanudación inválida (conflicto) en esa posición. */
+async function colaLarga(cola: Cola, a: Armado, p: Partido, n: number, reanudarEn?: number): Promise<OperacionLocal[]> {
+  const out: OperacionLocal[] = [await cola.agregar(nuevo(a, p, "partido", "iniciar", p.version), randomUUID())];
+  for (let i = 1; i < n; i++) {
+    out.push(reanudarEn === i + 1
+      ? await cola.agregar(nuevo(a, p, "partido", "reanudar", p.version, { motivo: "x" }), randomUUID())
+      : await cola.agregar(nuevo(a, p, "partido", "marcador", p.version, marcadorOp(i)), randomUUID()));
+  }
+  return out;
+}
+const enLote = (ops: OperacionLocal[]) => ops.map((o) => ({ clave_idempotencia: o.id, secuencia: o.secuencia, tipo: o.tipo, operacion: o.operacion, version_base: o.version_base, datos: o.datos }));
+
+describe("secuencia entre lotes (OFF-25, OFF-07, D4-05)", () => {
+  it("más de 50 operaciones: se envían en lotes contiguos; una interrupción entre lotes se reanuda sin duplicar ni saltar", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const d = dispositivo(ed, usuario("editor_off5e3").id); const cola = await d.abrir();
+    const ops = await colaLarga(cola, a, p, 120);
+    const tamanos: number[] = [];
+    let n = 0;
+    const enviar = async (par: { torneo_id: string; partido_id: string }, lote: OperacionLocal[]): Promise<ResultadoLote[]> => {
+      n++; if (n === 2) throw new SinConexion();                      // se corta la red entre el primer y el segundo lote
+      tamanos.push(lote.length);
+      const r = await rpc("sincronizar_lote", ed, { ...par, serie: lote[0]!.serie, operaciones: enLote(lote) });
+      expect(r.estado, r.texto).toBe(200);
+      return r.json!["resultados"] as ResultadoLote[];
+    };
+    const inf = await sincronizar(cola, { enviar });
+    expect(inf.interrumpida).toBe("sin_conexion");
+    expect(tamanos).toEqual([50]);
+    expect(cola.resumen()).toMatchObject({ confirmada: 50, pendiente: 70 });
+    expect(await filas(p.id, ops[0]!.serie, "aplicada")).toBe(50);
+    expect((await vigente(a, p))).toMatchObject({ estado: "en_juego", goles_local: 25, goles_visitante: 24 });   // marcador de la operación 50 (i = 49)
+    const fin = await sincronizar(cola, { enviar });
+    expect(fin).toMatchObject({ confirmadas: 70, conflictos: 0, rechazadas: 0, interrumpida: null });
+    expect(tamanos).toEqual([50, 50, 20]);
+    expect(await filas(p.id, ops[0]!.serie, "aplicada")).toBe(120);
+    expect((await vigente(a, p))).toMatchObject({ goles_local: 60, goles_visitante: 59 });
+    const hist = await admin.query("SELECT count(*)::int AS n FROM app.historial_resultado WHERE partido_id = $1", [p.id]);
+    expect(hist.rows[0].n).toBe(120);                                // una entrada de historial por operación: sin duplicados
+    expect(new Set(ops.map((o) => o.serie)).size).toBe(1);
+  });
+
+  it("dos lotes del mismo partido llegan fuera de orden: el posterior no se aplica; luego se aplican en orden y los reenvíos son idempotentes", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const cola = await Cola.abrir(new AlmacenMemoria(), usuario("editor_off5e3").id); const ops = await colaLarga(cola, a, p, 100);
+    const serie = ops[0]!.serie;
+    const A = ops.slice(0, 50), B = ops.slice(50);
+    const cuerpo = (l: OperacionLocal[], v?: number) => ({ torneo_id: a.id, partido_id: p.id, serie, operaciones: enLote(l).map((o, i) => (i === 0 && v ? { ...o, version_base: v } : o)) });
+    const b1 = await rpc("sincronizar_lote", ed, cuerpo(B));
+    expect(b1.estado, b1.texto).toBe(200);
+    expect(b1.json!["resultados"][0]).toMatchObject({ estado: "en_conflicto", codigo: "secuencia_con_hueco" });
+    expect(b1.json!["resultados"].slice(1).every((x: any) => x.estado === "bloqueada")).toBe(true);
+    expect((await vigente(a, p)).estado).toBe("programado");          // nada de B se aplicó
+    expect(await filas(p.id)).toBe(0);
+    const a1 = await rpc("sincronizar_lote", ed, cuerpo(A));
+    expect(a1.json!["resultados"].every((x: any) => x.estado === "confirmada")).toBe(true);
+    const vA = a1.json!["resultados"].at(-1).partido.version as number;
+    const b2 = await rpc("sincronizar_lote", ed, cuerpo(B, vA));
+    expect(b2.json!["resultados"].every((x: any) => x.estado === "confirmada")).toBe(true);
+    const antes = await vigente(a, p);
+    const rep = await rpc("sincronizar_lote", ed, cuerpo(A));       // reenvío del primer lote tras haberse aplicado el segundo
+    expect(rep.json!["resultados"].every((x: any) => x.estado === "confirmada" && x.repetida === true)).toBe(true);
+    expect(await vigente(a, p)).toEqual(antes);
+    expect(await filas(p.id, serie, "aplicada")).toBe(100);
+  });
+
+  it("una operación anterior en conflicto bloquea los lotes posteriores (cliente y servidor); descartar abre una serie nueva sin reutilizar secuencias", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const d = dispositivo(ed, usuario("editor_off5e3").id); const cola = await d.abrir();
+    const ops = await colaLarga(cola, a, p, 60, 30);                   // la operación 30 es una reanudación inválida (el partido está en juego)
+    const inf = await d.sync(cola);
+    expect(inf).toMatchObject({ confirmadas: 29, conflictos: 1 });
+    expect(cola.ops[29]!).toMatchObject({ estado: "en_conflicto", codigo: "transicion_no_permitida" });
+    expect(cola.ops.slice(30).every((o) => o.estado === "pendiente" && cola.bloqueada(o))).toBe(true);
+    const llamadas = d.est.llamadas;
+    await d.sync(cola);                                                // reintento: el cliente no envía nada mientras haya un conflicto anterior
+    expect(d.est.llamadas).toBe(llamadas);
+    // Un cliente que ignora el bloqueo y manda el lote siguiente: el servidor tampoco lo aplica.
+    const ya = (await vigente(a, p));
+    const forzado = await rpc("sincronizar_lote", ed, { torneo_id: a.id, partido_id: p.id, serie: ops[0]!.serie, operaciones: enLote(ops.slice(50)) });
+    expect(forzado.json!["resultados"][0]).toMatchObject({ estado: "en_conflicto", codigo: "secuencia_con_hueco" });
+    expect(await vigente(a, p)).toEqual(ya);
+    // La persona descarta el conflicto y lo posterior: lo confirmado se conserva y lo nuevo usa otra serie desde 1.
+    expect(await cola.descartar(cola.ops[29]!.id)).toBe(31);
+    const nueva = await cola.agregar(nuevo(a, p, "partido", "marcador", ya.version, { goles_local: 7, goles_visitante: 7 }), randomUUID());
+    expect(nueva).toMatchObject({ secuencia: 1 }); expect(nueva.serie).not.toBe(ops[0]!.serie);
+    expect((await d.sync(cola)).confirmadas).toBe(1);
+    expect((await vigente(a, p))).toMatchObject({ goles_local: 7, goles_visitante: 7 });
+  });
+
+  it("la misma secuencia con otra clave, o la misma clave con otra secuencia, se rechaza como secuencia reutilizada", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const serie = randomUUID(); const k1 = randomUUID();
+    const op = (clave: string, secuencia: number, tipo = "iniciar", datos: Record<string, unknown> = {}) => ({ clave_idempotencia: clave, secuencia, tipo: "partido", operacion: tipo, version_base: p.version, datos });
+    const r1 = await rpc("sincronizar_lote", ed, { torneo_id: a.id, partido_id: p.id, serie, operaciones: [op(k1, 1)] });
+    expect(r1.json!["resultados"][0].estado).toBe("confirmada");
+    const r2 = await rpc("sincronizar_lote", ed, { torneo_id: a.id, partido_id: p.id, serie, operaciones: [op(randomUUID(), 1, "marcador", { goles_local: 3, goles_visitante: 3 })] });
+    expect(r2.json!["resultados"][0]).toMatchObject({ estado: "en_conflicto", codigo: "secuencia_reutilizada" });
+    const r3 = await rpc("sincronizar_lote", ed, { torneo_id: a.id, partido_id: p.id, serie, operaciones: [op(k1, 2)] });
+    expect(r3.json!["resultados"][0]).toMatchObject({ estado: "en_conflicto", codigo: "secuencia_reutilizada" });
+    expect((await vigente(a, p)).goles_local).not.toBe(3);
+  });
+});
+
+describe("revocación, aislamiento y reintentos inseguros", () => {
+  it("una operación rechazada no se vuelve válida al reenviarla aunque la persona recupere la asignación; lo nuevo exige una serie nueva", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const d = dispositivo(ed, usuario("editor_off5e3").id); const cola = await d.abrir();
+    const [i1, m2] = [await cola.agregar(nuevo(a, p, "partido", "iniciar", p.version), randomUUID()), await cola.agregar(nuevo(a, p, "partido", "marcador", p.version, { goles_local: 1, goles_visitante: 0 }), randomUUID())];
+    expect((await rpc("quitar_editor", dueno, { torneo_id: a.id, partido_id: p.id, motivo: "sintético" })).estado).toBe(200);
+    expect((await d.sync(cola)).rechazadas).toBe(1);
+    expect(cola.ops.map((o) => o.estado)).toEqual(["rechazada", "pendiente"]);
+    expect(cola.ops[0]!.codigo).toBe("acceso_denegado");
+    await asignar(a, p, "editor_off5e3");                                // la asignación se restablece
+    // Reintento «inseguro»: el cliente manipulado vuelve a mandar las mismas operaciones con las mismas claves y la misma serie.
+    const re = await rpc("sincronizar_lote", ed, { torneo_id: a.id, partido_id: p.id, serie: i1.serie, operaciones: enLote([i1, m2]) });
+    expect(re.json!["resultados"][0]).toMatchObject({ estado: "rechazada", codigo: "operacion_rechazada_previa" });
+    expect(re.json!["resultados"][1].estado).toBe("bloqueada");
+    expect((await vigente(a, p)).estado).toBe("programado");
+    // «Reaplicar» no existe para una rechazada (solo para conflictos de versión).
+    expect(await cola.reaplicar(cola.ops[0]!.id)).toBe(false);
+    // La persona descarta y vuelve a capturar: serie nueva, autorizada hoy, se aplica.
+    await cola.descartar(cola.ops[0]!.id);
+    await cola.agregar(nuevo(a, p, "partido", "iniciar", p.version), randomUUID());
+    expect((await d.sync(cola)).confirmadas).toBe(1);
+    expect((await vigente(a, p)).estado).toBe("en_juego");
+  });
+
+  it("resolver un conflicto exige autorización vigente: reaplicar tras perder la asignación termina rechazado y no toca el partido", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const i = await rpc("operar_partido", ed, { torneo_id: a.id, partido_id: p.id, operacion: "iniciar", version_base: p.version, clave_idempotencia: randomUUID() });
+    const v0 = i.json!["partido"].version as number;
+    const d = dispositivo(ed, usuario("editor_off5e3").id); const cola = await d.abrir();
+    await cola.agregar(nuevo(a, p, "partido", "marcador", v0, { goles_local: 5, goles_visitante: 5 }), randomUUID());
+    await rpc("operar_partido", dueno, { torneo_id: a.id, partido_id: p.id, operacion: "marcador", version_base: v0, clave_idempotencia: randomUUID(), datos: { goles_local: 0, goles_visitante: 1 } });
+    expect((await d.sync(cola)).conflictos).toBe(1);
+    expect((await rpc("quitar_editor", dueno, { torneo_id: a.id, partido_id: p.id, motivo: "sintético" })).estado).toBe(200);
+    expect(await cola.reaplicar(cola.ops[0]!.id)).toBe(true);
+    expect((await d.sync(cola)).rechazadas).toBe(1);
+    expect(cola.ops[0]).toMatchObject({ estado: "rechazada", codigo: "acceso_denegado" });
+    expect(await vigente(a, p)).toMatchObject({ goles_local: 0, goles_visitante: 1 });   // lo ajeno no se sobrescribió
+  });
+
+  it("una sesión revocada no puede sincronizar: 401, todo sigue pendiente y no se aplica nada", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor3_off5e3");
+    const d = dispositivo(ed3, usuario("editor3_off5e3").id); const cola = await d.abrir();
+    await cola.agregar(nuevo(a, p, "partido", "iniciar", p.version), randomUUID());
+    expect((await post("/dev-auth/cerrar-sesion", ed3, {})).estado).toBe(204);     // la sesión se revoca en el servidor
+    expect((await d.sync(cola)).interrumpida).toBe("sesion");
+    expect(cola.ops[0]!.estado).toBe("pendiente");
+    expect((await vigente(a, p)).estado).toBe("programado");
+    expect(await filas(p.id)).toBe(0);
+  });
+
+  it("aislamiento: la secuencia registrada de un usuario no afecta a otro, y otro usuario no puede aplicar la cola ajena", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const serie = randomUUID(); const k = randomUUID();
+    const op = { clave_idempotencia: k, secuencia: 1, tipo: "partido", operacion: "iniciar", version_base: p.version, datos: {} };
+    expect((await rpc("sincronizar_lote", ed, { torneo_id: a.id, partido_id: p.id, serie, operaciones: [op] })).json!["resultados"][0].estado).toBe("confirmada");
+    // Otro editor (sin asignación) usa la misma serie y clave: su propia cola, sin autorización → rechazado; no hereda ni altera lo del primero.
+    const ajeno = await rpc("sincronizar_lote", ed2, { torneo_id: a.id, partido_id: p.id, serie, operaciones: [{ ...op, secuencia: 1 }] });
+    expect(ajeno.json!["resultados"][0].estado).toBe("rechazada");
+    expect(await filas(p.id, serie, "aplicada")).toBe(1);
+    expect(await filas(p.id, serie, "rechazada")).toBe(1);
+  });
+});
+
+describe("cola local: límites de almacenamiento y retención", () => {
+  const base = { torneo_id: randomUUID(), partido_id: randomUUID(), tipo: "partido" as const, operacion: "marcador", version_base: 1, datos: { goles_local: 0, goles_visitante: 0 } };
+  it("si el almacenamiento falla, la operación no queda a medias en memoria y la cola sigue consistente", async () => {
+    let falla = false; const mem = new AlmacenMemoria();
+    const almacen = { leer: () => mem.leer(), escribir: async (o: OperacionLocal[]) => { if (falla) throw new Error("almacenamiento_no_disponible"); await mem.escribir(o); } };
+    const cola = await Cola.abrir(almacen, "u1");
+    await cola.agregar(base, randomUUID());
+    falla = true;
+    await expect(cola.agregar(base, randomUUID())).rejects.toThrow("almacenamiento_no_disponible");
+    expect(cola.ops).toHaveLength(1);
+    falla = false;
+    expect((await cola.agregar(base, randomUUID())).secuencia).toBe(2);   // sin hueco por la captura fallida
+    expect((await Cola.abrir(almacen, "u1")).ops).toHaveLength(2);
+  });
+  it("retención: a 29,9 días se conserva con aviso de 1 día; a 30,1 se elimina con constancia mínima y sin tocar a otros usuarios", async () => {
+    const mem = new AlmacenMemoria(); let ahora = 1_800_000_000_000; const DIA = 24 * 3600_000;
+    const c1 = await Cola.abrir(mem, "u1", () => ahora), c2 = await Cola.abrir(mem, "u2", () => ahora);
+    await c1.agregar(base, randomUUID()); await c2.agregar(base, randomUUID());
+    c1.ops[0]!.estado = "en_conflicto";
+    ahora += 29.9 * DIA;
+    expect((await c1.depurar()).eliminadas).toBe(0);
+    expect(c1.avisos()).toEqual([expect.objectContaining({ nivel: 1 })]);
+    ahora += 0.2 * DIA;
+    const r = await c1.depurar();
+    expect(r.eliminadas).toBe(1);
+    expect(r.constancia[0]).toEqual({ id: expect.any(String), partido_id: base.partido_id, operacion: "marcador", estado: "en_conflicto" });   // sin datos del partido ni de personas
+    expect(RETENCION_DIAS).toBe(30);
+    expect((await Cola.abrir(mem, "u2", () => ahora)).ops).toHaveLength(1);   // la cola del otro usuario sigue intacta
   });
 });

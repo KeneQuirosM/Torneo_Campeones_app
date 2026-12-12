@@ -15,7 +15,9 @@ export type EstadoOp = "pendiente" | "enviando" | "confirmada" | "en_conflicto" 
 export const OPERACIONES_OFFLINE: Record<TipoOp, readonly string[]> = { partido: ["iniciar", "marcador", "suspender", "reanudar", "finalizar"], evento: ["registrar"] };
 
 export interface OperacionLocal {
-  formato: number; id: string; usuario: string; torneo_id: string; partido_id: string; secuencia: number;
+  formato: number; id: string; usuario: string; torneo_id: string; partido_id: string;
+  /** Serie de la cola del partido en este dispositivo (OFF-25): la secuencia es contigua dentro de ella; el servidor la valida también entre lotes. */
+  serie: string; serie_cerrada?: boolean; secuencia: number;
   tipo: TipoOp; operacion: string; version_base: number; datos: Record<string, unknown>;
   /** Solo local (proyección y pantalla): nunca se envía al servidor. */
   meta: Record<string, unknown>;
@@ -48,7 +50,13 @@ export class Cola {
     // OFF-16: un registro de formato desconocido se conserva (no se destruye) pero no se opera.
     return new Cola(almacen, usuario, crudas, reloj);
   }
-  private async guardar(): Promise<void> { await this.almacen.escribir(this.todas); }
+  /** Aislamiento (OFF-12): al guardar solo se reescriben las operaciones de ESTE usuario; las de otros usuarios (o de otro formato) se releen del almacén y se conservan tal cual. */
+  private async guardar(): Promise<void> {
+    const propias = this.todas.filter((o) => o.usuario === this.usuario);
+    const ajenas = (await this.almacen.leer()).filter((o) => o.usuario !== this.usuario);
+    await this.almacen.escribir([...ajenas, ...propias]);
+    this.todas = [...ajenas, ...propias];
+  }
   /** Operaciones del usuario actual, ordenadas por partido y secuencia. */
   get ops(): OperacionLocal[] {
     return this.todas.filter((o) => o.usuario === this.usuario && o.formato === FORMATO_COLA).sort((a, b) => a.partido_id.localeCompare(b.partido_id) || a.secuencia - b.secuencia);
@@ -70,11 +78,15 @@ export class Cola {
     if (this.ops.length >= MAX_OPERACIONES) throw new ErrorCola("cola_llena");
     const previas = this.deUsuario(n.partido_id);
     const ahora = this.reloj();
+    const ult = previas.at(-1);
+    // La serie se identifica con el id de su primera operación.
+    const nueva = !ult || ult.serie_cerrada === true;          // tras descartar, o sin operaciones previas, empieza una serie nueva desde 1
     const op: OperacionLocal = { formato: FORMATO_COLA, id, usuario: this.usuario, torneo_id: n.torneo_id, partido_id: n.partido_id,
-      secuencia: (previas.at(-1)?.secuencia ?? 0) + 1, tipo: n.tipo, operacion: n.operacion, version_base: n.version_base, datos: n.datos ?? {}, meta: n.meta ?? {},
+      serie: nueva ? id : ult.serie, secuencia: nueva ? 1 : ult.secuencia + 1, tipo: n.tipo, operacion: n.operacion, version_base: n.version_base, datos: n.datos ?? {}, meta: n.meta ?? {},
       capturada_en: ahora, actualizada_en: ahora, estado: "pendiente", codigo: null, motivo: null, intentos: 0, version_servidor: null };
     this.todas.push(op);
-    await this.guardar();
+    try { await this.guardar(); }
+    catch (e) { this.todas = this.todas.filter((x) => x !== op); throw e; }   // sin almacenamiento no hay captura: nada queda a medias en memoria
     return op;
   }
   /** OFF-14: «Deshacer» solo de la última operación aún pendiente, dentro de 10 s. */
@@ -141,6 +153,8 @@ export class Cola {
     if (!o || (o.estado !== "en_conflicto" && o.estado !== "rechazada")) return 0;
     const fuera = this.todas.filter((x) => x.usuario === this.usuario && x.partido_id === o.partido_id && x.secuencia >= o.secuencia && x.estado !== "confirmada");
     this.todas = this.todas.filter((x) => !fuera.includes(x));
+    // Lo rechazado queda registrado en el servidor para esa serie: lo que se capture después empieza una serie nueva (nunca reutiliza una secuencia rechazada).
+    for (const x of this.todas) if (x.usuario === this.usuario && x.partido_id === o.partido_id) x.serie_cerrada = true;
     await this.guardar();
     return fuera.length;
   }

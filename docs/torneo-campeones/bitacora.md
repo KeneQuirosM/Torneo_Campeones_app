@@ -1065,3 +1065,9 @@
 - Rama `claude/5e3-offline` desde `main` (`faba1c7`). Sin migración nueva: `/rpc/sincronizar_lote` (esquema cerrado, lote contiguo ≤50 por partido, cuerpo ≤64 KB) encadena versiones y delega cada operación en `operar_partido`/`operar_evento`. Dominio puro `packages/domain/src/offline.ts` (cola aislada por usuario, proyección local, sincronización por partido, retención 30 días); web: IndexedDB, indicador de conexión, `#/captura`, cierre de sesión con pendientes con confirmación.
 - Pruebas: pgTAP 1225/0 · Vitest 207/207 · Playwright 81/81 · typecheck, build y escáner de secretos sin hallazgos. Incidencia intermitente de Playwright (`resultados5e.spec.ts:211`) registrada en `CONTEXTO.md` sin cambiar tiempos.
 - Pendiente: OFF-20, secuencia persistida en servidor, preparación para dueño/organizador, PWA/service worker (5G), Q-43. Sin merge, PR ni despliegue.
+
+## 2026-12-12 — Cierre focalizado de 5E-3: aceptado en desarrollo con condiciones pendientes
+
+- Hallazgo: OFF-25 exige secuencia contigua también entre lotes y D-11 que lo rechazado no se recupere; el servidor no lo persistía. Corrección mínima: migración 020 y verificación por operación en `/rpc/sincronizar_lote` (serie del dispositivo). Sin cambios en migraciones ni contratos históricos.
+- Defectos corregidos: (1) secuencia/rechazos no persistidos entre lotes; (2) la cola de un usuario podía pisar la de otro al guardar en el mismo almacén; (3) un fallo de almacenamiento dejaba la operación solo en memoria; (4) el indicador «sin conexión» quedaba fijo tras un fallo de red hasta el siguiente éxito; (5) una aserción del propio test ocultaba una tabla inexistente.
+- Pruebas: pgTAP 1252/0 (27 nuevas) · Vitest 217/217 · Playwright 83/83 · typecheck, build y escáner sin hallazgos. Pendientes para integrar: PWA/5G, OFF-20, purga de la tabla de secuencias, Q-43, borrar las dos bases de prueba a medias (ver `CONTEXTO.md`).

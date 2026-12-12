@@ -370,8 +370,8 @@ export function crearCliente(cfg: ConfigCliente) {
     misPlantillas: (token: string) => llamar<{ ok: true; items: MiPlantilla[] }>(`${cfg.rpcBase}/mis_plantillas`, token, {}),
     operarJugador: (token: string, d: SolicitudJugador) => llamar<RespuestaJugador>(`${cfg.rpcBase}/operar_jugador`, token, d as unknown as Record<string, unknown>),
     listarEventos: (token: string, torneo_id: string, partido_id: string) => llamar<VistaEventos>(`${cfg.rpcBase}/listar_eventos`, token, { torneo_id, partido_id }),
-    sincronizarLote: (token: string, torneo_id: string, partido_id: string, operaciones: OperacionLote[]) =>
-      llamar<RespuestaLote>(`${cfg.rpcBase}/sincronizar_lote`, token, { torneo_id, partido_id, operaciones }),
+    sincronizarLote: (token: string, torneo_id: string, partido_id: string, serie: string, operaciones: OperacionLote[]) =>
+      llamar<RespuestaLote>(`${cfg.rpcBase}/sincronizar_lote`, token, { torneo_id, partido_id, serie, operaciones }),
     operarEvento: (token: string, d: SolicitudEvento) => llamar<RespuestaEvento>(`${cfg.rpcBase}/operar_evento`, token, d as unknown as Record<string, unknown>),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),

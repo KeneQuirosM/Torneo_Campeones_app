@@ -51,12 +51,12 @@ class Servicio {
       this.poner({ usuario, listo: true, preparacion: (await leerPreparacion(usuario)) ?? null, ultimoError: dep.eliminadas ? `Se eliminaron ${dep.eliminadas} operaciones locales vencidas.` : null });
       void this.pedirPersistencia();
     }
-    this.poner({ sesion: true });
+    this.poner({ sesion: true, enLinea: navigator.onLine });   // un inicio de sesión exitoso acaba de hablar con el servidor
     void this.sincronizar();     // OFF-05: al abrir la app / volver a iniciar sesión
   }
   /** Sin sesión válida: la captura sigue disponible, pero no se sincroniza (OFF-23). */
   perderSesion(): void { this.token = null; this.poner({ sesion: false }); }
-  cerrar(): void { this.token = null; this.cola = null; if (this.temporizador) clearTimeout(this.temporizador); this.estado = { ...inicial, enLinea: this.estado.enLinea }; for (const f of this.suscritos) f(); }
+  cerrar(): void { this.token = null; this.cola = null; if (this.temporizador) clearTimeout(this.temporizador); this.estado = { ...inicial, enLinea: navigator.onLine }; for (const f of this.suscritos) f(); }
   private async pedirPersistencia(): Promise<void> {
     try { const ok = (await navigator.storage?.persist?.()) ?? null; this.poner({ almacenamientoPersistente: ok }); } catch { this.poner({ almacenamientoPersistente: null }); }
   }
@@ -113,7 +113,7 @@ class Servicio {
       inf = await sincronizar(this.cola, {
         enviar: async (par, lote) => {
           try {
-            const r = await api.sincronizarLote(tk, par.torneo_id, par.partido_id, lote.slice(0, MAX_LOTE).map((o) => ({ clave_idempotencia: o.id, secuencia: o.secuencia, tipo: o.tipo, operacion: o.operacion, version_base: o.version_base, datos: o.datos })));
+            const r = await api.sincronizarLote(tk, par.torneo_id, par.partido_id, lote[0]!.serie, lote.slice(0, MAX_LOTE).map((o) => ({ clave_idempotencia: o.id, secuencia: o.secuencia, tipo: o.tipo, operacion: o.operacion, version_base: o.version_base, datos: o.datos })));
             await this.refrescarBase(par.partido_id, r.resultados);
             if (relojDesfasado(r.hora_servidor, Date.now())) this.poner({ desfaseReloj: true });
             return r.resultados.map((x) => ({ clave: x.clave, secuencia: x.secuencia, estado: x.estado, codigo: x.codigo, motivo: x.motivo, repetida: x.repetida, version_servidor: x.version_servidor }));

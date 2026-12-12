@@ -43,7 +43,7 @@ const sincronizarAhora = async (page: Page): Promise<void> => { await page.getBy
 const pendientes = (page: Page) => page.getByTestId("pendientes");
 
 test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
-  let proyectado = "", ctx: BrowserContext, page: Page, dueno = "", torneo = "", partido = "", version = 1, jugadores: string[] = [];
+  let equiposIds: string[] = [], proyectado = "", ctx: BrowserContext, page: Page, dueno = "", torneo = "", partido = "", version = 1, jugadores: string[] = [];
   test.beforeAll(async ({ browser }) => { ctx = await nuevoContexto(browser); page = await ctx.newPage(); });
   test.afterAll(async () => { await ctx.close(); });
 
@@ -55,7 +55,9 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     for (const [n, ab] of [["Real Alajuela", "RAL"], ["Cartago FC", "CAR"], ["Heredia Unido", "HER"], ["Limón Sporting", "LIM"]]) {
       equipos.push((await llamar("/rpc/inscribir_equipo", dueno, { torneo_id: torneo, nombre: n, abreviatura: ab, color_principal: "#0A2358", color_secundario: "#FFFFFF" })).equipo.id);
     }
+    equiposIds = equipos;
     await darRolTorneo(BD, NOMBRE, fx.usuarios["editor_e2e_off5e3"]!.correo, "editor");
+    await darRolTorneo(BD, NOMBRE, fx.usuarios["editor2_e2e_off5e3"]!.correo, "editor");
     await llamar("/rpc/confirmar_calendario", dueno, { torneo_id: torneo, modo: "manual", orden: equipos });
     for (let i = 0; i < 2; i++) for (const k of [1, 2]) {
       const r = await llamar("/rpc/operar_jugador", dueno, { torneo_id: torneo, inscripcion_id: equipos[i], operacion: "alta", clave_idempotencia: randomUUID(), datos: { nombre: `Jug${i}${k}`, apellidos: `Apellido${i}${k}`, es_menor: false, dorsal: k } });
@@ -180,6 +182,60 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     await page.getByRole("button", { name: "Cerrar sesión y borrar datos locales" }).click();
     await expect(page.getByRole("heading", { name: "Acceso" })).toBeVisible();
     await ctx.unroute("**/rpc/sincronizar_lote");
+  });
+
+  test("recargar sin conexión no restaura la sesión; al volver Internet y volver a iniciar sesión, lo capturado sigue ahí y se sincroniza", async () => {
+    await entrarEditor(page, "editor_e2e_off5e3");
+    await irACaptura(page);
+    await page.getByRole("button", { name: "Preparar este dispositivo" }).click();
+    await expect(page.getByTestId("estado-preparacion")).toContainText("Listo para trabajar sin conexión");
+    await ctx.setOffline(true);
+    await page.getByLabel(/^Goles de Real Alajuela/).fill("9");
+    await page.getByLabel(/^Goles de Cartago FC/).fill("8");
+    await page.getByRole("button", { name: "Guardar marcador" }).click();
+    await expect(pendientes(page)).toHaveText("1");
+    // Sin service worker (5G) la aplicación no se puede cargar sin red: la recarga falla y no hay sesión que restaurar.
+    await page.reload().catch(() => undefined);
+    await expect(page.getByTestId("indicador-conexion")).toHaveCount(0);
+    await ctx.setOffline(false);
+    await page.goto("/#/ingresar"); await page.reload();
+    const u = fx.usuarios["editor_e2e_off5e3"]!;
+    await page.getByLabel("Correo electrónico").fill(u.correo);
+    await page.getByLabel("Contraseña").fill(u.contrasena);
+    await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(page.getByRole("button", { name: "Ir al panel" })).toBeVisible();
+    await expect(page.getByTestId("indicador-conexion")).toBeVisible();      // la cola local sobrevivió a la recarga y a la caída de red
+    await expect(page.getByTestId("indicador-conexion")).not.toContainText("pendiente", { timeout: 20_000 });   // y se sincronizó al volver a iniciar sesión (OFF-23: revalida permisos)
+    await irACaptura(page);
+    await expect(page.getByTestId("marcador-confirmado")).toContainText("9 - 8");
+  });
+
+  test("asignación retirada mientras se trabaja sin conexión: queda rechazada, sin «aplicar de nuevo», se descarta con confirmación", async ({ browser }) => {
+    const v = await llamar("/rpc/obtener_resultados", dueno, { torneo_id: torneo });
+    const p2 = (v.jornadas as { partidos: { id: string; version: number; local: { id: string } }[] }[]).flatMap((j) => j.partidos).find((x) => x.local.id === equiposIds[2])!;
+    await llamar("/rpc/asignar_editor", dueno, { torneo_id: torneo, partido_id: p2.id, editor_id: fx.usuarios["editor2_e2e_off5e3"]!.id });
+    const ctx2 = await nuevoContexto(browser); const pg2 = await ctx2.newPage();
+    try {
+      await entrarEditor(pg2, "editor2_e2e_off5e3");
+      await irACaptura(pg2);
+      await pg2.getByRole("button", { name: "Preparar este dispositivo" }).click();
+      await expect(pg2.getByTestId("captura-partido")).toHaveCount(1);
+      await ctx2.setOffline(true);
+      await pg2.getByRole("button", { name: "Iniciar partido" }).click();
+      await expect(pg2.getByTestId("pendientes")).toHaveText("1");
+      await llamar("/rpc/quitar_editor", dueno, { torneo_id: torneo, partido_id: p2.id, motivo: "Reasignación sintética" });
+      await ctx2.setOffline(false);
+      const op = pg2.getByTestId("op-local").first();
+      await expect(op).toHaveAttribute("data-estado", "rechazada", { timeout: 20_000 });
+      await expect(op).toContainText("Ya no tiene permiso sobre este partido");
+      await expect(pg2.getByRole("button", { name: "Aplicar sobre la versión actual" })).toHaveCount(0);   // una rechazada no se puede «reintentar»
+      expect(await violacionesAxe(pg2)).toEqual([]);
+      const r = await llamar("/rpc/obtener_resultados", dueno, { torneo_id: torneo });
+      expect((r.jornadas as { partidos: { id: string; estado: string }[] }[]).flatMap((j) => j.partidos).find((x) => x.id === p2.id)!.estado).toBe("programado");
+      pg2.once("dialog", (d) => void d.accept());
+      await pg2.getByRole("button", { name: "Descartar…" }).click();
+      await expect(pg2.getByTestId("op-local")).toHaveCount(0);
+    } finally { await ctx2.close(); }
   });
 
   test("aislamiento entre usuarios: otro editor en el mismo dispositivo no ve operaciones locales ajenas", async () => {
