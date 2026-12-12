@@ -8,19 +8,21 @@ import { SeccionTorneos } from "./torneos/seccion.tsx";
 import { SeccionAccesos } from "./accesos/seccion.tsx";
 import { AceptarInvitacion } from "./accesos/aceptar.tsx";
 import { MisPartidos } from "./torneos/mis-partidos.tsx";
+import { Captura, IndicadorConexion } from "./offline/captura.tsx";
+import { sinConexion } from "./offline/servicio.ts";
 import { MiEquipo } from "./torneos/plantillas.tsx";
 import { SeccionPublica } from "./publico/publico.tsx";
 import { MisAccesos } from "./accesos/mis-accesos.tsx";
 
-type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico";
-const TITULOS: Record<Ruta, string> = { ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo", publico: "Torneos publicados" };
+type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico" | "captura";
+const TITULOS: Record<Ruta, string> = { captura: "Trabajo sin conexión", ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo", publico: "Torneos publicados" };
 const TOKEN_INVITACION = /^invitacion\/([A-Za-z0-9_-]{43})$/;
 
 // El token vive solo en memoria (no se persiste). Es una credencial sintética de desarrollo.
 interface Credencial { token: string; siguiente: SiguientePaso }
 
 const leerHash = (): string => window.location.hash.replace(/^#\/?/, "");
-const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo", "publico"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
+const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo", "publico", "captura"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
 
 export function App(): JSX.Element {
   const [hash, setHash] = useState<string>(leerHash());
@@ -59,7 +61,17 @@ export function App(): JSX.Element {
     setCred(null); setAviso(mensaje(e)); ir("ingresar");
     return true;
   };
-  const cerrarSesion = async (): Promise<void> => {
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
+  useEffect(() => {
+    if (cred && cred.siguiente === "ninguno") void sinConexion.iniciar(cred.token);
+    else if (!cred) sinConexion.perderSesion();
+  }, [cred?.token, cred?.siguiente]);
+  const cerrarSesion = async (forzar = false): Promise<void> => {
+    // OFF-12: con operaciones locales sin resolver, cerrar sesión exige confirmación explícita (se borran los datos locales de este usuario).
+    const e = sinConexion.estado;
+    if (!forzar && e.usuario && e.pendientes + e.enConflicto + e.rechazadas > 0) { setConfirmarSalida(true); return; }
+    if (forzar) await sinConexion.eliminarTodoLocal();
+    setConfirmarSalida(false); sinConexion.cerrar();
     const t = cred?.token;
     setCred(null); setAviso(null); ir("ingresar");
     if (t) await api.cerrarSesion(t).catch(() => undefined);
@@ -69,21 +81,30 @@ export function App(): JSX.Element {
     <>
       <a class="tc-saltar" href="#contenido" onClick={(e) => { e.preventDefault(); titulo.current?.focus(); }}>Saltar al contenido</a>
       <header class="tc-cabecera"><Marca /><strong>Torneo de Campeones</strong></header>
+      {cred ? <IndicadorConexion /> : null}
       <main id="contenido" class={ruta === "torneos" || ruta === "accesos" ? "tc-pagina tc-pagina--ancha" : "tc-pagina"}>
         {MODO_DESARROLLO ? (
           <Aviso tono="aviso" titulo="Entorno de desarrollo">Identidades, sesión y segundo factor simulados con datos ficticios. No es autenticación real.</Aviso>
         ) : null}
         <h1 ref={titulo} tabIndex={-1}>{TITULOS[ruta]}</h1>
+        {confirmarSalida ? (
+          <Aviso tono="aviso" titulo="Hay operaciones sin sincronizar" alerta>
+            Si cierra sesión ahora se borrarán de este dispositivo las operaciones sin sincronizar, en conflicto o rechazadas. Puede sincronizar primero.
+            <p><button type="button" class="tc-btn tc-btn--secundario" onClick={() => setConfirmarSalida(false)}>Volver</button>{" "}
+              <button type="button" class="tc-btn tc-btn--secundario" onClick={() => { void cerrarSesion(true); }}>Cerrar sesión y borrar datos locales</button></p>
+          </Aviso>
+        ) : null}
         {ruta === "ingresar" && !AUTENTICACION_CONFIGURADA ? <Aviso tono="error" titulo="Autenticación no configurada" alerta>Este entorno no tiene un proveedor de autenticación configurado. No es posible iniciar sesión.</Aviso> : null}
         {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); if (tokenInv) setRetorno("invitacion"); ir(c.siguiente === "ninguno" ? (tokenInv ? "invitacion" : "perfil") : "mfa"); }} /> : null}
         {ruta === "publico" ? <SeccionPublica ruta={hash} /> : null}
-        {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
-        {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} /> : null}
-        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a></p> : null}
+        {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
+        {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
+        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/captura">Trabajo sin conexión</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a></p> : null}
         {ruta === "mi-equipo" && cred ? <MiEquipo token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
+        {ruta === "captura" && cred ? <Captura token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "mis-partidos" && cred ? <MisPartidos token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "panel" && cred ? <Panel token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
-        {ruta === "invitacion" ? <AceptarInvitacion tokenInvitacion={tokenInv} cred={cred} alPerder={salirPorSesionPerdida} alSalir={cerrarSesion} alIniciarSesion={() => ir("ingresar")} alUsar={() => setTokenInv(null)} /> : null}
+        {ruta === "invitacion" ? <AceptarInvitacion tokenInvitacion={tokenInv} cred={cred} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} alIniciarSesion={() => ir("ingresar")} alUsar={() => setTokenInv(null)} /> : null}
         {ruta === "accesos" && cred ? <SeccionAccesos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
         {ruta === "torneos" && cred ? <SeccionTorneos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
       </main>

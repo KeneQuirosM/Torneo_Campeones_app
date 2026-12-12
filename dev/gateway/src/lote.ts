@@ -1,0 +1,109 @@
+// SOLO DESARROLLO (5E-3 · sincronización sin conexión). Aplica un LOTE CONTIGUO Y ORDENADO de operaciones capturadas sin conexión sobre UN partido
+// (OFF-05/OFF-07/OFF-25, D4-05). La pasarela no decide nada deportivo: cada operación se envía a las MISMAS funciones de 5E-1/5E-2 (`operar_partido`,
+// `operar_evento`), que vuelven a autorizar con la sesión, el rol y la asignación VIGENTES al sincronizar (OFF-22), controlan versión e idempotencia
+// y registran intento/auditoría (P-A). La pasarela solo (a) encadena la versión de la operación siguiente con la que confirmó la anterior, (b) aplica
+// la fila 1 de §9.4 (un evento con versión vieja se acepta si el partido sigue admitiéndolo: se reintenta UNA vez con la versión vigente) y
+// (c) clasifica el resultado de cada operación en confirmada / en conflicto / rechazada / bloqueada. Tras el primer fallo el resto del lote queda
+// bloqueado (OFF-07): nunca se omite una operación para aplicar las siguientes.
+import type { BaseDatos } from "./db.ts";
+import type { Reclamos } from "./jwt.ts";
+import { ErrorRuta5d } from "./rutas5d.ts";
+import { manejar5e } from "./rutas5e.ts";
+import { manejar5e2 } from "./rutas5e2.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const invalida = (): never => { throw new ErrorRuta5d(422, "entrada_invalida"); };
+const uuid = (v: unknown): string => (typeof v === "string" && UUID.test(v) ? v.toLowerCase() : (invalida() as never));
+const entero = (v: unknown, min: number, max: number): number => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : (invalida() as never));
+
+/** OFF-01: únicas operaciones que pueden venir de la cola sin conexión. W.O., revertir W.O. y corregir son solo en línea. */
+export const OPERACIONES_SIN_CONEXION = { partido: ["iniciar", "marcador", "suspender", "reanudar", "finalizar"], evento: ["registrar"] } as const;
+export const MAX_LOTE = 50;
+export const MAX_CUERPO_LOTE = 64 * 1024;
+
+export type EstadoOperacion = "confirmada" | "en_conflicto" | "rechazada" | "bloqueada";
+export interface ResultadoOperacion {
+  clave: string; secuencia: number; estado: EstadoOperacion; codigo: string | null; motivo: string | null;
+  repetida: boolean; version_servidor: number | null; partido: Record<string, unknown> | null;
+}
+type Resultado = Record<string, unknown>;
+export type Traductor = (e: unknown) => { estado: number; cuerpo: Record<string, unknown> };
+
+// Códigos 409 que significan "el estado del partido cambió" → conflicto para decidir (OFF-09 filas 2, 3, 6, 8); el resto de rechazos son definitivos.
+const REINTENTO_UNICO = "version_desactualizada";
+
+export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclamos, bd: BaseDatos, traducir: Traductor): Promise<Resultado> {
+  for (const k of Object.keys(cuerpo)) if (!["torneo_id", "partido_id", "operaciones"].includes(k)) invalida();
+  const torneo = uuid(cuerpo["torneo_id"]), partido = uuid(cuerpo["partido_id"]);
+  const lista = cuerpo["operaciones"];
+  if (!Array.isArray(lista) || lista.length < 1 || lista.length > MAX_LOTE) return invalida();
+  const ops = lista.map((x) => {
+    if (typeof x !== "object" || x === null || Array.isArray(x)) return invalida();
+    const o = x as Record<string, unknown>;
+    for (const k of Object.keys(o)) if (!["clave_idempotencia", "secuencia", "tipo", "operacion", "version_base", "datos"].includes(k)) invalida();
+    const tipo = o["tipo"], operacion = o["operacion"];
+    if (tipo !== "partido" && tipo !== "evento") return invalida();
+    if (typeof operacion !== "string" || !(OPERACIONES_SIN_CONEXION[tipo] as readonly string[]).includes(operacion)) return invalida();
+    return { clave: uuid(o["clave_idempotencia"]), secuencia: entero(o["secuencia"], 1, 1_000_000), tipo, operacion, version: entero(o["version_base"], 1, 1_000_000), datos: o["datos"] ?? {} };
+  });
+  // La secuencia debe ser estrictamente creciente y SIN huecos dentro del lote (OFF-25); la claves no se repiten dentro del lote.
+  for (let i = 1; i < ops.length; i++) if (ops[i]!.secuencia !== ops[i - 1]!.secuencia + 1) return invalida();
+  if (new Set(ops.map((o) => o.clave)).size !== ops.length) return invalida();
+
+  const resultados: ResultadoOperacion[] = [];
+  let base: number | null = null;   // versión confirmada por la operación anterior del lote
+  let bloqueo: string | null = null;
+  for (const op of ops) {
+    if (bloqueo) {
+      resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "bloqueada", codigo: "operacion_anterior", motivo: bloqueo, repetida: false, version_servidor: null, partido: null });
+      continue;
+    }
+    const enviar = async (version: number): Promise<Resultado> => {
+      const c = { torneo_id: torneo, partido_id: partido, operacion: op.operacion, version_base: version, clave_idempotencia: op.clave, datos: op.datos } as Record<string, unknown>;
+      try {
+        const res = op.tipo === "partido" ? await manejar5e("/rpc/operar_partido", c, r, bd) : await manejar5e2("/rpc/operar_evento", c, r, bd);
+        if (!res) throw new ErrorRuta5d(500, "error_interno");
+        return res;
+      } catch (e) {
+        if (e instanceof ErrorRuta5d) throw Object.assign(new Error(e.message), { __ruta: { estado: e.estado, codigo: e.message, extra: e.extra } });
+        throw e;
+      }
+    };
+    const intento = async (version: number): Promise<Resultado> => {
+      try { return await enviar(version); }
+      catch (e) {
+        const t = (e as { __ruta?: { estado: number; codigo: string; extra?: Record<string, unknown> } }).__ruta;
+        if (t) throw Object.assign(new Error(t.codigo), { __http: { estado: t.estado, cuerpo: { codigo: t.codigo, ...(t.extra ?? {}) } } });
+        throw Object.assign(new Error("traducido"), { __http: traducir(e), __origen: e });
+      }
+    };
+    try {
+      const primero = base ?? op.version;
+      let res: Resultado;
+      try { res = await intento(primero); }
+      catch (e) {
+        const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
+        // Fila 1 de §9.4: un evento con versión vieja se acepta (una sola vez, con la versión vigente) mientras el partido lo admita; si ya no, la base responde otro código.
+        if (op.tipo === "evento" && h?.estado === 409 && h.cuerpo["codigo"] === REINTENTO_UNICO && typeof h.cuerpo["version_vigente"] === "number") res = await intento(h.cuerpo["version_vigente"]);
+        else throw e;
+      }
+      const p = (res["partido"] ?? null) as Record<string, unknown> | null;
+      const v = p && typeof p["version"] === "number" ? (p["version"] as number) : null;
+      if (v !== null) base = v;
+      resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "confirmada", codigo: null, motivo: null, repetida: res["repetida"] === true, version_servidor: v, partido: p });
+    } catch (e) {
+      const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
+      if (!h) throw e;
+      // Sesión caducada/revocada o fallo interno: no se clasifica ninguna operación; el lote entero queda pendiente en el dispositivo (OFF-11/OFF-23).
+      if (h.estado === 401 || h.estado >= 500) throw (e as { __origen?: unknown }).__origen ?? e;
+      const codigo = String(h.cuerpo["codigo"] ?? "rechazada");
+      // 409 = el estado cambió bajo la operación → decide una persona (OFF-09); 403/422 y reutilización de clave = rechazo definitivo (OFF-09 filas 4, 5).
+      const conflicto = h.estado === 409 && codigo !== "clave_idempotencia_reutilizada" && codigo !== "decision_pendiente" && codigo !== "confirmacion_requerida";
+      const parcial = (h.cuerpo["partido"] ?? null) as Record<string, unknown> | null;
+      const vigente = typeof h.cuerpo["version_vigente"] === "number" ? (h.cuerpo["version_vigente"] as number) : null;
+      resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: conflicto ? "en_conflicto" : "rechazada", codigo, motivo: typeof h.cuerpo["motivo"] === "string" ? (h.cuerpo["motivo"] as string) : null, repetida: false, version_servidor: vigente, partido: parcial });
+      bloqueo = `fallo_en_secuencia_${op.secuencia}`;
+    }
+  }
+  return { ok: true, resultados, hora_servidor: new Date().toISOString() };
+}

@@ -12,6 +12,7 @@ import { OperacionRechazada } from "./intentos.ts";
 import { ErrorRuta5d, manejar5d } from "./rutas5d.ts";
 import { manejar5e, RUTAS_5E } from "./rutas5e.ts";
 import { manejar5e2, RUTAS_5E2 } from "./rutas5e2.ts";
+import { sincronizarLote, MAX_CUERPO_LOTE } from "./lote.ts";
 import { manejarPublico, RUTAS_PUBLICAS } from "./rutaspublicas.ts";
 import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
@@ -56,12 +57,12 @@ function cabeceras(res: ServerResponse, origen: string | undefined, permitidos: 
   }
 }
 
-async function leerCuerpo(req: IncomingMessage): Promise<Cuerpo> {
+async function leerCuerpo(req: IncomingMessage, max = MAX_CUERPO): Promise<Cuerpo> {
   const trozos: Buffer[] = [];
   let total = 0;
   for await (const t of req) {
     total += (t as Buffer).length;
-    if (total > MAX_CUERPO) throw new ErrorHttp(413, "cuerpo_demasiado_grande");
+    if (total > max) throw new ErrorHttp(413, "cuerpo_demasiado_grande");
     trozos.push(t as Buffer);
   }
   if (total === 0) return {};
@@ -79,6 +80,32 @@ const texto = (v: unknown, max: number): string => {
 
 /** Traduce una denegación devuelta como valor por la base a su estado HTTP (la autorización siempre la decide la base). */
 const estadoDenegacion = (r: Record<string, unknown>): number => (r["codigo"] === "operacion_rechazada" ? 409 : 403);
+
+/** Traduce un error a su respuesta HTTP (sin detalle SQL). Compartido por la respuesta normal y por cada operación de un lote de sincronización. */
+export function aHttp(e: unknown): { estado: number; cuerpo: Record<string, unknown> } {
+  let estado = 500, cuerpo: Record<string, unknown> = { codigo: "error_interno" };
+  if (e instanceof ErrorHttp) { estado = e.estado; cuerpo = { codigo: e.codigo, ...e.extra }; }
+  else {
+    const code = (e as { code?: string }).code, msg = (e as Error).message;
+    if (e instanceof OperacionRechazada) { estado = e.sqlstate === "TC403" ? 403 : 409; cuerpo = { codigo: e.message, motivo: e.detalle }; }
+    else if (code === "TC401") { estado = 401; cuerpo = { codigo: msg }; }
+    else if (code === "TC403") {
+      estado = 403; cuerpo = { codigo: msg };
+      // Solo el motivo de acceso (códigos cerrados de la base) se devuelve; nunca detalle SQL.
+      const det = (e as { detail?: string }).detail;
+      if ((msg === "acceso_denegado" || msg === "conflicto_interes") && typeof det === "string" && /^[a-z0-9_]{1,64}$/.test(det)) cuerpo = { codigo: msg, motivo: det };
+    }
+    else if (code === "TC409") {   // conflicto: códigos propios de la base, sin detalle SQL
+      estado = 409; cuerpo = { codigo: msg };
+      // RD-RES-04: la base adjunta el estado vigente del partido (ya autorizado). Se reconstruye con una lista blanca de campos.
+      if (msg === "version_desactualizada") { const p = partidoVigente((e as { detail?: string }).detail); if (p) cuerpo = { codigo: msg, version_vigente: p["version"], partido: p }; }
+    }
+    else if (code === "TC422") { estado = 422; cuerpo = { codigo: ["motivo_obligatorio", "marcador_obligatorio", "modo_obligatorio", "efecto_obligatorio", "jugador_fuera_del_partido"].includes(msg) ? msg : "entrada_invalida" }; }
+    else if (code === "TC501") { estado = 409; cuerpo = { codigo: "decision_pendiente" }; }   // RD-REG-02 abierta: falla cerrado, sin detalle
+    // Cualquier otro error: 500 genérico, sin revelar información de la base.
+  }
+  return { estado, cuerpo };
+}
 
 export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Promise<Pasarela> {
   const bd = new BaseDatos(cfg);
@@ -135,7 +162,7 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
     const ruta = url.pathname;
     if (req.method === "GET" && ruta === "/salud") { res.statusCode = 200; res.end(JSON.stringify({ estado: "ok", entorno: "desarrollo" })); return; }
     if (req.method !== "POST") throw new ErrorHttp(404, "no_encontrado");
-    const cuerpo = await leerCuerpo(req);
+    const cuerpo = await leerCuerpo(req, ruta === "/rpc/sincronizar_lote" ? MAX_CUERPO_LOTE : MAX_CUERPO);
 
     // ===== 5F · lecturas públicas sin sesión (lista blanca; la visibilidad la decide la base) =====
     if ((RUTAS_PUBLICAS as readonly string[]).includes(ruta)) {
@@ -296,6 +323,12 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
       catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
       if (r5e2) { res.statusCode = 200; res.end(JSON.stringify(r5e2)); return; }
     }
+    // ===== 5E-3 · sincronización sin conexión: lote contiguo por partido; cada operación la autoriza y la confirma la base con la sesión vigente. =====
+    if (ruta === "/rpc/sincronizar_lote") {
+      const sesion = await autenticar(req);
+      try { const out = await sincronizarLote(cuerpo, sesion, bd, aHttp); res.statusCode = 200; res.end(JSON.stringify(out)); return; }
+      catch (e) { if (e instanceof ErrorRuta5d) throw new ErrorHttp(e.estado, e.message, e.extra); throw e; }
+    }
     const op5c = ruta.startsWith("/rpc/") && Object.hasOwn(OPERACIONES_5C, ruta.slice(5)) ? OPERACIONES_5C[ruta.slice(5)] : undefined;
     if (op5c) {
       const r = await autenticar(req);
@@ -329,27 +362,7 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
     cabeceras(res, req.headers["origin"], cfg.origenesPermitidos);
     if (req.method === "OPTIONS") { res.statusCode = 204; res.end(); return; }
     enrutar(req, res).catch((e: unknown) => {
-      let estado = 500, cuerpo: Record<string, unknown> = { codigo: "error_interno" };
-      if (e instanceof ErrorHttp) { estado = e.estado; cuerpo = { codigo: e.codigo, ...e.extra }; }
-      else {
-        const code = (e as { code?: string }).code, msg = (e as Error).message;
-        if (e instanceof OperacionRechazada) { estado = e.sqlstate === "TC403" ? 403 : 409; cuerpo = { codigo: e.message, motivo: e.detalle }; }
-        else if (code === "TC401") { estado = 401; cuerpo = { codigo: msg }; }
-        else if (code === "TC403") {
-          estado = 403; cuerpo = { codigo: msg };
-          // Solo el motivo de acceso (códigos cerrados de la base) se devuelve; nunca detalle SQL.
-          const det = (e as { detail?: string }).detail;
-          if ((msg === "acceso_denegado" || msg === "conflicto_interes") && typeof det === "string" && /^[a-z0-9_]{1,64}$/.test(det)) cuerpo = { codigo: msg, motivo: det };
-        }
-        else if (code === "TC409") {   // conflicto: códigos propios de la base, sin detalle SQL
-          estado = 409; cuerpo = { codigo: msg };
-          // RD-RES-04: la base adjunta el estado vigente del partido (ya autorizado). Se reconstruye con una lista blanca de campos.
-          if (msg === "version_desactualizada") { const p = partidoVigente((e as { detail?: string }).detail); if (p) cuerpo = { codigo: msg, version_vigente: p["version"], partido: p }; }
-        }
-        else if (code === "TC422") { estado = 422; cuerpo = { codigo: ["motivo_obligatorio", "marcador_obligatorio", "modo_obligatorio", "efecto_obligatorio", "jugador_fuera_del_partido"].includes(msg) ? msg : "entrada_invalida" }; }
-        else if (code === "TC501") { estado = 409; cuerpo = { codigo: "decision_pendiente" }; }   // RD-REG-02 abierta: falla cerrado, sin detalle
-        // Cualquier otro error: 500 genérico, sin revelar información de la base.
-      }
+      const { estado, cuerpo } = aHttp(e);
       if (!res.headersSent) { res.statusCode = estado; res.end(JSON.stringify(cuerpo)); }
     }).finally(() => { if (process.env["GATEWAY_LOG"] === "1") console.log(`${req.method} ${(req.url ?? "").split("?")[0]} ${res.statusCode}`); });
   });

@@ -25,7 +25,7 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5F público mínimo | **Aceptado en desarrollo con condiciones pendientes** (2026-12-12) — 5F completo NO cerrado | Publicar/despublicar torneo (migración 019; solo `borrador`↔`publicado`), consulta pública SIN sesión de lista, torneo, calendario/resultados y clasificación (solo jornadas publicadas y resultados oficiales; lista blanca; `anon`); enlace `#/publico/<id>` |
 | 5F-lite | Integrado en `main` en desarrollo (código funcional `895316e`, 2026-12-12) | Clasificación calculada en BD desde marcadores oficiales (migración 018): PJ/G/E/P/GF/GC/DG/Pts, desempates configurables, W.O. simple y doble, avance por jornada, filtro «hasta jornada»; vista «Clasificación» (solo dueño/organizador) |
 | 5E-2 | Aceptado en desarrollo | Jugadores y plantillas (homónimos, dorsales, bajas), eventos (gol, autogol, tarjetas), conciliación, corrección atómica |
-| 5E-3 | **No iniciado** | Sincronización sin conexión |
+| 5E-3 | **Implementado en desarrollo — rama `claude/5e3-offline` (sin integrar en `main`)** | Captura y sincronización sin conexión de las operaciones deportivas aprobadas (OFF-01): iniciar, marcador, evento (registrar), suspender, reanudar, finalizar. Cola local persistente (IndexedDB) por usuario; endpoint `/rpc/sincronizar_lote` (lote contiguo ≤50 por partido; reutiliza `operar_partido`/`operar_evento`, sin migración nueva); estados pendiente/enviando/confirmada/en conflicto/rechazada; ruta `#/captura` |
 | 5F / 5G | No iniciados | Tabla y calendario públicos / PWA, red débil, piloto |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
@@ -51,7 +51,7 @@ pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; res
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (con 5F público): pgTAP 1225/0 · Vitest 197/197 · Playwright 72/72. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (rama 5E-3): pgTAP 1225/0 · Vitest 207/207 · Playwright 81/81 (en `main` con 5F: 1225/197/72). Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).
@@ -68,3 +68,11 @@ Referencia estable (con 5F público): pgTAP 1225/0 · Vitest 197/197 · Playwrig
 ## 9. Metodología de trabajo (permanente)
 Reutilizar lo existente · entregas funcionales y demostrables · agrupar tareas relacionadas · sin auditorías repetitivas · decisiones técnicas rutinarias autónomas dentro del alcance · aprobación solo para negocio, seguridad, arquitectura, costos o producción · pruebas y regresión siempre, sin debilitarlas · documentación mínima suficiente · backlog para lo no indispensable · sin nuevas fases extensas de planificación.
 **Informes breves:** (1) qué funciona, (2) qué cambió, (3) pruebas, (4) commit y rama, (5) bloqueos y siguiente bloque.
+
+## 5E-3 sin conexión (rama `claude/5e3-offline`, desarrollo)
+
+- **Disponible sin conexión** (solo editor asignado, partidos preparados): iniciar, marcador, registrar evento (gol/autogol/amarilla/roja), suspender, reanudar, finalizar (queda «finalización pendiente»). **Solo en línea**: W.O., revertir W.O., corregir, anular eventos y toda operación administrativa.
+- **Autoridad**: PostgreSQL. Cada operación del lote la vuelve a autorizar con la sesión, el rol y la asignación vigentes al sincronizar (OFF-22); un dato local es siempre «Local, sin confirmar». Idempotencia por id de cliente; reenvíos devuelven `repetida`.
+- **Conflictos (solo política aprobada §9.4)**: evento con versión vieja se acepta una vez con la versión vigente (fila 1); marcador/estado con versión vieja o estado cambiado → «en conflicto» y decide la persona (aplicar sobre la versión actual, o descartar con confirmación); sin permiso/sesión → «rechazada». Tras el primer fallo del partido el resto queda «bloqueada por operación anterior»; otros partidos continúan. Nunca se descarta en silencio; retención 30 días con avisos a 7 y 1 día.
+- **Límites conocidos**: sin service worker/PWA (5G): recargar sin red no restaura la sesión (token solo en memoria; se vuelve a iniciar sesión con conexión y la cola local sigue ahí); preparación solo para editor asignado (no dueño/organizador); sin anular eventos confirmados offline; OFF-20 (consulta de incidencias por organizador) y secuencia persistida en servidor entre lotes no implementados; los datos locales no se cifran (no se promete); exportación solo id de partido, abreviaturas y marcador (Q-43 pendiente: eventos excluidos).
+- **Incidencia a vigilar (no resuelta)**: fallo intermitente por timeout de 30 s en `resultados5e.spec.ts:211` («el editor ve solo su partido…») observado una vez en una corrida completa; pasa aislado y en corridas repetidas (72/72, 81/81). No se alteró el límite de tiempo; revisar si reaparece.

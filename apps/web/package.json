@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@torneo/client": "workspace:*",
+    "@torneo/domain": "workspace:*",
     "@torneo/ui": "workspace:*",
     "preact": "11.2.0"
   },

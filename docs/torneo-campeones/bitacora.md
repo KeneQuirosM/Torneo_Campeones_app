@@ -1059,3 +1059,9 @@
 ## 2026-12-12 — 5F público mínimo: aceptado en desarrollo e integrado
 
 - Decisiones confirmadas: `borrador↔publicado` provisional (Q-40 abierto), despublicación con motivo y auditoría sin tocar partidos/calendario/resultados/historial, solo resultados oficiales (sin marcador de `en_juego`), sin jugadores ni datos personales; Q-20/PRV pendientes. Verificación focalizada con pruebas nuevas (publicar/despublicar solo cambia la visibilidad y conserva la auditoría; jornada publicada de torneo en borrador inalcanzable; en juego sin marcador; editor y público no publican). Sin defectos nuevos. pgTAP 1225/0, Vitest 197/197, Playwright 72/72 (una ejecución previa falló por tiempo en una prueba de 5E-1 que pasó aislada y en la repetición completa), typecheck, build y escáner limpios. *Fast-forward* de `main` desde `0fcd77b`. Solo desarrollo; 5F completo no está cerrado.
+
+## 2026-12-12 — 5E-3 sin conexión (en desarrollo)
+
+- Rama `claude/5e3-offline` desde `main` (`faba1c7`). Sin migración nueva: `/rpc/sincronizar_lote` (esquema cerrado, lote contiguo ≤50 por partido, cuerpo ≤64 KB) encadena versiones y delega cada operación en `operar_partido`/`operar_evento`. Dominio puro `packages/domain/src/offline.ts` (cola aislada por usuario, proyección local, sincronización por partido, retención 30 días); web: IndexedDB, indicador de conexión, `#/captura`, cierre de sesión con pendientes con confirmación.
+- Pruebas: pgTAP 1225/0 · Vitest 207/207 · Playwright 81/81 · typecheck, build y escáner de secretos sin hallazgos. Incidencia intermitente de Playwright (`resultados5e.spec.ts:211`) registrada en `CONTEXTO.md` sin cambiar tiempos.
+- Pendiente: OFF-20, secuencia persistida en servidor, preparación para dueño/organizador, PWA/service worker (5G), Q-43. Sin merge, PR ni despliegue.

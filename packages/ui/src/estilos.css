@@ -131,3 +131,14 @@ a { color: var(--tc-violeta-claro); }
 .tc-panel-op { margin-top: 8px; }
 .tc-historial { list-style: decimal; padding-left: 22px; display: grid; gap: 10px; margin: 8px 0 0; font-size: .92rem; }
 .tc-subtitulo { font-size: 1.05rem; margin: 0 0 4px; }
+
+/* 5E-3 · trabajo sin conexión */
+.tc-conexion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 760px; margin: 0 auto; padding: 4px 16px 8px; font-size: .9rem; }
+.tc-btn--mini { min-height: 36px; padding: 0 12px; font-size: .85rem; }
+.tc-fieldset { border: 1px solid var(--tc-linea); border-radius: var(--tc-radio); margin: 12px 0; padding: 8px 12px 12px; }
+.tc-fieldset legend { font-weight: 700; padding: 0 6px; }
+.tc-fieldset input[type="number"] { width: 4.5rem; min-height: 44px; }
+.tc-fieldset select, .tc-fieldset input:not([type]), .tc-fieldset input[type="text"] { min-height: 44px; max-width: 100%; }
+.tc-cola { list-style: none; padding: 0; margin: 0 0 12px; }
+.tc-cola li { padding: 8px 0; border-bottom: 1px solid var(--tc-linea); }
+@media (max-width: 480px) { .tc-fieldset label { display: block; margin-bottom: 8px; } }

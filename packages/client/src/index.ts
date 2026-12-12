@@ -219,6 +219,14 @@ export interface DatosEvento {
 export interface SolicitudEvento { torneo_id: string; partido_id: string; operacion: OperacionEvento; version_base: number; clave_idempotencia: string; datos: DatosEvento }
 export interface RespuestaEvento { ok: true; repetida: boolean; partido: PartidoResultado; evento_id: string | null; eventos_nuevos: string[]; eventos_anulados: number; advertencias: ("segunda_amarilla_sugerir_roja" | "jugador_expulsado")[] }
 
+// ----- 5E-3: sincronización de operaciones capturadas sin conexión (lote contiguo por partido; la base decide cada operación) -----
+export interface OperacionLote { clave_idempotencia: string; secuencia: number; tipo: "partido" | "evento"; operacion: string; version_base: number; datos: Record<string, unknown> }
+export interface ResultadoOperacionLote {
+  clave: string; secuencia: number; estado: "confirmada" | "en_conflicto" | "rechazada" | "bloqueada"; codigo: string | null; motivo: string | null;
+  repetida: boolean; version_servidor: number | null; partido: PartidoResultado | null;
+}
+export interface RespuestaLote { ok: true; resultados: ResultadoOperacionLote[]; hora_servidor: string }
+
 export interface ConfigCliente {
   /** Base de las operaciones de autenticación (en desarrollo: la pasarela local). */
   authBase: string;
@@ -362,6 +370,8 @@ export function crearCliente(cfg: ConfigCliente) {
     misPlantillas: (token: string) => llamar<{ ok: true; items: MiPlantilla[] }>(`${cfg.rpcBase}/mis_plantillas`, token, {}),
     operarJugador: (token: string, d: SolicitudJugador) => llamar<RespuestaJugador>(`${cfg.rpcBase}/operar_jugador`, token, d as unknown as Record<string, unknown>),
     listarEventos: (token: string, torneo_id: string, partido_id: string) => llamar<VistaEventos>(`${cfg.rpcBase}/listar_eventos`, token, { torneo_id, partido_id }),
+    sincronizarLote: (token: string, torneo_id: string, partido_id: string, operaciones: OperacionLote[]) =>
+      llamar<RespuestaLote>(`${cfg.rpcBase}/sincronizar_lote`, token, { torneo_id, partido_id, operaciones }),
     operarEvento: (token: string, d: SolicitudEvento) => llamar<RespuestaEvento>(`${cfg.rpcBase}/operar_evento`, token, d as unknown as Record<string, unknown>),
     /** El autorregistro se rechaza siempre: esta llamada solo existe para pruebas y para documentar el contrato. */
     registrarCuenta: () => llamar<never>(`${cfg.rpcBase}/registrar_cuenta`, undefined, {}),
