@@ -26,6 +26,7 @@ export function Marco(p: PropsSeccion & { id: string; seccion: string; children:
           {enlace("equipos", `${base}/equipos`, "Equipos")}
           {enlace("calendario", `${base}/calendario`, "Calendario")}
           {enlace("resultados", `${base}/resultados`, "Resultados")}
+          {enlace("clasificacion", `${base}/clasificacion`, "Clasificación")}
           {enlace("plantillas", `${base}/plantillas`, "Plantillas")}
           {f.acciones.gestionar_organizadores ? enlace("organizadores", `${base}/organizadores`, "Organizadores") : null}
           {enlace("accesos", `${base}/accesos`, "Accesos")}

@@ -135,6 +135,12 @@ export interface PartidoResultado {
   fecha: string | null; hora: string | null; sede: string | null; version: number; reconciliacion: Reconciliacion | null;
 }
 export interface PartidoAdministrado extends PartidoResultado { editor: { usuario_id: string; correo: string } | null; acciones: AccionPartido[] }
+export interface FilaClasificacion { posicion: number; equipo: EquipoCalendario; pj: number; g: number; e: number; p: number; gf: number; gc: number; dg: number; pts: number; wo: number; empate_sin_resolver: boolean }
+export interface ProgresoJornada { numero: number; vuelta: 1 | 2; total: number; jugados: number; pendientes: number; completa: boolean }
+export interface VistaClasificacion {
+  ok: true; torneo_iniciado: boolean; rol_efectivo: string; calendario: boolean; filas: FilaClasificacion[]; criterios?: string[]; hasta_jornada?: number | null; resolucion_manual?: "no_habilitada";
+  progreso?: { partidos_total: number; partidos_jugados: number; partidos_pendientes: number; suspendidos: number; jornadas_total: number; jornadas_completas: number; liga_completa: boolean; jornadas: ProgresoJornada[] };
+}
 export interface VistaResultados {
   ok: true; calendario: { id: string; version: number; vueltas: 1 | 2 } | null;
   jornadas: { id: string; numero: number; vuelta: 1 | 2; estado: "borrador" | "publicada"; partidos: PartidoAdministrado[] }[];
@@ -319,6 +325,7 @@ export function crearCliente(cfg: ConfigCliente) {
     asignarEditor: (token: string, torneo_id: string, partido_id: string, editor_id: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/asignar_editor`, token, { torneo_id, partido_id, editor_id }),
     quitarEditor: (token: string, torneo_id: string, partido_id: string, motivo: string) => llamar<{ ok: true }>(`${cfg.rpcBase}/quitar_editor`, token, { torneo_id, partido_id, motivo }),
     // ----- 5E-1 -----
+    obtenerClasificacion: (token: string, torneo_id: string, hasta_jornada?: number) => llamar<VistaClasificacion>(`${cfg.rpcBase}/obtener_clasificacion`, token, { torneo_id, ...(hasta_jornada !== undefined ? { hasta_jornada } : {}) }),
     obtenerResultados: (token: string, torneo_id: string) => llamar<VistaResultados>(`${cfg.rpcBase}/obtener_resultados`, token, { torneo_id }),
     misPartidos: (token: string) => llamar<{ ok: true; items: MiPartido[] }>(`${cfg.rpcBase}/mis_partidos`, token, {}),
     historialPartido: (token: string, torneo_id: string, partido_id: string) =>

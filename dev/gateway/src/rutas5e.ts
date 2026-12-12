@@ -47,7 +47,7 @@ async function leer(bd: BaseDatos, r: Reclamos, sql: string, args: unknown[]): P
   return exigir(await bd.conIdentidad(r, async (c) => (await c.query<{ r: Resultado }>(sql, args)).rows[0]?.r));
 }
 
-export const RUTAS_5E = ["obtener_resultados", "mis_partidos", "historial_partido", "operar_partido"] as const;
+export const RUTAS_5E = ["obtener_resultados", "obtener_clasificacion", "mis_partidos", "historial_partido", "operar_partido"] as const;
 
 /** Devuelve null si la ruta no es de 5E-1. Lanza ErrorRuta5d para respuestas de error controladas. */
 export async function manejar5e(ruta: string, cuerpo: Record<string, unknown>, r: Reclamos, bd: BaseDatos): Promise<Resultado | null> {
@@ -55,6 +55,11 @@ export async function manejar5e(ruta: string, cuerpo: Record<string, unknown>, r
     case "/rpc/obtener_resultados": {
       cerrado(cuerpo, ["torneo_id"]);
       return leer(bd, r, "SELECT app.obtener_resultados($1) AS r", [uuid(cuerpo["torneo_id"])]);
+    }
+    case "/rpc/obtener_clasificacion": {
+      cerrado(cuerpo, ["torneo_id", "hasta_jornada"]);
+      const hasta = cuerpo["hasta_jornada"] === undefined || cuerpo["hasta_jornada"] === null ? null : entero(cuerpo["hasta_jornada"], 1, 200);
+      return leer(bd, r, "SELECT app.obtener_clasificacion($1, $2) AS r", [uuid(cuerpo["torneo_id"]), hasta]);
     }
     case "/rpc/mis_partidos": {
       cerrado(cuerpo, []);

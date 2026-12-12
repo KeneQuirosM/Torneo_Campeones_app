@@ -1038,3 +1038,8 @@
 - *Fast-forward* de `main` (`1460f56`) a `03f9aea` (16 commits; historia íntegra, sin *force push*, *rebase* ni *squash*). Migraciones 001–015 intactas; se añaden 016 y 017. Sin despliegues automáticos (no hay `.github`) ni configuración de producción.
 - Pruebas en `03f9aea`: pgTAP 1133/0 (base recreada), Vitest 179/179, Playwright 59/59 (dos ejecuciones en `b0e67e3` y una en `03f9aea`), typecheck, build, escáner de secretos y `git diff --check` correctos.
 - Estado: 5E-1 y 5E-2 aceptados en desarrollo con condiciones pendientes; **5E-3 no iniciado**; 5F y 5G no iniciados. Se crea `CONTEXTO.md` y se adopta la metodología de entregas funcionales con informes breves. Próximo bloque: completar el circuito deportivo del MVP.
+
+## 2026-12-12 — Circuito deportivo del MVP: clasificación (en desarrollo)
+
+- Rama `claude/circuito-deportivo-mvp` desde `main` (`57e1071`): migración 018, ruta y cliente `obtener_clasificacion`, pestaña «Clasificación» (tabla, avance, filtro por jornada, estados vacío/carga/error, axe y teclado). Pruebas: pgTAP 1174/0, Vitest 185/185, Playwright 64/64, typecheck, build, escáner y `git diff --check` limpios.
+- Pendiente de decisión: Q-22, Q-27, Q-29, contrato de cierre de jornada/torneo, exposición pública. Sin merge, PR ni despliegue.

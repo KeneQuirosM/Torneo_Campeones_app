@@ -22,6 +22,7 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5C | Aceptado en desarrollo | Roles, invitaciones, accesos |
 | 5D | Aceptado en desarrollo | Calendario de liga, inicio irreversible del torneo |
 | 5E-1 | Aceptado en desarrollo | Resultados en línea: iniciar/marcador/suspender/finalizar/W.O./corregir, historial |
+| 5F-lite | En desarrollo (rama `claude/circuito-deportivo-mvp`, sin integrar) | Clasificación calculada en BD desde marcadores oficiales (migración 018): PJ/G/E/P/GF/GC/DG/Pts, desempates configurables, W.O. simple y doble, avance por jornada, filtro «hasta jornada»; vista «Clasificación» (solo dueño/organizador) |
 | 5E-2 | Aceptado en desarrollo | Jugadores y plantillas (homónimos, dorsales, bajas), eventos (gol, autogol, tarjetas), conciliación, corrección atómica |
 | 5E-3 | **No iniciado** | Sincronización sin conexión |
 | 5F / 5G | No iniciados | Tabla y calendario públicos / PWA, red débil, piloto |
@@ -43,24 +44,24 @@ Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitac
 ## 6. Comandos de validación
 ```bash
 pnpm typecheck && pnpm build
-pnpm test:bd                 # pgTAP (recrea la base y aplica 001→017)
+pnpm test:bd                 # pgTAP (recrea la base y aplica 001→018)
 pnpm test:gateway            # Vitest (filtro opcional: pnpm test:gateway <nombre>)
 pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; restaurar las ajenas con git checkout)
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable: pgTAP 1133/0 · Vitest 179/179 · Playwright 59/59. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (con 5F-lite): pgTAP 1174/0 · Vitest 185/185 · Playwright 64/64. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).
 2. Tabla de posiciones y calendario/resultados públicos (5F), respetando Q-20/PRV-02..06.
 3. Estadísticas (goleadores, tarjetas): requiere aprobar el contrato de estadísticas.
 4. 5E-3 (sin conexión) y PWA/red débil (5G).
-5. Pendientes de producto: Q-31 (cierre de plantilla), Q-41, Q-42/anonimización, RF-ACC-17.
+5. Pendientes de producto (clasificación): Q-22/RD-TAB-09 resolución manual (no habilitada), Q-27 enfrentamiento directo (provisional), Q-29 efecto de «suspendido», contrato de cierre de jornada/torneo (sin contrato aprobado: no implementado), zonas/indicadores, exposición pública (5F; Q-20/PRV), contrato de estadísticas/goleadores. Otros:  Q-31 (cierre de plantilla), Q-41, Q-42/anonimización, RF-ACC-17.
 6. Puerta de producción: autenticación real, accesibilidad manual, seguridad de despliegue.
 
 ## 8. Bloque actual y siguiente acción
-- **Bloque actual:** 5E-1 y 5E-2 integrados en `main` (`03f9aea`, 2026-12-12) y metodología adoptada. Sin trabajo funcional abierto.
+- **Bloque actual:** circuito deportivo del MVP (clasificación) implementado en la rama `claude/circuito-deportivo-mvp`, pendiente de aprobación e integración. Dueño = rol global (ve todos los torneos); organizador solo los asignados; editor/delegado no ven la clasificación. Siguiente recomendado: decidir Q-22/Q-27/Q-29 y el contrato de cierre, luego exposición pública (5F) o 5E-3.
 - **Siguiente acción recomendada:** *completar el circuito deportivo del MVP*: tabla de posiciones calculada desde marcadores oficiales (criterios de desempate del reglamento, W.O. incluido), cierre de jornada/torneo y vistas de consulta por rol, con pruebas y capturas. Decidir autónomamente lo rutinario; consultar solo lo sustancial (p. ej. exposición pública).
 
 ## 9. Metodología de trabajo (permanente)

@@ -8,6 +8,7 @@ import { Equipos } from "./equipos.tsx";
 import { Organizadores } from "./organizadores.tsx";
 import { Calendario } from "./calendario.tsx";
 import { Resultados } from "./resultados.tsx";
+import { Clasificacion } from "./clasificacion.tsx";
 import { Plantillas } from "./plantillas.tsx";
 import { ir } from "../comun.ts";
 import { AccesosTorneo } from "../accesos/seccion.tsx";
@@ -20,7 +21,7 @@ export function SeccionTorneos(p: PropsSeccion & { ruta: string }): JSX.Element 
   const [, a, b] = p.ruta.split("/");
   if (a === undefined || a === "") return <Listado {...p} />;
   if (a === "nuevo" && b === undefined) return <Crear {...p} />;
-  if (!UUID.test(a) || (b !== undefined && !["reglamento", "equipos", "calendario", "resultados", "plantillas", "organizadores", "accesos"].includes(b))) {
+  if (!UUID.test(a) || (b !== undefined && !["reglamento", "equipos", "calendario", "resultados", "clasificacion", "plantillas", "organizadores", "accesos"].includes(b))) {
     return <><Aviso tono="aviso" titulo="Página no encontrada" alerta>La dirección no corresponde a ninguna sección de torneos.</Aviso><Boton variante="contorno" onClick={() => ir("torneos")}>Volver a torneos</Boton></>;
   }
   return (
@@ -30,6 +31,7 @@ export function SeccionTorneos(p: PropsSeccion & { ruta: string }): JSX.Element 
         b === "equipos" ? <Equipos {...p} ficha={ficha} recargar={recargar} /> :
         b === "calendario" ? <Calendario {...p} ficha={ficha} /> :
         b === "resultados" ? <Resultados {...p} ficha={ficha} /> :
+        b === "clasificacion" ? <Clasificacion {...p} ficha={ficha} /> :
         b === "plantillas" ? <Plantillas {...p} ficha={ficha} /> :
         b === "organizadores" ? <Organizadores {...p} ficha={ficha} /> :
         b === "accesos" ? <AccesosTorneo {...p} torneoId={ficha.torneo.id} esDueno={ficha.rol_efectivo === "dueno"} /> :

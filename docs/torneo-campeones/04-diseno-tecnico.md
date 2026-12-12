@@ -750,3 +750,10 @@ Migración `017_jugadores_eventos_5e2.sql` (única nueva). Datos sintéticos (`*
 **Pruebas.** pgTAP 1133/0 (17: 78 casos; 18: 148), Vitest 179/179, Playwright 59/59 (`plantillas5e2`, `eventos5e2`), escáner de secretos sin hallazgos. Evidencia: `evidencia-5e/20–23` (plantillas) y `30–37` (eventos; 35–37 = caso de exceso), escritorio y móvil.
 
 **Pendientes.** Q-31 (cierre de plantilla), Q-41 (provisional), Q-20/PRV-02..06 (exposición pública), anonimización/Q-42, goleadores para la fase de estadísticas, Q-29, Q-40(b), 5E-3.
+
+## 23. Clasificación (5F-lite, implementada en desarrollo, 2026-12-12; sin aceptación ni integración)
+
+- Migración `018_clasificacion_5f.sql`. Se **calcula al leer** desde el marcador oficial de los partidos `finalizado`/`wo` del calendario vigente (RD-TAB-10/11): una corrección o reversión se refleja de inmediato; no hay tablas nuevas. `programado`, `en_juego` y `suspendido` no cuentan (Q-29 provisional). Puntos 3/1/0; W.O. individual 3–0; doble W.O.: 0 pts, sin GF/GC, suma PJ y contador de W.O.
+- Desempates por el catálogo del reglamento (`puntos`, `diferencia_goles`, `goles_favor`, `enfrentamiento_directo`), con algoritmo recursivo determinista y terminante (RD-TAB-06; enfrentamiento directo = mini-tabla entre los empatados, Q-27 provisional). Empates sin resolver: posición compartida, bandera y orden alfabético sin ventaja (RD-TAB-08). La resolución manual (Q-22) **no está habilitada**: la API informa `resolucion_manual: "no_habilitada"`.
+- `app.obtener_clasificacion(p_torneo, p_hasta_jornada)` (autoriza con `autorizar_5b`: dueño y organizador asignado) devuelve filas, avance por jornada, criterios y total de pendientes/suspendidos. Ruta `/rpc/obtener_clasificacion` con esquema cerrado; UI en la pestaña «Clasificación».
+- Sin implementar por falta de contrato aprobado: cierre de jornada/torneo, zonas de clasificación, exposición pública y goleadores.
