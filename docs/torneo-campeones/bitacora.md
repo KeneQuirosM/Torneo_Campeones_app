@@ -1043,3 +1043,7 @@
 
 - Rama `claude/circuito-deportivo-mvp` desde `main` (`57e1071`): migración 018, ruta y cliente `obtener_clasificacion`, pestaña «Clasificación» (tabla, avance, filtro por jornada, estados vacío/carga/error, axe y teclado). Pruebas: pgTAP 1174/0, Vitest 185/185, Playwright 64/64, typecheck, build, escáner y `git diff --check` limpios.
 - Pendiente de decisión: Q-22, Q-27, Q-29, contrato de cierre de jornada/torneo, exposición pública. Sin merge, PR ni despliegue.
+
+## 2026-12-12 — Cierre funcional de la clasificación (en desarrollo)
+
+- Contratos contrastados con `01-requisitos.md`: Q-27 (opción A) y Q-29 (`suspendido` excluido) siguen **provisionales**; la lectura de la tabla interna para dueño/organizador asignado es coherente con la matriz (fila 31) y se mantiene restringida para editor/delegado hasta aprobar 5F público (fila 30). Sin reglas nuevas. Se añade prueba HTTP de partido suspendido (no suma; cuenta como suspendido y pendiente). Backlog: vista de estadísticas por equipo, indicadores de zona.

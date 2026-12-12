@@ -50,14 +50,14 @@ pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; res
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (con 5F-lite): pgTAP 1174/0 · Vitest 185/185 · Playwright 64/64. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (con 5F-lite): pgTAP 1174/0 · Vitest 186/186 · Playwright 64/64. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).
 2. Tabla de posiciones y calendario/resultados públicos (5F), respetando Q-20/PRV-02..06.
 3. Estadísticas (goleadores, tarjetas): requiere aprobar el contrato de estadísticas.
 4. 5E-3 (sin conexión) y PWA/red débil (5G).
-5. Pendientes de producto (clasificación): Q-22/RD-TAB-09 resolución manual (no habilitada), Q-27 enfrentamiento directo (provisional), Q-29 efecto de «suspendido», contrato de cierre de jornada/torneo (sin contrato aprobado: no implementado), zonas/indicadores, exposición pública (5F; Q-20/PRV), contrato de estadísticas/goleadores. Otros:  Q-31 (cierre de plantilla), Q-41, Q-42/anonimización, RF-ACC-17.
+5. Contratos de clasificación (revisados contra `01-requisitos.md`): **aprobados** puntos 3/1/0, W.O. 3-0 y doble W.O. 0 pts, orden por defecto, posición compartida (RD-TAB-02/04/08/10/11); **provisionales** (no son reglas definitivas): Q-27 (directo = mini-tabla pts/DG/GF recalculada, opción A recomendada, a confirmar con el reglamento real), Q-29 (`suspendido` no cuenta; suspendido→finalizado no habilitado), permisos de lectura (solo dueño y organizador asignado; editor/delegado no ven la tabla interna: matriz §fila 31; la lectura de tablas publicadas por todos los roles pertenece a 5F público). Pendientes de producto (clasificación): Q-22/RD-TAB-09 resolución manual (no habilitada), Q-27 enfrentamiento directo (provisional), Q-29 efecto de «suspendido», contrato de cierre de jornada/torneo (sin contrato aprobado: no implementado), zonas/indicadores, exposición pública (5F; Q-20/PRV), contrato de estadísticas/goleadores. Otros:  Q-31 (cierre de plantilla), Q-41, Q-42/anonimización, RF-ACC-17.
 6. Puerta de producción: autenticación real, accesibilidad manual, seguridad de despliegue.
 
 ## 8. Bloque actual y siguiente acción

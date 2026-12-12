@@ -112,6 +112,18 @@ describe("obtener_clasificacion · esquema, permisos y aislamiento", () => {
 });
 
 describe("clasificación desde marcadores oficiales", () => {
+  it("un partido suspendido con marcador no suma (Q-29 provisional), se cuenta como suspendido y no como jugado; al reanudar y finalizar sí suma", async () => {
+    const a = await armar(); const p = a.partidos[0]!;
+    const i = await op(dueno, a, p, "iniciar", p.version); expect(i.estado).toBe(200);
+    const m = await op(dueno, a, p, "marcador", i.json!["partido"].version, { goles_local: 2, goles_visitante: 0 }); expect(m.estado, m.texto).toBe(200);
+    const s = await op(dueno, a, p, "suspender", m.json!["partido"].version, { motivo: "Tormenta eléctrica" }); expect(s.estado, s.texto).toBe(200);
+    const r = await rpc("obtener_clasificacion", dueno, { torneo_id: a.id });
+    expect((r.json!["filas"] as Record<string, any>[]).every((f) => f.pj === 0 && f.pts === 0 && f.gf === 0)).toBe(true);
+    expect(r.json!["progreso"]).toMatchObject({ partidos_jugados: 0, suspendidos: 1, partidos_pendientes: 6 });
+    const re = await op(dueno, a, p, "reanudar", s.json!["partido"].version); expect(re.estado, re.texto).toBe(200);
+    const f = await op(dueno, a, p, "finalizar", re.json!["partido"].version, { goles_local: 2, goles_visitante: 0, confirma: true }); expect(f.estado, f.texto).toBe(200);
+    expect((await tabla(a)).reduce((x, y) => x + y.pts, 0)).toBe(3);
+  });
   it("V/E/D, recálculo tras corrección, W.O. individual y doble, y no cuentan los no finalizados", async () => {
     const a = await armar(); const [p0, p1, p2] = a.partidos as [Partido, Partido, Partido];
     await jugar(a, p0, 2, 0);
