@@ -1047,3 +1047,7 @@
 ## 2026-12-12 — Cierre funcional de la clasificación (en desarrollo)
 
 - Contratos contrastados con `01-requisitos.md`: Q-27 (opción A) y Q-29 (`suspendido` excluido) siguen **provisionales**; la lectura de la tabla interna para dueño/organizador asignado es coherente con la matriz (fila 31) y se mantiene restringida para editor/delegado hasta aprobar 5F público (fila 30). Sin reglas nuevas. Se añade prueba HTTP de partido suspendido (no suma; cuenta como suspendido y pendiente). Backlog: vista de estadísticas por equipo, indicadores de zona.
+
+## 2026-12-12 — Integración del circuito deportivo en `main`
+
+- *Fast-forward* de `main` (`57e1071`) con la rama `claude/circuito-deportivo-mvp` (código funcional `895316e` más un commit documental). Historia íntegra; solo se añade la migración 018; migraciones 001–017 intactas; sin automatización de despliegue. Pruebas del candidato: pgTAP 1174/0, Vitest 186/186, Playwright 64/64, typecheck, build y escáner sin hallazgos (el commit final solo toca documentación). Q-27 y Q-29 provisionales. Solo desarrollo; no autoriza producción.

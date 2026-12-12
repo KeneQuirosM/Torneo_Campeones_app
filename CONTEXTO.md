@@ -22,7 +22,7 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5C | Aceptado en desarrollo | Roles, invitaciones, accesos |
 | 5D | Aceptado en desarrollo | Calendario de liga, inicio irreversible del torneo |
 | 5E-1 | Aceptado en desarrollo | Resultados en línea: iniciar/marcador/suspender/finalizar/W.O./corregir, historial |
-| 5F-lite | En desarrollo (rama `claude/circuito-deportivo-mvp`, sin integrar) | Clasificación calculada en BD desde marcadores oficiales (migración 018): PJ/G/E/P/GF/GC/DG/Pts, desempates configurables, W.O. simple y doble, avance por jornada, filtro «hasta jornada»; vista «Clasificación» (solo dueño/organizador) |
+| 5F-lite | Integrado en `main` en desarrollo (código funcional `895316e`, 2026-12-12) | Clasificación calculada en BD desde marcadores oficiales (migración 018): PJ/G/E/P/GF/GC/DG/Pts, desempates configurables, W.O. simple y doble, avance por jornada, filtro «hasta jornada»; vista «Clasificación» (solo dueño/organizador) |
 | 5E-2 | Aceptado en desarrollo | Jugadores y plantillas (homónimos, dorsales, bajas), eventos (gol, autogol, tarjetas), conciliación, corrección atómica |
 | 5E-3 | **No iniciado** | Sincronización sin conexión |
 | 5F / 5G | No iniciados | Tabla y calendario públicos / PWA, red débil, piloto |
@@ -61,7 +61,7 @@ Referencia estable (con 5F-lite): pgTAP 1174/0 · Vitest 186/186 · Playwright 6
 6. Puerta de producción: autenticación real, accesibilidad manual, seguridad de despliegue.
 
 ## 8. Bloque actual y siguiente acción
-- **Bloque actual:** circuito deportivo del MVP (clasificación) implementado en la rama `claude/circuito-deportivo-mvp`, pendiente de aprobación e integración. Dueño = rol global (ve todos los torneos); organizador solo los asignados; editor/delegado no ven la clasificación. Siguiente recomendado: decidir Q-22/Q-27/Q-29 y el contrato de cierre, luego exposición pública (5F) o 5E-3.
+- **Bloque actual:** clasificación (5F-lite) integrada en `main` por fast-forward (código funcional `895316e`); sin trabajo abierto. Q-27 y Q-29 siguen provisionales; sin cierre de jornada/torneo, resolución manual ni vista pública. Dueño = rol global; organizador solo asignados; editor/delegado no ven la tabla. Siguiente recomendado: 5F público (requiere Q-20/PRV, Q-22, Q-27, Q-29) o 5E-3, previa decisión.
 - **Siguiente acción recomendada:** *completar el circuito deportivo del MVP*: tabla de posiciones calculada desde marcadores oficiales (criterios de desempate del reglamento, W.O. incluido), cierre de jornada/torneo y vistas de consulta por rol, con pruebas y capturas. Decidir autónomamente lo rutinario; consultar solo lo sustancial (p. ej. exposición pública).
 
 ## 9. Metodología de trabajo (permanente)
