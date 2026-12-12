@@ -23,7 +23,7 @@
 | 5B | Módulo: torneos, equipos e inscripciones | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES (2026-12-06)** (hitos 1 y 2) [Estado anterior: EN DESARROLLO, SIN APROBACIÓN — HITO 1.] | 2026-12-06 | Cierre documental de 5B (registro «Cierre documental de 5B y autorización de preparación de 5C (2026-12-06)») | Rama `claude/fase-5b-torneos-inscripciones`, commit evaluado `9d68e3fd9f7997dbaf147845f61b9d28b4b05455`; contratos en `04-diseno-tecnico.md` §18 | No es aprobación de producción ni de uso con personas reales; no autoriza despliegue; condiciones pendientes conservadas en el registro de cierre (las de 5A, RD-REG-02 según 5D, Q-26, Q-20, Q-31, Q-41, D4-09, D3-10, PEND-JUR, P8, RNF-12) |
 | 5C | Módulo: roles/RLS y administración de accesos | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES (2026-12-06)** [Estado anterior: NO INICIADA.] | 2026-12-06 | Cierre documental de 5C (registro «Aceptación de 5C en entorno de desarrollo (2026-12-06)») | Rama `claude/fase-5c-roles-invitaciones`; detalle y condiciones en el registro de aceptación | No es aprobación de producción ni de uso con personas reales; no autoriza despliegue; condiciones pendientes conservadas en el registro de aceptación |
 | 5D | Módulo: calendario de liga y jornadas | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES (2026-12-06)** [Estado anterior: NO INICIADA.] | 2026-12-06 | Cierre documental de 5D (registro «Aceptación de 5D en entorno de desarrollo (2026-12-06)») | Rama `claude/fase-5d-calendario`; detalle y condiciones en el registro de aceptación | No es aprobación de producción ni de uso con personas reales; no autoriza despliegue; condiciones pendientes conservadas en el registro de aceptación |
-| 5E | Módulo: captura y corrección de resultados | 5E-1 ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES; 5E-2 y 5E-3 NO INICIADAS | — | — | — | — |
+| 5E | Módulo: resultados, jugadores y eventos | **5E-1 ACEPTADO (2026-12-07) y 5E-2 ACEPTADO (2026-12-08) EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES; 5E-3 (sincronización sin conexión) NO INICIADO: 5E NO ESTÁ CERRADO** [Estado anterior: 5E-1 aceptado; 5E-2 y 5E-3 no iniciadas.] | 2026-12-08 | Registros «Aceptación de 5E-1» y «Aceptación de 5E-2» | — | — |
 | 5F | Módulo: tabla y calendario públicos | NO INICIADA | — | — | — | — |
 | 5G | Módulo: PWA, red débil, E2E y piloto | NO INICIADA | — | — | — | — |
 | 6 | Formatos y capacidades adicionales | NO INICIADA | — | — | — | — |
@@ -1518,6 +1518,8 @@ Los módulos 5A–5G pueden reordenarse solo tras la Fase 4 y con aprobación. C
 - **No implica:** integración a `main`, PR, despliegue, proveedores reales ni acreditación de autenticación/MFA/correo reales, revocación real de sesiones, límites de frecuencia o accesibilidad manual (RNF-02). Condiciones pendientes sin cambios: RF-ACC-17, Q-20, Q-29, Q-40(b) y las ya listadas.
 
 ### Registro de 5E-2 (2026-12-07) — *[superado por el registro de aceptación del 2026-12-08, más abajo]*
+
+> *Aclaración (2026-12-12): registro histórico conservado. Su pendiente sobre los fixtures «suma mayor» de RD-EVT-04 quedó resuelto por la decisión del 2026-12-08 (opción B).*
 
 - **Alcance:** jugadores, plantillas y eventos (gol, autogol, tarjetas) con conciliación marcador–eventos, según decisiones B1–B4. Sin vistas públicas ni goleadores.
 - **Pruebas:** pgTAP 1122/0; Vitest 178/178; Playwright 58/58; escáner de secretos sin hallazgos. Datos sintéticos.

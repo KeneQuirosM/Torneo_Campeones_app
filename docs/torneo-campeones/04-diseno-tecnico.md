@@ -730,7 +730,7 @@ Estado: **en desarrollo, sin aprobación**. Alcance exclusivo de 5E-1. **Fuera d
 
 **Limitaciones conocidas.** Sin consistencia marcador–eventos (Q-30, 5E-2). Sin reabrir (Q-40b).
 
-## 22. Módulo 5E-2 — jugadores, plantillas y eventos (implementado en desarrollo, 2026-12-07; **sin aprobación**)
+## 22. Módulo 5E-2 — jugadores, plantillas y eventos (implementado en desarrollo, 2026-12-07; **aceptado en entorno de desarrollo con condiciones pendientes, 2026-12-08**)
 
 Migración `017_jugadores_eventos_5e2.sql` (única nueva). Datos sintéticos (`*@ejemplo.invalid`). Decisiones B1–B4 del responsable.
 
