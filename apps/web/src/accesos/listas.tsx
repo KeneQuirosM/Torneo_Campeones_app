@@ -1,10 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { ErrorApi, type Acceso, type Invitacion } from "@torneo/client";
+import { ErrorApi, type Acceso, type Invitacion, type InvitacionCreada } from "@torneo/client";
 import { Aviso, Boton, Campo, Chip, EstadoVista } from "@torneo/ui";
 import { api } from "../api.ts";
 import { mensaje, requiereMfaReciente } from "../comun.ts";
-import { NOMBRE_ROL, fecha } from "./comun.tsx";
+import { EnlaceInvitacion, NOMBRE_ROL, fecha } from "./comun.tsx";
 import type { PropsAcceso } from "./invitar.tsx";
 
 type Estado = "cargando" | "ok" | "error" | "sin_conexion" | "denegado";
@@ -28,10 +28,11 @@ function Revocacion({ etiqueta, descripcion, ocupado, alConfirmar, alCancelar }:
   );
 }
 
-export function ListaInvitaciones({ token, alPerder, alReverificar, torneoId, version }: PropsAcceso & { torneoId?: string; version: number }): JSX.Element {
+export function ListaInvitaciones({ token, alPerder, alReverificar, torneoId, version, alCambiar }: PropsAcceso & { torneoId?: string; version: number; alCambiar: () => void }): JSX.Element {
   const [items, setItems] = useState<Invitacion[]>([]), [siguiente, setSiguiente] = useState<string | null>(null);
   const [estado, setEstado] = useState<Estado>("cargando"), [n, setN] = useState(0);
   const [revocando, setRevocando] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
+  const [reenviando, setReenviando] = useState<string | null>(null), [reenviada, setReenviada] = useState<InvitacionCreada | null>(null);
   const [anuncio, setAnuncio] = useState<string | null>(null), [error, setError] = useState<{ texto: string; mfa: boolean } | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -45,9 +46,16 @@ export function ListaInvitaciones({ token, alPerder, alReverificar, torneoId, ve
     try { const r = await api.listarInvitaciones(token, { ...(torneoId ? { torneo_id: torneoId } : {}), cursor: siguiente }); setItems((x) => [...x, ...r.items]); setSiguiente(r.siguiente); }
     catch (e) { if (!alPerder(e)) setError({ texto: mensaje(e), mfa: false }); }
   };
+  const reenviar = async (i: Invitacion): Promise<void> => {
+    setOcupado(true); setError(null); setAnuncio(null); setReenviada(null);
+    try { setReenviada(await api.reenviarInvitacion(token, i.id)); setReenviando(null); alCambiar(); setN((x) => x + 1); }
+    catch (e) { if (!alPerder(e)) setError({ texto: mensaje(e), mfa: requiereMfaReciente(e) }); } finally { setOcupado(false); }
+  };
+  // Una vencida que ya tiene otra pendiente igual no se reenvía: el servidor también lo impide.
+  const reenviable = (i: Invitacion): boolean => i.estado === "pendiente" || (i.estado === "vencida" && !items.some((x) => x.estado === "pendiente" && x.correo === i.correo && x.rol === i.rol && x.torneo_id === i.torneo_id));
   const revocar = async (i: Invitacion, motivo: string): Promise<void> => {
     setOcupado(true); setError(null); setAnuncio(null);
-    try { await api.revocarInvitacion(token, i.id, motivo); setAnuncio(`Se revocó la invitación para ${i.correo}.`); setRevocando(null); setN((x) => x + 1); }
+    try { await api.revocarInvitacion(token, i.id, motivo); setAnuncio(`Se revocó la invitación para ${i.correo}.`); setRevocando(null); setReenviada(null); alCambiar(); setN((x) => x + 1); }
     catch (e) { if (!alPerder(e)) setError({ texto: mensaje(e), mfa: requiereMfaReciente(e) }); } finally { setOcupado(false); }
   };
   if (estado === "cargando") return <EstadoVista estado="cargando" mensaje="Cargando invitaciones…" />;
@@ -57,13 +65,25 @@ export function ListaInvitaciones({ token, alPerder, alReverificar, torneoId, ve
       <div class="tc-fila"><h2 id="t-invitaciones">Invitaciones</h2><Boton variante="contorno" onClick={() => setN((x) => x + 1)}>Actualizar<span class="tc-solo-lectores"> la lista de invitaciones</span></Boton></div>
       {anuncio ? <Aviso tono="ok">{anuncio}</Aviso> : null}
       {error ? <Aviso tono="error" titulo="No se completó la acción" alerta>{error.texto}{error.mfa ? <> <Boton variante="contorno" onClick={alReverificar}>Verificar segundo factor</Boton></> : null}</Aviso> : null}
+      {reenviada ? <EnlaceInvitacion key={reenviada.invitacion.id} titulo="Invitación reenviada" creada={reenviada} alOcultar={() => setReenviada(null)} /> : null}
       {items.length === 0 ? <Aviso tono="info">Todavía no hay invitaciones.</Aviso> : (
         <ul class="tc-tarjetas" aria-label="Invitaciones">
           {items.map((i) => (
             <li key={i.id} data-testid="invitacion">
               <div class="tc-fila"><strong>{i.correo}</strong><Chip tono={TONO_ESTADO[i.estado]}>{TEXTO_ESTADO[i.estado]}</Chip></div>
               <p class="tc-meta">{NOMBRE_ROL[i.rol]}{i.torneo ? ` · ${i.torneo}` : ""}{i.equipo ? ` · ${i.equipo}` : ""} · creada {fecha(i.creada_en)} · vence {fecha(i.vence_en)}</p>
-              {i.estado === "pendiente" && revocando !== i.id ? <div class="tc-acciones"><Boton variante="contorno" onClick={() => { setRevocando(i.id); setError(null); }}>Revocar<span class="tc-solo-lectores"> la invitación para {i.correo}</span></Boton></div> : null}
+              {reenviable(i) && revocando !== i.id && reenviando !== i.id ? (
+                <div class="tc-acciones">
+                  <Boton variante="contorno" onClick={() => { setReenviando(i.id); setRevocando(null); setError(null); }}>Reenviar<span class="tc-solo-lectores"> la invitación para {i.correo}</span></Boton>
+                  {i.estado === "pendiente" ? <Boton variante="contorno" onClick={() => { setRevocando(i.id); setReenviando(null); setError(null); }}>Revocar<span class="tc-solo-lectores"> la invitación para {i.correo}</span></Boton> : null}
+                </div>
+              ) : null}
+              {reenviando === i.id ? (
+                <div class="tc-confirmar" role="group" aria-label={`¿Reenviar la invitación para ${i.correo}?`}>
+                  <p><strong>¿Reenviar la invitación para {i.correo}?</strong> Se creará un enlace nuevo con el mismo rol{i.estado === "pendiente" ? " y el anterior dejará de funcionar" : ""}.</p>
+                  <div class="tc-acciones"><Boton disabled={ocupado} onClick={() => void reenviar(i)}>{ocupado ? "Reenviando…" : "Confirmar reenvío"}</Boton> <Boton variante="contorno" disabled={ocupado} onClick={() => setReenviando(null)}>Cancelar</Boton></div>
+                </div>
+              ) : null}
               {revocando === i.id ? <Revocacion etiqueta={`¿Revocar la invitación para ${i.correo}?`} descripcion="El enlace dejará de funcionar de inmediato." ocupado={ocupado} alConfirmar={(m) => void revocar(i, m)} alCancelar={() => setRevocando(null)} /> : null}
             </li>
           ))}

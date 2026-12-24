@@ -326,6 +326,7 @@ export function crearCliente(cfg: ConfigCliente) {
       llamar<InvitacionCreada>(`${cfg.rpcBase}/invitar`, token, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined && v !== null && v !== ""))),
     listarInvitaciones: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
       llamar<Pagina<Invitacion>>(`${cfg.rpcBase}/listar_invitaciones`, token, limpiar(p)),
+    reenviarInvitacion: (token: string, invitacion_id: string) => llamar<InvitacionCreada>(`${cfg.rpcBase}/reenviar_invitacion`, token, { invitacion_id }),
     revocarInvitacion: (token: string, invitacion_id: string, motivo: string) =>
       llamar<{ ok: true; invitacion: Invitacion }>(`${cfg.rpcBase}/revocar_invitacion`, token, { invitacion_id, motivo }),
     /** Cuenta existente con sesión: el token del enlace viaja en el cuerpo, nunca en la dirección. */

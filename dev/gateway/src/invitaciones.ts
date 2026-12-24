@@ -33,3 +33,5 @@ export const ESQUEMA_INVITAR: Operacion["esquema"] = {
   correo: { t: "texto", max: 254 }, rol: { t: "texto", max: 20 }, torneo_id: { t: "uuid", opcional: true },
   inscripcion_id: { t: "uuid", opcional: true }, motivo: { t: "texto", max: 200, opcional: true },
 };
+/** Reenviar genera un token nuevo; destinatario, rol y ámbito salen de la invitación guardada, nunca del cliente. */
+export const ESQUEMA_REENVIAR: Operacion["esquema"] = { invitacion_id: id };

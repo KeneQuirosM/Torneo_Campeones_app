@@ -14,7 +14,7 @@ import { manejar5e, RUTAS_5E } from "./rutas5e.ts";
 import { manejar5e2, RUTAS_5E2 } from "./rutas5e2.ts";
 import { sincronizarLote, MAX_CUERPO_LOTE } from "./lote.ts";
 import { manejarPublico, RUTAS_PUBLICAS } from "./rutaspublicas.ts";
-import { ESQUEMA_INVITAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
+import { ESQUEMA_INVITAR, ESQUEMA_REENVIAR, OPERACIONES_5C, TOKEN_FORMATO, generarToken, hashToken } from "./invitaciones.ts";
 
 const MAX_CUERPO = 4096;
 
@@ -253,14 +253,14 @@ export async function iniciarPasarela(cfg: ConfigPasarela = cargarConfig()): Pro
     }
 
     // ===== 5C · invitaciones simuladas (sin correo ni proveedor). El token se genera aquí, se devuelve UNA vez y solo su hash llega a la base. =====
-    if (ruta === "/rpc/invitar") {
+    if (ruta === "/rpc/invitar" || ruta === "/rpc/reenviar_invitacion") {
       const r = await autenticar(req);
       let a: unknown[];
-      try { a = validar(ESQUEMA_INVITAR, cuerpo); } catch (e) { if (e instanceof EntradaInvalida) throw new ErrorHttp(422, "entrada_invalida"); throw e; }
+      const nueva = ruta === "/rpc/invitar";
+      try { a = validar(nueva ? ESQUEMA_INVITAR : ESQUEMA_REENVIAR, cuerpo); } catch (e) { if (e instanceof EntradaInvalida) throw new ErrorHttp(422, "entrada_invalida"); throw e; }
       const token = generarToken();
-      const [correo, rol, torneo, inscripcion, motivo] = a;
       const resultado = await bd.conIdentidad(r, async (c) =>
-        (await c.query<{ r: Record<string, unknown> }>("SELECT app.invitar($1, $2, $3, $4, $5, $6) AS r", [hashToken(token), correo, rol, torneo, inscripcion, motivo])).rows[0]?.r);
+        (await c.query<{ r: Record<string, unknown> }>(nueva ? "SELECT app.invitar($1, $2, $3, $4, $5, $6) AS r" : "SELECT app.reenviar_invitacion(p_hash => $1, p_invitacion => $2) AS r", [hashToken(token), ...a])).rows[0]?.r);
       if (!resultado) throw new ErrorHttp(500, "error_interno");
       if (resultado["ok"] === false) throw new ErrorHttp(estadoDenegacion(resultado), String(resultado["codigo"] ?? "acceso_denegado"), { motivo: resultado["motivo"] ?? null });
       res.statusCode = 201;

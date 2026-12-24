@@ -108,6 +108,27 @@ describe("invitar", () => {
     expect(l.texto.includes(token)).toBe(false); expect(l.texto.includes(hashToken(token))).toBe(false);
     expect(registros.join("\n").includes(token)).toBe(false);
   });
+  it("RF-ADM-05: reenviar da un enlace nuevo, invalida el anterior y, a la vez, solo se aplica uno; el token no se guarda ni se registra", async () => {
+    const t = await crearTorneo(), dueno = await entrar("dueno_5c"), correo = correoNuevo();
+    await asignarOrg(t, u("organizador_5c").id);
+    const org = await entrar("organizador_5c");
+    const primera = await rpc("invitar", org, { correo, rol: "editor", torneo_id: t });
+    const inv = primera.json!["invitacion"].id as string;
+    for (const malo of [{}, { invitacion_id: "x" }, { invitacion_id: inv, correo: correoNuevo() }, { invitacion_id: inv, rol: "dueno" }]) expect((await rpc("reenviar_invitacion", org, malo)).estado).toBe(422);
+    expect((await rpc("reenviar_invitacion", undefined, { invitacion_id: inv })).estado).toBe(401);
+    const varias = await Promise.all([org, dueno, org, dueno].map((q) => rpc("reenviar_invitacion", q, { invitacion_id: inv })));
+    expect(varias.map((x) => x.estado).sort()).toEqual([201, 409, 409, 409]);
+    const r = varias.find((x) => x.estado === 201)!, token = tokenDe(r);
+    expect(token).toMatch(TOKEN_FORMATO); expect(token).not.toBe(tokenDe(primera));
+    expect(r.json!["invitacion"]).toMatchObject({ correo, rol: "editor", torneo_id: t, estado: "pendiente" });
+    const filas = (await admin.query("SELECT estado, encode(token_hash, 'hex') AS h FROM app.invitacion WHERE correo = $1 ORDER BY estado", [correo])).rows;
+    expect(filas).toEqual([{ estado: "pendiente", h: hashToken(token) }, { estado: "revocada", h: hashToken(tokenDe(primera)) }]);
+    expect(registros.join("\n").includes(token)).toBe(false);
+    const canjear = (tk: string) => post("/dev-auth/invitaciones/canjear", undefined, { token: tk, contrasena: `ficticia-${uniq()}-${uniq()}` });
+    expect((await canjear(tokenDe(primera))).estado).not.toBe(201);
+    expect((await canjear(token)).estado).toBe(201);
+    expect((await rpc("reenviar_invitacion", org, { invitacion_id: r.json!["invitacion"].id })).estado).toBe(409);   // ya aceptada
+  });
   it("campos desconocidos o rol inventado se rechazan; el cliente no fija quién invita", async () => {
     const dueno = await entrar("dueno_5c"), t = await crearTorneo();
     expect((await rpc("invitar", dueno, { correo: correoNuevo(), rol: "editor", torneo_id: t, invitado_por: randomUUID() })).estado).toBe(422);

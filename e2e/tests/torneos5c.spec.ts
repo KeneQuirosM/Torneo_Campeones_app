@@ -219,7 +219,17 @@ test.describe.serial("5C: invitar → aceptar → permisos → operar en el ámb
     await dueno.getByRole("button", { name: "Crear invitación" }).click();
     await expect(dueno.getByText("Invitación creada")).toBeVisible();
     await sinViolaciones(dueno); await capturar(dueno, "14-dueno-accesos-e-invitaciones");
+    const primero = await enlaceDe(dueno);
     const pendiente = dueno.getByTestId("invitacion").filter({ hasText: "Dueño" }).first();
+    await pendiente.getByRole("button", { name: /Reenviar/ }).click();
+    await expect(pendiente.getByText("el anterior dejará de funcionar")).toBeVisible();
+    await sinViolaciones(dueno);
+    await dueno.getByRole("button", { name: "Confirmar reenvío" }).click();
+    await expect(dueno.getByText("Invitación reenviada")).toBeVisible();
+    await expect(dueno.getByTestId("enlace-invitacion")).toHaveCount(1);     // el enlace anterior ya no se muestra
+    expect(await enlaceDe(dueno)).not.toBe(primero);
+    await expect(dueno.getByTestId("invitacion").filter({ hasText: "dueno.nuevo." }).filter({ hasText: "Revocada" })).toHaveCount(1);
+    await sinViolaciones(dueno);
     await pendiente.getByRole("button", { name: /Revocar/ }).click();
     await dueno.getByLabel("Motivo de la revocación").fill("Ya no se necesita");
     await dueno.getByRole("button", { name: "Confirmar revocación" }).click();
