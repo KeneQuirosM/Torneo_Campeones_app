@@ -25,6 +25,8 @@ export type EstadoOperacion = "confirmada" | "en_conflicto" | "rechazada" | "blo
 export interface ResultadoOperacion {
   clave: string; secuencia: number; estado: EstadoOperacion; codigo: string | null; motivo: string | null;
   repetida: boolean; version_servidor: number | null; partido: Record<string, unknown> | null;
+  /** El evento se aceptó sobre cambios que este dispositivo no conocía: el marcador o estado capturado después no se encadena (OFF-09 fila 2). */
+  cambio_ajeno?: boolean;
 }
 type Resultado = Record<string, unknown>;
 export type Traductor = (e: unknown) => { estado: number; cuerpo: Record<string, unknown> };
@@ -67,6 +69,7 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
   };
   const resultados: ResultadoOperacion[] = [];
   let base: number | null = null;   // versión confirmada por la operación anterior del lote
+  let ajeno = false;                // un evento anterior del lote se aceptó sobre un cambio de otra persona
   let bloqueo: string | null = null;
   for (const op of ops) {
     if (bloqueo) {
@@ -103,20 +106,24 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
       }
     };
     try {
-      const primero = base ?? op.version;
-      let res: Resultado;
+      // Tras un cambio ajeno, marcador y estado van con SU versión: la base responde conflicto y decide la persona; nunca se sobrescribe en silencio.
+      const primero: number = op.tipo === "partido" && ajeno ? op.version : base ?? op.version;
+      let res: Resultado, rebasado = false;
       try { res = await intento(primero); }
       catch (e) {
         const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
         // Fila 1 de §9.4: un evento con versión vieja se acepta (una sola vez, con la versión vigente) mientras el partido lo admita; si ya no, la base responde otro código.
-        if (op.tipo === "evento" && h?.estado === 409 && h.cuerpo["codigo"] === REINTENTO_UNICO && typeof h.cuerpo["version_vigente"] === "number") res = await intento(h.cuerpo["version_vigente"]);
+        if (op.tipo === "evento" && h?.estado === 409 && h.cuerpo["codigo"] === REINTENTO_UNICO && typeof h.cuerpo["version_vigente"] === "number") { rebasado = true; res = await intento(h.cuerpo["version_vigente"]); }
+        // La huella incluye la versión: un evento ya aplicado con otra versión (respuesta perdida) no se reconoce solo, pero la serie sí consta como aplicada.
+        else if (op.tipo === "evento" && ver === "duplicada" && h?.estado === 409 && h.cuerpo["codigo"] === "clave_idempotencia_reutilizada") { rebasado = true; res = { repetida: true }; }
         else throw e;
       }
       const p = (res["partido"] ?? null) as Record<string, unknown> | null;
       const v = p && typeof p["version"] === "number" ? (p["version"] as number) : null;
       if (v !== null) base = v;
+      ajeno = op.tipo === "evento" && (ajeno || rebasado || (v !== null && v > primero + 1));
       if (ver === "siguiente") await marca(op, "aplicada");
-      resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "confirmada", codigo: null, motivo: null, repetida: res["repetida"] === true, version_servidor: v, partido: p });
+      resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "confirmada", codigo: null, motivo: null, repetida: res["repetida"] === true, version_servidor: v, partido: p, ...(ajeno ? { cambio_ajeno: true } : {}) });
     } catch (e) {
       const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
       if (!h) throw e;

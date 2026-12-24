@@ -12,7 +12,7 @@ import type { Fixtures } from "../../scripts/sembrar.ts";
 import { cargarConfig } from "../src/config.ts";
 import { iniciarPasarela, type Pasarela } from "../src/server.ts";
 import { codigo, paso } from "../src/totp.ts";
-import { AlmacenMemoria, Cola, alertaSinEditor, posibleDuplicado, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, exportarResumen, resumenAlCapturar, resumenDeCaptura, venceEn, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
+import { AlmacenMemoria, Cola, alertaSinEditor, posibleDuplicado, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, exportarResumen, resumenAlCapturar, resumenDeCaptura, sePuedeReaplicar, venceEn, versionServidor, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
 
 const BD = process.env["DEV_DB"] ?? "torneo_test_gw";
 const fx = JSON.parse(readFileSync(join(RAIZ, ".dev", `fixtures.${BD}.json`), "utf8")) as Fixtures;
@@ -214,6 +214,53 @@ describe("conflictos y permisos al sincronizar", () => {
     expect(await cola.reaplicar(c.id)).toBe(true);
     expect((await d.sync(cola)).confirmadas).toBe(1);
     expect((await vigente(a, p)).goles_local).toBe(5);
+  });
+
+  it("OFF-09: un evento aceptado sobre un cambio ajeno no arrastra al marcador siguiente; no se sobrescribe en silencio, tampoco si se perdió la respuesta", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const [l] = eqIdx(a, p);
+    const v0 = (await rpc("operar_partido", ed, { torneo_id: a.id, partido_id: p.id, operacion: "iniciar", version_base: p.version, clave_idempotencia: randomUUID() })).json!["partido"].version as number;
+    const almacen = new AlmacenMemoria();
+    const d = dispositivo(ed, usuario("editor_off5e3").id, almacen); const cola = await d.abrir();
+    await cola.agregar(nuevo(a, p, "evento", "registrar", v0, { tipo: "gol", jugador_id: a.jugadores[l]![0], modo: "nuevo" }, { lado: "local" }), randomUUID());
+    await cola.agregar(nuevo(a, p, "partido", "marcador", v0, { goles_local: 1, goles_visitante: 0 }), randomUUID());
+    expect((await rpc("operar_partido", dueno, { torneo_id: a.id, partido_id: p.id, operacion: "marcador", version_base: v0, clave_idempotencia: randomUUID(), datos: { goles_local: 0, goles_visitante: 2 } })).estado).toBe(200);
+    const antes = almacen.datos;
+    const comprobar = async (c: Cola): Promise<void> => {
+      expect(c.ops.map((o) => [o.estado, o.codigo])).toEqual([["confirmada", null], ["en_conflicto", "version_desactualizada"]]);
+      expect(await vigente(a, p)).toMatchObject({ goles_local: 1, goles_visitante: 2 });   // gol sumado sobre lo oficial; el 0-2 ajeno no se pisó
+    };
+    await d.sync(cola); await comprobar(cola);
+    const d2 = dispositivo(ed, usuario("editor_off5e3").id, new AlmacenMemoria(antes)); const c2 = await d2.abrir();   // la respuesta se perdió: se reenvía todo
+    await d2.sync(c2); await comprobar(c2);
+    expect(c2.ops[1]!.meta["servidor"]).toMatchObject({ estado: "en_juego", goles_local: 1, goles_visitante: 2 });
+    expect(await c2.reaplicar(c2.ops[1]!.id)).toBe(true);
+    expect((await d2.sync(c2)).confirmadas).toBe(1);
+    expect(await vigente(a, p)).toMatchObject({ goles_local: 1, goles_visitante: 0 });      // solo tras decidirlo la persona
+  });
+
+  it("OFF-09: el cambio ajeno también se respeta entre lotes distintos, y un partido finalizado en el servidor no ofrece reaplicar", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const [l] = eqIdx(a, p);
+    const v0 = (await rpc("operar_partido", ed, { torneo_id: a.id, partido_id: p.id, operacion: "iniciar", version_base: p.version, clave_idempotencia: randomUUID() })).json!["partido"].version as number;
+    const d = dispositivo(ed, usuario("editor_off5e3").id); const cola = await d.abrir();
+    // Más operaciones que un lote: el marcador viaja en el segundo, detrás de otro evento.
+    for (let i = 0; i < MAX_LOTE + 1; i++) await cola.agregar(nuevo(a, p, "evento", "registrar", v0, { tipo: "amarilla", jugador_id: a.jugadores[l]![0], minuto: i + 1 }), randomUUID());
+    await cola.agregar(nuevo(a, p, "partido", "marcador", v0, { goles_local: 7, goles_visitante: 7 }), randomUUID());
+    const m = await rpc("operar_partido", dueno, { torneo_id: a.id, partido_id: p.id, operacion: "marcador", version_base: v0, clave_idempotencia: randomUUID(), datos: { goles_local: 0, goles_visitante: 2 } });
+    expect(m.estado, m.texto).toBe(200);
+    expect(await d.sync(cola)).toMatchObject({ confirmadas: MAX_LOTE + 1, conflictos: 1 });
+    expect(await vigente(a, p)).toMatchObject({ goles_local: 0, goles_visitante: 2 });
+    const c = cola.porEstado("en_conflicto")[0]!;
+    expect(sePuedeReaplicar(c)).toBe(true);
+    // Mientras decide, el dueño finaliza: reaplicar vuelve a chocar, muestra lo nuevo y ya no se ofrece.
+    const f = await rpc("operar_partido", dueno, { torneo_id: a.id, partido_id: p.id, operacion: "finalizar", version_base: (await vigente(a, p)).version, clave_idempotencia: randomUUID(), datos: { goles_local: 0, goles_visitante: 3, confirma: true } });
+    expect(f.estado, f.texto).toBe(200);
+    await cola.reaplicar(c.id);
+    expect((await d.sync(cola)).conflictos).toBe(1);
+    expect(versionServidor(cola.porEstado("en_conflicto")[0]!)).toMatchObject({ estado: "finalizado", goles_local: 0, goles_visitante: 3 });
+    expect(sePuedeReaplicar(cola.porEstado("en_conflicto")[0]!)).toBe(false);
+    expect(await vigente(a, p)).toMatchObject({ estado: "finalizado", goles_local: 0, goles_visitante: 3 });
   });
 
   it("revocación antes de sincronizar: el editor quitado queda rechazado, sin permisos antiguos, y no altera el partido", async () => {

@@ -32,7 +32,8 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | Reenviar invitaciones | Integrado en `main` (`359b5fa`), en desarrollo | RF-ADM-05: migración 023; crea un enlace nuevo con el mismo destinatario, rol y ámbito e invalida el anterior; auditado como `invitacion.reenviada` |
 | Levantar conflicto histórico | Integrado en `main` (`26a6522`), en desarrollo | RF-ACC-17 (Q-45 C): migración 024; otro dueño sin conflicto levanta, con motivo, la restricción RT-14 de un ex-delegado sobre un equipo y torneo; se anula si vuelve a ser delegado; auditado como `conflicto.levantado` |
 | Sesión refleja revocación | Integrado en `main` (`b4f3402`), en desarrollo | RF-ACC-07: con la sesión abierta, visible y en línea, consulta `mis_accesos` cada 24–36 s; avisa lo perdido y vuelve a consultar solo la pantalla afectada; nunca interrumpe la captura. RD-JUG-09: ayuda sobre límites de identificar por nombre. No acredita la revocación de sesiones de un proveedor real (D-2, antes del piloto) |
-| Capturas rechazadas | Rama `claude/capturas-rechazadas`, sin integrar | OFF-10/11/24: fecha límite por operación, resumen exportable con el marcador capturado (también rechazado o sin asignación; solo partido, abreviaturas y marcador), constancia de lo vencido. **Pendiente de decisión:** borrado local al desactivar la cuenta (OFF-11); hoy se conserva todo |
+| Capturas rechazadas | Integrado en `main` (`97c9872`), en desarrollo | OFF-10/11/24: fecha límite por operación, resumen exportable con el marcador capturado (también rechazado o sin asignación; solo partido, abreviaturas y marcador), constancia de lo vencido. **OFF-11:** el borrado local al desactivar la cuenta NO está autorizado (2026-12-24); se conserva todo hasta definir la política |
+| Conflictos lado a lado | Rama `claude/conflicto-lado-a-lado`, sin integrar | OFF-09: captura y versión oficial juntas antes de decidir; no se ofrece aplicar si el partido ya no lo admite. Un evento aceptado sobre un cambio ajeno ya no arrastra al marcador siguiente (antes lo sobrescribía) |
 | 5F completo | Pendiente | Ver §8 |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
@@ -58,7 +59,7 @@ pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; res
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (`claude/capturas-rechazadas`): pgTAP 1364/0 · Vitest 238/238 · Playwright 101/101. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (`claude/conflicto-lado-a-lado`): pgTAP 1364/0 · Vitest 240/240 · Playwright 102/102. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).

@@ -230,7 +230,7 @@ export interface RespuestaEvento { ok: true; repetida: boolean; partido: Partido
 export interface OperacionLote { clave_idempotencia: string; secuencia: number; tipo: "partido" | "evento"; operacion: string; version_base: number; datos: Record<string, unknown> }
 export interface ResultadoOperacionLote {
   clave: string; secuencia: number; estado: "confirmada" | "en_conflicto" | "rechazada" | "bloqueada"; codigo: string | null; motivo: string | null;
-  repetida: boolean; version_servidor: number | null; partido: PartidoResultado | null;
+  repetida: boolean; version_servidor: number | null; partido: PartidoResultado | null; cambio_ajeno?: boolean;
 }
 export interface IncidenciaSinConexion {
   id: number; creado_en: string; partido_id: string; tipo: "partido" | "evento"; operacion: string; secuencia: number;

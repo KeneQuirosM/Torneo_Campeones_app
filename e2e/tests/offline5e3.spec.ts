@@ -159,6 +159,13 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     await expect(ultima).toHaveAttribute("data-estado", "en_conflicto", { timeout: 20_000 });
     await expect(ultima).toContainText("Otra persona cambió el partido");
     await expect(page.getByTestId("indicador-conexion")).toContainText("1 en conflicto");
+    // OFF-09: las dos versiones lado a lado antes de decidir, y lo oficial al día en la tarjeta.
+    const filas = page.getByTestId("comparacion").getByRole("row");
+    await expect(filas.nth(1)).toHaveText(/Marcador\s*4 - 4\s*0 - 2/);
+    await expect(filas.nth(2)).toHaveText(/Estado\s*En juego\s*En juego/);
+    await expect(page.getByTestId("marcador-confirmado")).toContainText("0 - 2");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    if (process.env["E2E_VER"]) await page.screenshot({ path: `${process.env["E2E_VER"]}/conflicto.png`, fullPage: true });
     await expect(page.getByTestId("marcador-confirmado")).not.toContainText("4 - 4");
     expect(await violacionesAxe(page)).toEqual([]);
     await capturar(page, "conflicto", 390); await capturar(page, "conflicto", 1280);
@@ -210,6 +217,26 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     await expect(page.getByTestId("indicador-conexion")).not.toContainText("pendiente", { timeout: 20_000 });   // y se sincronizó al volver a iniciar sesión (OFF-23: revalida permisos)
     await irACaptura(page);
     await expect(page.getByTestId("marcador-confirmado")).toContainText("9 - 8");
+  });
+
+  test("OFF-09: si el partido ya fue finalizado en el servidor, la captura se compara y se conserva, pero no se ofrece aplicarla", async () => {
+    await ctx.route("**/rpc/sincronizar_lote", (r) => r.abort("failed"));
+    await page.getByLabel(/^Goles de Real Alajuela/).fill("10");
+    await page.getByRole("button", { name: "Guardar marcador" }).click();
+    await expect(pendientes(page)).toHaveText("1");
+    const oficial = async (): Promise<any> => ((await llamar("/rpc/obtener_resultados", dueno, { torneo_id: torneo })).jornadas as { partidos: any[] }[]).flatMap((j) => j.partidos).find((x) => x.id === partido);
+    await llamar("/rpc/operar_partido", dueno, { torneo_id: torneo, partido_id: partido, operacion: "finalizar", version_base: (await oficial()).version, clave_idempotencia: randomUUID(), datos: { goles_local: 9, goles_visitante: 8, confirma: true } });
+    await ctx.unroute("**/rpc/sincronizar_lote");
+    await sincronizarAhora(page);
+    const op = page.getByTestId("op-local").last();
+    await expect(op).toHaveAttribute("data-estado", "en_conflicto", { timeout: 20_000 });
+    await expect(op.getByRole("row").nth(1)).toHaveText(/Marcador\s*10 - 8\s*9 - 8/);
+    await expect(op.getByRole("row").nth(2)).toHaveText(/Estado\s*En juego\s*Finalizado/);
+    await expect(op).toContainText("El partido ya está cerrado en el servidor");
+    await expect(page.getByRole("button", { name: "Aplicar sobre la versión actual" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Copiar resumen/ })).toBeVisible();
+    expect(await violacionesAxe(page)).toEqual([]);
+    expect(await oficial()).toMatchObject({ estado: "finalizado", goles_local: 9, goles_visitante: 8 });
   });
 
   test("asignación retirada mientras se trabaja sin conexión: queda rechazada, sin «aplicar de nuevo», se descarta con confirmación", async ({ browser }) => {

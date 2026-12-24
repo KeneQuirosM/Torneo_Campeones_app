@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { posibleDuplicado, proyectar, exportarResumen, resumenDeCaptura, venceEn, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
+import { posibleDuplicado, proyectar, exportarResumen, resumenDeCaptura, sePuedeReaplicar, venceEn, versionServidor, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
 import { Aviso, Boton, Chip, InsigniaEquipo } from "@torneo/ui";
 import { sinConexion, type EstadoServicio } from "./servicio.ts";
 import { MOTIVOS } from "./motivos.ts";
@@ -46,6 +46,32 @@ const textoOp = (o: OperacionLocal, p: PartidoPreparado | undefined): string => 
   if (o.operacion === "marcador" || o.operacion === "finalizar") return `${ETQ_OP[o.operacion]} ${String(o.datos["goles_local"])} - ${String(o.datos["goles_visitante"])}`;
   return ETQ_OP[o.operacion] ?? o.operacion;
 };
+
+const ETQ_PARTIDO: Record<string, string> = { programado: "Programado", en_juego: "En juego", suspendido: "Suspendido", finalizado: "Finalizado", wo: "W.O." };
+const ESTADO_CAPTURADO: Record<string, string> = { iniciar: "en_juego", marcador: "en_juego", suspender: "suspendido", reanudar: "en_juego", finalizar: "finalizado" };
+/** OFF-09 · Su captura y lo oficial, lado a lado, antes de decidir. */
+function Comparacion({ o }: { o: OperacionLocal }): JSX.Element | null {
+  const v = versionServidor(o);
+  if (!v) return null;
+  const oficial = v.goles_local === null ? "Sin marcador" : `${v.goles_local} - ${v.goles_visitante}`, estado = ETQ_PARTIDO[v.estado] ?? v.estado;
+  const conMarcador = o.operacion === "marcador" || o.operacion === "finalizar";
+  return (
+    <>
+      {o.tipo === "partido" ? (
+        <table class="tc-tabla" data-testid="comparacion">
+          <caption>Compare antes de decidir</caption>
+          <thead><tr><td /><th scope="col">Su captura</th><th scope="col">Servidor</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Marcador</th><td>{conMarcador ? `${String(o.datos["goles_local"])} - ${String(o.datos["goles_visitante"])}` : "Sin cambio"}</td><td>{oficial}</td></tr>
+            <tr><th scope="row">Estado</th><td>{ETQ_PARTIDO[ESTADO_CAPTURADO[o.operacion] ?? ""]}</td><td>{estado}</td></tr>
+          </tbody>
+        </table>
+      ) : <p data-testid="comparacion">En el servidor: {estado}, {oficial}.</p>}
+      {v.estado === "finalizado" || v.estado === "wo" ? <p>El partido ya está cerrado en el servidor y esta captura no se puede aplicar. Si el resultado oficial no es correcto, pida la corrección a quien organiza.</p>
+        : sePuedeReaplicar(o) && conMarcador ? <p>Si la aplica, su marcador reemplaza el del servidor.</p> : null}
+    </>
+  );
+}
 
 export function Captura({ token, alPerder }: { token: string; alPerder: (e: unknown) => boolean }): JSX.Element {
   const s = useSinConexion();
@@ -199,10 +225,11 @@ function Cola(): JSX.Element | null {
                     <Chip tono={TONO_EST[o.estado]}><span aria-hidden="true">{ICO_EST[o.estado]}</span>&nbsp;{bloq ? "Bloqueada por operación anterior" : ETQ_EST[o.estado]}</Chip>{" "}
                     <span>{textoOp(o, p)}</span>
                     {o.codigo ? <p>{MOTIVOS[o.codigo] ?? "El servidor no pudo aplicar esta operación."}</p> : null}
+                    <Comparacion o={o} />
                     {o.estado === "en_conflicto" || o.estado === "rechazada" ? <p class="tc-ayuda">Se conserva en este dispositivo hasta el {dia(venceEn(o))}; después se elimina.</p> : null}
                     {o.estado === "en_conflicto" || o.estado === "rechazada" ? (
                       <p>
-                        {o.estado === "en_conflicto" && o.codigo === "version_desactualizada" ? <><Boton variante="contorno" onClick={() => void sinConexion.reaplicar(o.id)}>Aplicar sobre la versión actual</Boton>{" "}</> : null}
+                        {sePuedeReaplicar(o) ? <><Boton variante="contorno" onClick={() => void sinConexion.reaplicar(o.id)}>Aplicar sobre la versión actual</Boton>{" "}</> : null}
                         <Boton variante="contorno" onClick={() => { if (window.confirm("¿Descartar esta operación y las posteriores de este partido que aún no se enviaron? No se puede deshacer.")) void sinConexion.descartar(o.id); }}>Descartar…</Boton>
                       </p>
                     ) : null}

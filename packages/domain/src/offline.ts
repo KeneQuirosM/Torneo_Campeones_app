@@ -41,6 +41,10 @@ export class ErrorCola extends Error {
 export interface ResultadoLote {
   clave: string; secuencia: number; estado: "confirmada" | "en_conflicto" | "rechazada" | "bloqueada";
   codigo: string | null; motivo: string | null; repetida: boolean; version_servidor: number | null;
+  /** Estado oficial del partido según el servidor: se muestra junto a la captura si hay conflicto (OFF-09). */
+  partido?: BasePartido | null;
+  /** El evento se aceptó sobre un cambio de otra persona: lo capturado después no se reajusta a esa versión. */
+  cambio_ajeno?: boolean;
 }
 
 /** Cola persistente aislada por usuario (OFF-12): jamás lee ni muestra operaciones de otro usuario. */
@@ -107,7 +111,8 @@ export class Cola {
     if (i < 0) return [];
     if (ops.slice(0, i).some((o) => o.estado === "en_conflicto" || o.estado === "rechazada")) return [];
     const lote: OperacionLocal[] = [];
-    for (const o of ops.slice(i)) { if (o.estado !== "pendiente" && o.estado !== "enviando") break; lote.push(o); if (lote.length >= MAX_LOTE) break; }
+    // Una captura anterior a un cambio ajeno abre su propio lote: va con su versión y no se encadena con la anterior (OFF-09).
+    for (const o of ops.slice(i)) { if ((o.estado !== "pendiente" && o.estado !== "enviando") || (lote.length > 0 && o.meta["cambio_ajeno"])) break; lote.push(o); if (lote.length >= MAX_LOTE) break; }
     return lote;
   }
   partidosConPendientes(): string[] { return [...new Set(this.pendientes().map((o) => o.partido_id))]; }
@@ -133,11 +138,13 @@ export class Cola {
       if (!o) continue;
       if (r.estado === "bloqueada") { o.estado = "pendiente"; o.actualizada_en = ahora; continue; }
       o.estado = r.estado === "confirmada" ? "confirmada" : r.estado; o.codigo = r.codigo; o.motivo = r.motivo; o.version_servidor = r.version_servidor; o.actualizada_en = ahora;
+      if (r.estado === "en_conflicto" && r.partido) o.meta = { ...o.meta, servidor: { estado: r.partido.estado, goles_local: r.partido.goles_local, goles_visitante: r.partido.goles_visitante, version: r.partido.version } };
+      if (r.cambio_ajeno) for (const x of this.deUsuario(o.partido_id)) if (x.secuencia > o.secuencia && x.tipo === "partido" && (x.estado === "pendiente" || x.estado === "enviando")) x.meta = { ...x.meta, cambio_ajeno: true };
     }
     // Reajusta la versión base de las pendientes de cada partido con la última versión confirmada (el servidor encadena igualmente).
     for (const p of new Set(resultados.map((r) => this.ops.find((x) => x.id === r.clave)?.partido_id).filter((x): x is string => !!x))) {
       let v: number | null = null;
-      for (const o of this.deUsuario(p)) { if (o.estado === "confirmada" && o.version_servidor !== null) v = o.version_servidor; else if (o.estado === "pendiente" && v !== null) o.version_base = v; }
+      for (const o of this.deUsuario(p)) { if (o.estado === "confirmada" && o.version_servidor !== null) v = o.version_servidor; else if (o.estado === "pendiente" && v !== null && !o.meta["cambio_ajeno"]) o.version_base = v; }
     }
     await this.guardar();
   }
@@ -145,6 +152,7 @@ export class Cola {
   async reaplicar(id: string): Promise<boolean> {
     const o = this.ops.find((x) => x.id === id);
     if (!o || o.estado !== "en_conflicto" || o.version_servidor === null) return false;
+    for (const x of this.deUsuario(o.partido_id)) if (x.secuencia >= o.secuencia) { const { cambio_ajeno: _, ...meta } = x.meta; x.meta = meta; }   // la persona ya vio el cambio ajeno
     o.version_base = o.version_servidor; o.estado = "pendiente"; o.codigo = null; o.motivo = null; o.actualizada_en = this.reloj();
     await this.guardar();
     return true;
@@ -241,6 +249,14 @@ export const relojDesfasado = (horaServidor: string, ahora: number): boolean => 
 export function posibleDuplicado(ops: OperacionLocal[], datos: Record<string, unknown>, ahora: number): boolean {
   return ops.some((o) => o.tipo === "evento" && o.operacion === "registrar" && o.estado !== "rechazada" && o.datos["tipo"] === datos["tipo"] && o.datos["jugador_id"] === datos["jugador_id"]
     && ahora - o.capturada_en >= 0 && ahora - o.capturada_en <= 60_000);
+}
+const ESTADOS_ADMITIDOS: Record<string, readonly string[]> = { iniciar: ["programado"], marcador: ["en_juego"], suspender: ["en_juego"], reanudar: ["suspendido"], finalizar: ["programado", "en_juego"], registrar: ["en_juego"] };
+/** OFF-09: estado oficial con el que chocó la operación (si se conoce). */
+export const versionServidor = (o: OperacionLocal): BasePartido | null => (o.estado === "en_conflicto" ? ((o.meta["servidor"] as BasePartido | undefined) ?? null) : null);
+/** Solo se ofrece reaplicar si el estado oficial lo admite; el servidor vuelve a validarlo siempre. */
+export function sePuedeReaplicar(o: OperacionLocal): boolean {
+  const s = versionServidor(o);
+  return o.estado === "en_conflicto" && o.codigo === "version_desactualizada" && (!s || (ESTADOS_ADMITIDOS[o.operacion] ?? []).includes(s.estado));
 }
 /** OFF-10: momento en que una operación sin resolver deja de conservarse en el dispositivo. */
 export const venceEn = (o: OperacionLocal): number => o.capturada_en + RETENCION_DIAS * DIA_MS;

@@ -94,9 +94,9 @@ class Servicio {
     const ok = await guardarPreparacion(prep);
     this.poner({ preparacion: prep, ultimoError: ok ? null : "No se pudo guardar en este dispositivo: el almacenamiento local no está disponible." });
   }
-  /** Tras confirmar, el último estado oficial devuelto por el servidor pasa a ser la base mostrada (nunca al revés). */
+  /** Tras confirmar o chocar, el último estado oficial devuelto por el servidor pasa a ser la base mostrada (nunca al revés). */
   private async refrescarBase(partidoId: string, resultados: { estado: string; partido: { estado: string; goles_local: number | null; goles_visitante: number | null; version: number } | null }[]): Promise<void> {
-    const ult = [...resultados].reverse().find((x) => x.estado === "confirmada" && x.partido);
+    const ult = [...resultados].reverse().find((x) => (x.estado === "confirmada" || x.estado === "en_conflicto") && x.partido);
     const prep = this.estado.preparacion;
     if (!ult?.partido || !prep) return;
     const partidos = prep.partidos.map((p) => (p.partido_id === partidoId ? { ...p, base: { estado: ult.partido!.estado, goles_local: ult.partido!.goles_local, goles_visitante: ult.partido!.goles_visitante, version: ult.partido!.version } } : p));
@@ -119,9 +119,12 @@ class Servicio {
         enviar: async (par, lote) => {
           try {
             const r = await api.sincronizarLote(tk, par.torneo_id, par.partido_id, lote[0]!.serie, lote.slice(0, MAX_LOTE).map((o) => ({ clave_idempotencia: o.id, secuencia: o.secuencia, tipo: o.tipo, operacion: o.operacion, version_base: o.version_base, datos: o.datos })));
+            // Solo el conflicto de versión trae el estado oficial; en los demás se consulta, para que la persona compare antes de decidir (OFF-09).
+            const choque = r.resultados.find((x) => x.estado === "en_conflicto" && !x.partido);
+            if (choque) choque.partido = (await api.misPartidos(tk).catch(() => null))?.items.find((i) => i.partido.id === par.partido_id)?.partido ?? null;
             await this.refrescarBase(par.partido_id, r.resultados);
             if (relojDesfasado(r.hora_servidor, Date.now())) this.poner({ desfaseReloj: true });
-            return r.resultados.map((x) => ({ clave: x.clave, secuencia: x.secuencia, estado: x.estado, codigo: x.codigo, motivo: x.motivo, repetida: x.repetida, version_servidor: x.version_servidor }));
+            return r.resultados.map((x) => ({ clave: x.clave, secuencia: x.secuencia, estado: x.estado, codigo: x.codigo, motivo: x.motivo, repetida: x.repetida, version_servidor: x.version_servidor, partido: x.partido, cambio_ajeno: x.cambio_ajeno === true }));
           } catch (e) {
             if (e instanceof ErrorApi && e.codigo === "sin_conexion") throw new SinConexion();
             if (esSesionPerdida(e)) throw new SesionInvalida();
