@@ -95,4 +95,89 @@ test.describe.serial("RF-ACC-07: la sesión abierta refleja la revocación", () 
       await expect(dos.page.getByTestId("estado-preparacion")).toBeVisible();
     } finally { await uno.ctx.close(); await dos.ctx.close(); }
   });
+
+  test("al volver de segundo plano revisa enseguida; mientras está oculta no consulta", async ({ browser }) => {
+    const e2 = fx.usuarios["editor2_e2e_vig"]!;
+    await darRolTorneo(BD, A, e2.correo, "editor");
+    const { ctx, page } = await abrir(browser);
+    const visible = (v: boolean): Promise<void> => page.evaluate((x) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (x ? "visible" : "hidden") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, v);
+    try {
+      await entrar(page, "editor2_e2e_vig");
+      let consultas = 0;
+      page.on("request", (r) => { if (r.url().endsWith("/rpc/mis_accesos")) consultas++; });
+      await visible(false);
+      await revocar(e2.id, "editor", a);
+      for (let i = 0; i < 3; i++) await sesentaSegundos(page);
+      expect(consultas).toBe(0);
+      await visible(true);                                                          // sin adelantar el reloj
+      await expect(page.getByText("Sus accesos cambiaron")).toBeVisible();
+    } finally { await ctx.close(); }
+  });
+
+  test("una revocación no elimina ni altera las operaciones pendientes de sincronizar", async ({ browser }) => {
+    const e2 = fx.usuarios["editor2_e2e_vig"]!;
+    await darRolTorneo(BD, B, e2.correo, "editor");
+    const equipos: string[] = [];
+    for (const [n, ab] of [["Real Alajuela", "RAL"], ["Cartago FC", "CAR"]]) equipos.push((await llamar("/rpc/inscribir_equipo", dueno, { torneo_id: b, nombre: n, abreviatura: ab, color_principal: "#0A2358", color_secundario: "#FFFFFF" })).equipo.id);
+    await llamar("/rpc/confirmar_calendario", dueno, { torneo_id: b, modo: "manual", orden: equipos });
+    const partido = async (): Promise<{ id: string; estado: string }> => (await llamar("/rpc/obtener_resultados", dueno, { torneo_id: b })).jornadas[0].partidos[0];
+    await llamar("/rpc/asignar_editor", dueno, { torneo_id: b, partido_id: (await partido()).id, editor_id: e2.id });
+    const { ctx, page } = await abrir(browser);
+    /** Lo que hay guardado en el dispositivo, sin los campos que el propio envío actualiza. */
+    const cola = (): Promise<{ estado: string; op: string }[]> => page.evaluate(() => new Promise((ok, mal) => {
+      const rq = indexedDB.open("torneo-sin-conexion");
+      rq.onerror = () => mal(rq.error);
+      rq.onsuccess = () => {
+        const g = rq.result.transaction("kv").objectStore("kv").get("cola");
+        g.onsuccess = () => { rq.result.close(); ok((g.result as Record<string, unknown>[]).map((o) => ({ estado: String(o["estado"]),
+          op: JSON.stringify([o["id"], o["serie"], o["secuencia"], o["tipo"], o["operacion"], o["version_base"], o["datos"], o["capturada_en"]]) }))); };
+      };
+    }));
+    const contenido = async (): Promise<string[]> => (await cola()).map((x) => x.op);
+    try {
+      await entrar(page, "editor2_e2e_vig");
+      await page.goto("/#/captura");
+      await page.getByRole("button", { name: "Preparar este dispositivo" }).click();
+      await expect(page.getByTestId("captura-partido")).toHaveCount(1);
+      await ctx.route("**/rpc/sincronizar_lote", (r) => r.abort("failed"));       // la vigilancia sí llega al servidor; el envío todavía no
+      await page.getByRole("button", { name: "Iniciar partido" }).click();
+      await page.getByLabel(/^Goles de Real Alajuela/).fill("2");
+      await page.getByRole("button", { name: "Guardar marcador" }).click();
+      await expect(page.getByTestId("pendientes")).toHaveText("2");
+      const original = await contenido(); expect(original).toHaveLength(2);
+
+      // 1) Pierde el rol mientras captura: aviso, misma pantalla y cola intacta; puede seguir guardando en el dispositivo.
+      await revocar(e2.id, "editor", b);
+      await sesentaSegundos(page);
+      await expect(page.getByText("Sus accesos cambiaron")).toBeVisible();
+      await expect(page.getByTestId("captura-partido")).toHaveCount(1); await expect(page.getByTestId("pendientes")).toHaveText("2");
+      expect(await contenido()).toEqual(original);
+      await page.getByLabel(/^Goles de Real Alajuela/).fill("3");
+      await page.getByRole("button", { name: "Guardar marcador" }).click();
+      await expect(page.getByTestId("pendientes")).toHaveText("3");
+      const tres = await contenido(); expect(tres.slice(0, 2)).toEqual(original);
+
+      // 2) Se cierra la sesión en el servidor estando en otra pantalla: sale al acceso, pero lo guardado sigue igual.
+      await page.goto("/#/perfil");
+      await expect(page.getByTestId("correo")).toBeVisible();
+      await sqlPrueba(BD, "UPDATE app.usuario SET estado = 'desactivado' WHERE id = $1", [e2.id]);
+      await sesentaSegundos(page);
+      await expect(page.getByRole("alert").filter({ hasText: "Su sesión ya no está vigente" })).toBeVisible();
+      expect(await contenido()).toEqual(tres);
+      await sqlPrueba(BD, "UPDATE app.usuario SET estado = 'activo' WHERE id = $1", [e2.id]);
+
+      // 3) Vuelve a entrar y llega al servidor: rechaza por permisos, no aplica nada y el dispositivo conserva todo hasta que la persona decida.
+      await ctx.unroute("**/rpc/sincronizar_lote");
+      await entrar(page, "editor2_e2e_vig");
+      await page.goto("/#/captura");
+      await expect(page.getByTestId("op-local").first()).toHaveAttribute("data-estado", "rechazada", { timeout: 20_000 });
+      await expect(page.getByTestId("op-local")).toHaveCount(3);
+      expect(await contenido()).toEqual(tres);
+      expect((await cola()).every((x) => x.estado !== "confirmada")).toBe(true);
+      expect((await partido()).estado).toBe("programado");
+    } finally { await ctx.close(); }
+  });
 });

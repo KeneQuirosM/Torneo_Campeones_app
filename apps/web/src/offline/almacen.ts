@@ -62,4 +62,9 @@ export class AlmacenIndexedDb implements Almacen {
 }
 export const leerPreparacion = (usuario: string): Promise<Preparacion | undefined> => leerKv<Preparacion>(`prep:${usuario}`);
 export const guardarPreparacion = (p: Preparacion): Promise<boolean> => escribirKv(`prep:${p.usuario}`, p);
+/** OFF-10: constancia mínima de lo eliminado por vencimiento (solo cantidad y fecha), hasta que la persona la dé por leída. */
+export interface Constancia { cantidad: number; fecha: number }
+export const leerConstancia = (usuario: string): Promise<Constancia | undefined> => leerKv<Constancia>(`vencidas:${usuario}`);
+export const guardarConstancia = (usuario: string, c: Constancia): Promise<boolean> => escribirKv(`vencidas:${usuario}`, c);
+export const borrarConstancia = (usuario: string): Promise<void> => borrarKv(`vencidas:${usuario}`);
 export const borrarPreparacion = (usuario: string): Promise<void> => borrarKv(`prep:${usuario}`);

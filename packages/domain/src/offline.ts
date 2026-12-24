@@ -160,7 +160,8 @@ export class Cola {
     await this.guardar();
     return fuera.length;
   }
-  /** OFF-10: elimina en conflicto/rechazadas con más de 30 días y confirmadas pasada la gracia; devuelve constancia mínima. */
+  /** OFF-10: elimina en conflicto/rechazadas con más de 30 días y confirmadas pasada la gracia; devuelve constancia mínima.
+   *  `eliminadas` incluye las confirmadas (limpieza normal); lo que hay que informar a la persona es `constancia`. */
   async depurar(): Promise<{ eliminadas: number; constancia: { id: string; partido_id: string; operacion: string; estado: EstadoOp }[] }> {
     const ahora = this.reloj();
     const fuera = this.todas.filter((o) => o.usuario === this.usuario && (
@@ -241,7 +242,21 @@ export function posibleDuplicado(ops: OperacionLocal[], datos: Record<string, un
   return ops.some((o) => o.tipo === "evento" && o.operacion === "registrar" && o.estado !== "rechazada" && o.datos["tipo"] === datos["tipo"] && o.datos["jugador_id"] === datos["jugador_id"]
     && ahora - o.capturada_en >= 0 && ahora - o.capturada_en <= 60_000);
 }
+/** OFF-10: momento en que una operación sin resolver deja de conservarse en el dispositivo. */
+export const venceEn = (o: OperacionLocal): number => o.capturada_en + RETENCION_DIAS * DIA_MS;
+
+/** Lo mínimo para exportar un partido (OFF-24), tal como se veía al capturar cada operación. Se guarda en `meta`: solo local, nunca se envía. */
+export interface ResumenCaptura { local: string; visitante: string; goles_local: number; goles_visitante: number }
+export function resumenAlCapturar(partido: { local: string; visitante: string; base: BasePartido }, previas: readonly OperacionLocal[], nueva: NuevaOp): ResumenCaptura {
+  const p = proyectar(partido.base, [...previas, { ...nueva, datos: nueva.datos ?? {}, meta: nueva.meta ?? {}, estado: "pendiente" } as OperacionLocal]);
+  return { local: partido.local, visitante: partido.visitante, goles_local: p.goles_local, goles_visitante: p.goles_visitante };
+}
+/** Marcador de la última captura sin confirmar del partido, también si fue rechazada o si el partido ya no está preparado en el dispositivo. */
+export function resumenDeCaptura(ops: readonly OperacionLocal[]): ResumenCaptura | null {
+  const o = [...ops].reverse().find((x) => x.estado !== "confirmada" && x.meta["resumen"]);
+  return o ? (o.meta["resumen"] as ResumenCaptura) : null;
+}
 /** OFF-24: único contenido exportable mientras Q-43 siga pendiente (sin eventos, minutos ni dorsales). */
-export function exportarResumen(partido: { partido_id: string; local: string; visitante: string }, p: Proyeccion): string {
+export function exportarResumen(partido: { partido_id: string; local: string; visitante: string }, p: { goles_local: number; goles_visitante: number }): string {
   return `partido ${partido.partido_id}\n${partido.local} ${p.goles_local} - ${p.goles_visitante} ${partido.visitante}\n(marcador local, no oficial)`;
 }

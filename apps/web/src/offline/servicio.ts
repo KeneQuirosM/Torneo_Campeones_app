@@ -1,17 +1,17 @@
 // Servicio de sin conexión (5E-3): conectividad, cola persistente, sincronización y preparación del dispositivo. Un único objeto por pestaña.
 // Una operación local pendiente NUNCA es un resultado oficial; al sincronizar, PostgreSQL vuelve a validar sesión, permisos, versión e idempotencia.
-import { Cola, MAX_LOTE, SesionInvalida, SinConexion, esperaReintento, relojDesfasado, sincronizar, type InformeSync, type NuevaOp, type OperacionLocal } from "@torneo/domain";
+import { Cola, resumenAlCapturar, MAX_LOTE, SesionInvalida, SinConexion, esperaReintento, relojDesfasado, sincronizar, type InformeSync, type NuevaOp, type OperacionLocal } from "@torneo/domain";
 import { ErrorApi } from "@torneo/client";
 import { api } from "../api.ts";
 import { esSesionPerdida } from "../comun.ts";
-import { AlmacenIndexedDb, borrarPreparacion, guardarPreparacion, leerPreparacion, type PartidoPreparado, type Preparacion } from "./almacen.ts";
+import { AlmacenIndexedDb, borrarConstancia, borrarPreparacion, guardarConstancia, guardarPreparacion, leerConstancia, leerPreparacion, type Constancia, type PartidoPreparado, type Preparacion } from "./almacen.ts";
 
 export interface EstadoServicio {
   listo: boolean; usuario: string | null; enLinea: boolean; sincronizando: boolean; sesion: boolean; pendientes: number; enConflicto: number; rechazadas: number; confirmadas: number;
-  ultimo: InformeSync | null; ultimoError: string | null; desfaseReloj: boolean; persistente: boolean; almacenamientoPersistente: boolean | null; preparacion: Preparacion | null; version: number;
+  ultimo: InformeSync | null; ultimoError: string | null; desfaseReloj: boolean; persistente: boolean; almacenamientoPersistente: boolean | null; preparacion: Preparacion | null; vencidas: Constancia | null; version: number;
 }
 const inicial: EstadoServicio = { listo: false, usuario: null, enLinea: true, sincronizando: false, sesion: true, pendientes: 0, enConflicto: 0, rechazadas: 0, confirmadas: 0,
-  ultimo: null, ultimoError: null, desfaseReloj: false, persistente: true, almacenamientoPersistente: null, preparacion: null, version: 0 };
+  ultimo: null, ultimoError: null, desfaseReloj: false, persistente: true, almacenamientoPersistente: null, preparacion: null, vencidas: null, version: 0 };
 
 const subOf = (token: string): string | null => {
   try { const p = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown }; return typeof p.sub === "string" ? p.sub : null; } catch { return null; }
@@ -48,7 +48,9 @@ class Servicio {
       this.cola = await Cola.abrir(this.almacen, usuario);
       await this.cola.recuperarEnviando();
       const dep = await this.cola.depurar();     // OFF-10: retención máxima 30 días, con constancia mínima
-      this.poner({ usuario, listo: true, preparacion: (await leerPreparacion(usuario)) ?? null, ultimoError: dep.eliminadas ? `Se eliminaron ${dep.eliminadas} operaciones locales vencidas.` : null });
+      let vencidas = (await leerConstancia(usuario)) ?? null;
+      if (dep.constancia.length > 0) { vencidas = { cantidad: (vencidas?.cantidad ?? 0) + dep.constancia.length, fecha: Date.now() }; await guardarConstancia(usuario, vencidas); }
+      this.poner({ usuario, listo: true, preparacion: (await leerPreparacion(usuario)) ?? null, vencidas, ultimoError: null });
       void this.pedirPersistencia();
     }
     this.poner({ sesion: true, enLinea: navigator.onLine });   // un inicio de sesión exitoso acaba de hablar con el servidor
@@ -62,7 +64,9 @@ class Servicio {
   }
   async capturar(n: NuevaOp): Promise<OperacionLocal> {
     if (!this.cola) throw new Error("sin_cola");
-    const o = await this.cola.agregar(n, nuevoId());
+    const p = this.estado.preparacion?.partidos.find((x) => x.partido_id === n.partido_id);
+    const resumen = p ? resumenAlCapturar({ local: p.local.abreviatura, visitante: p.visitante.abreviatura, base: p.base }, this.cola.deUsuario(n.partido_id), n) : null;
+    const o = await this.cola.agregar({ ...n, meta: { ...n.meta, ...(resumen ? { resumen } : {}) } }, nuevoId());
     this.poner({});
     if (this.estado.enLinea) void this.sincronizar();     // con conexión, se envía enseguida (se conserva la confirmación local primero)
     return o;
@@ -70,7 +74,8 @@ class Servicio {
   async deshacer(id: string): Promise<boolean> { const ok = (await this.cola?.deshacer(id)) ?? false; this.poner({}); return ok; }
   async reaplicar(id: string): Promise<void> { await this.cola?.reaplicar(id); this.poner({}); void this.sincronizar(); }
   async descartar(id: string): Promise<number> { const n = (await this.cola?.descartar(id)) ?? 0; this.poner({}); return n; }
-  async eliminarTodoLocal(): Promise<void> { await this.cola?.eliminarTodo(); if (this.estado.usuario) await borrarPreparacion(this.estado.usuario); this.poner({ preparacion: null }); }
+  async eliminarTodoLocal(): Promise<void> { await this.cola?.eliminarTodo(); if (this.estado.usuario) { await borrarPreparacion(this.estado.usuario); await borrarConstancia(this.estado.usuario); } this.poner({ preparacion: null, vencidas: null }); }
+  async constanciaLeida(): Promise<void> { if (this.estado.usuario) await borrarConstancia(this.estado.usuario); this.poner({ vencidas: null }); }
   /** OFF-02: prepara el dispositivo con los partidos asignados (solo datos mínimos; sin nombres de jugadores). */
   async preparar(): Promise<void> {
     if (!this.token || !this.estado.usuario) throw new ErrorApi("token_invalido", 401);

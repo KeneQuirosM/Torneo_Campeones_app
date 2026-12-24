@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { posibleDuplicado, proyectar, exportarResumen, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
+import { posibleDuplicado, proyectar, exportarResumen, resumenDeCaptura, venceEn, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
 import { Aviso, Boton, Chip, InsigniaEquipo } from "@torneo/ui";
 import { sinConexion, type EstadoServicio } from "./servicio.ts";
 import { MOTIVOS } from "./motivos.ts";
@@ -13,6 +13,7 @@ export function useSinConexion(): EstadoServicio {
   return sinConexion.estado;
 }
 
+const dia = (t: number): string => new Date(t).toLocaleDateString("es-CR", { dateStyle: "long" });
 const hora = (t: number): string => new Date(t).toLocaleTimeString("es-CR", { hour: "2-digit", minute: "2-digit" });
 
 /** Indicador global (desktop y móvil): conexión, pendientes, sincronización y «Sincronizar ahora». Texto + icono; no depende del color. */
@@ -162,7 +163,12 @@ function TarjetaCaptura({ p }: { p: PartidoPreparado }): JSX.Element {
 /** Panel de la cola: estado de cada operación, conflictos y retención (OFF-04, OFF-09, OFF-10). */
 function Cola(): JSX.Element | null {
   const s = useSinConexion();
-  const [exportado, setExportado] = useState<string | null>(null);
+  const [exportado, setExportado] = useState<{ partido: string; texto: string; copiado: boolean } | null>(null);
+  const exportar = async (partido: string, texto: string): Promise<void> => {
+    let copiado = false;
+    try { await navigator.clipboard.writeText(texto); copiado = true; } catch { /* sin permiso o sin soporte: queda visible para copiarlo a mano */ }
+    setExportado({ partido, texto, copiado });
+  };
   const cola = sinConexion.cola;
   if (!cola) return null;
   const ops = cola.ops;
@@ -173,37 +179,47 @@ function Cola(): JSX.Element | null {
     <section aria-label="Operaciones locales" data-testid="panel-cola">
       <h2 class="tc-subtitulo">Operaciones en este dispositivo</h2>
       <p>{s.pendientes} pendientes · {s.confirmadas} confirmadas · {s.enConflicto} en conflicto · {s.rechazadas} rechazadas. Las operaciones sin resolver se conservan {RETENCION_DIAS} días.</p>
+      {s.vencidas ? <Aviso tono="aviso" titulo="Operaciones eliminadas por vencimiento">{s.vencidas.cantidad === 1 ? "Se eliminó 1 operación sin resolver" : `Se eliminaron ${s.vencidas.cantidad} operaciones sin resolver`} de este dispositivo el {dia(s.vencidas.fecha)}, tras {RETENCION_DIAS} días. <Boton variante="contorno" onClick={() => void sinConexion.constanciaLeida()}>Entendido</Boton></Aviso> : null}
       {avisos.length > 0 ? <Aviso tono="aviso" titulo="Operaciones por vencer">{avisos.length} operación(es) sin resolver vencen en {avisos.some((a) => a.nivel === 1) ? "1 día o menos" : "7 días o menos"}; si vencen se eliminan de este dispositivo.</Aviso> : null}
       {s.ultimo && s.ultimo.enviadas > 0 ? <p data-testid="resumen-sync">Última sincronización: {s.ultimo.confirmadas} confirmadas, {s.ultimo.conflictos} en conflicto, {s.ultimo.rechazadas} rechazadas.</p> : null}
       {ops.length === 0 ? <p>No hay operaciones locales.</p> : null}
       {partidos.map((pid) => {
-        const p = porPartido.get(pid);
+        const p = porPartido.get(pid), suyas = ops.filter((o) => o.partido_id === pid);
+        // El resumen sale de lo capturado: sigue disponible si se retiró la asignación y el partido ya no está preparado (OFF-11).
+        const resumen = resumenDeCaptura(suyas) ?? (p ? { local: p.local.abreviatura, visitante: p.visitante.abreviatura, ...proyectar(p.base, suyas) } : null);
+        const sinResolver = suyas.some((o) => o.estado === "en_conflicto" || o.estado === "rechazada");
         return (
           <div key={pid}>
-            <h3>{p ? `${p.local.abreviatura} - ${p.visitante.abreviatura}` : "Partido"}</h3>
+            <h3>{resumen ? `${resumen.local} - ${resumen.visitante}` : "Partido"}</h3>
             <ol class="tc-cola">
-              {ops.filter((o) => o.partido_id === pid).map((o) => {
+              {suyas.map((o) => {
                 const bloq = cola.bloqueada(o);
                 return (
                   <li key={o.id} data-testid="op-local" data-estado={o.estado}>
                     <Chip tono={TONO_EST[o.estado]}><span aria-hidden="true">{ICO_EST[o.estado]}</span>&nbsp;{bloq ? "Bloqueada por operación anterior" : ETQ_EST[o.estado]}</Chip>{" "}
                     <span>{textoOp(o, p)}</span>
                     {o.codigo ? <p>{MOTIVOS[o.codigo] ?? "El servidor no pudo aplicar esta operación."}</p> : null}
+                    {o.estado === "en_conflicto" || o.estado === "rechazada" ? <p class="tc-ayuda">Se conserva en este dispositivo hasta el {dia(venceEn(o))}; después se elimina.</p> : null}
                     {o.estado === "en_conflicto" || o.estado === "rechazada" ? (
                       <p>
                         {o.estado === "en_conflicto" && o.codigo === "version_desactualizada" ? <><Boton variante="contorno" onClick={() => void sinConexion.reaplicar(o.id)}>Aplicar sobre la versión actual</Boton>{" "}</> : null}
-                        <Boton variante="contorno" onClick={() => { if (window.confirm("¿Descartar esta operación y las posteriores de este partido que aún no se enviaron? No se puede deshacer.")) void sinConexion.descartar(o.id); }}>Descartar…</Boton>{" "}
-                        {p ? <Boton variante="contorno" onClick={() => setExportado(exportarResumen({ partido_id: pid, local: p.local.abreviatura, visitante: p.visitante.abreviatura }, proyectar(p.base, cola.deUsuario(pid))))}>Copiar resumen</Boton> : null}
+                        <Boton variante="contorno" onClick={() => { if (window.confirm("¿Descartar esta operación y las posteriores de este partido que aún no se enviaron? No se puede deshacer.")) void sinConexion.descartar(o.id); }}>Descartar…</Boton>
                       </p>
                     ) : null}
                   </li>
                 );
               })}
             </ol>
+            {sinResolver && resumen ? <p><Boton variante="contorno" onClick={() => void exportar(pid, exportarResumen({ partido_id: pid, local: resumen.local, visitante: resumen.visitante }, resumen))}>Copiar resumen<span class="tc-solo-lectores"> de {resumen.local} - {resumen.visitante}</span></Boton></p> : null}
+            {exportado?.partido === pid ? (
+              <Aviso tono="info" titulo={exportado.copiado ? "Resumen copiado (no oficial)" : "Resumen local (no oficial)"}>
+                {exportado.copiado ? null : "No se pudo copiar automáticamente: selecciónelo y cópielo. "}Contiene solo el partido, los equipos y el marcador; no se puede volver a importar.
+                <pre data-testid="resumen-exportado" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{exportado.texto}</pre>
+              </Aviso>
+            ) : null}
           </div>
         );
       })}
-      {exportado ? <Aviso tono="info" titulo="Resumen local (no oficial)"><pre data-testid="resumen-exportado">{exportado}</pre></Aviso> : null}
     </section>
   );
 }

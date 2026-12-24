@@ -12,7 +12,7 @@ import type { Fixtures } from "../../scripts/sembrar.ts";
 import { cargarConfig } from "../src/config.ts";
 import { iniciarPasarela, type Pasarela } from "../src/server.ts";
 import { codigo, paso } from "../src/totp.ts";
-import { AlmacenMemoria, Cola, alertaSinEditor, posibleDuplicado, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
+import { AlmacenMemoria, Cola, alertaSinEditor, posibleDuplicado, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, exportarResumen, resumenAlCapturar, resumenDeCaptura, venceEn, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
 
 const BD = process.env["DEV_DB"] ?? "torneo_test_gw";
 const fx = JSON.parse(readFileSync(join(RAIZ, ".dev", `fixtures.${BD}.json`), "utf8")) as Fixtures;
@@ -568,5 +568,28 @@ describe("cola local: límites de almacenamiento y retención", () => {
     expect(r.constancia[0]).toEqual({ id: expect.any(String), partido_id: base.partido_id, operacion: "marcador", estado: "en_conflicto" });   // sin datos del partido ni de personas
     expect(RETENCION_DIAS).toBe(30);
     expect((await Cola.abrir(mem, "u2", () => ahora)).ops).toHaveLength(1);   // la cola del otro usuario sigue intacta
+  });
+  it("OFF-24: el resumen conserva el marcador capturado aunque se rechace y solo contiene partido, equipos y marcador; lo confirmado no se informa como vencido", async () => {
+    const mem = new AlmacenMemoria(); let ahora = 1_800_000_000_000;
+    const c = await Cola.abrir(mem, "u1", () => ahora);
+    const partido = { local: "RAL", visitante: "CAR", base: { estado: "en_juego", goles_local: 1, goles_visitante: 0, version: 3 } };
+    const capturar = async (n: { tipo?: "partido" | "evento"; operacion: string; datos: Record<string, unknown>; meta?: Record<string, unknown> }) => {
+      const op = { ...base, ...n }; const resumen = resumenAlCapturar(partido, c.deUsuario(base.partido_id), op);
+      return c.agregar({ ...op, meta: { ...n.meta, resumen } }, randomUUID());
+    };
+    const m = await capturar({ operacion: "marcador", datos: { goles_local: 3, goles_visitante: 1 } });
+    await capturar({ tipo: "evento", operacion: "registrar", datos: { tipo: "gol", jugador_id: "jugador-secreto", modo: "nuevo", minuto: 77 }, meta: { lado: "visitante" } });
+    expect(resumenDeCaptura(c.ops)).toEqual({ local: "RAL", visitante: "CAR", goles_local: 3, goles_visitante: 2 });
+    for (const o of c.ops) o.estado = "rechazada";
+    expect(proyectar(partido.base, c.ops)).toMatchObject({ goles_local: 1, goles_visitante: 0 });            // la pantalla vuelve a lo oficial…
+    const r = resumenDeCaptura(c.ops)!; expect(r).toMatchObject({ goles_local: 3, goles_visitante: 2 });      // …pero lo capturado se puede exportar
+    const texto = exportarResumen({ partido_id: base.partido_id, ...r }, r);
+    expect(texto).toBe(`partido ${base.partido_id}\nRAL 3 - 2 CAR\n(marcador local, no oficial)`);
+    expect(texto).not.toMatch(/jugador|77|gol/);
+    expect(venceEn(m)).toBe(m.capturada_en + 30 * 24 * 3600_000);
+    c.ops[0]!.estado = "confirmada"; await c.aplicar([]);
+    ahora += 2 * 24 * 3600_000;
+    expect(await c.depurar()).toEqual({ eliminadas: 1, constancia: [] });
+    expect(resumenDeCaptura([])).toBeNull();
   });
 });
