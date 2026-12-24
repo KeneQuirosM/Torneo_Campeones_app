@@ -26,7 +26,10 @@ function psqlComoPostgres(sql: string): string {
 }
 
 export function prepararRoles(env: EnvDev): void {
+  // Los roles son del servidor, no de cada base: se serializa para que varias suites puedan prepararse a la vez.
   psqlComoPostgres(`
+BEGIN;
+DO $$ BEGIN PERFORM pg_advisory_xact_lock(520241); END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_owner')     THEN CREATE ROLE app_owner NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')          THEN CREATE ROLE anon NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF;
@@ -38,6 +41,7 @@ ALTER ROLE app_gateway PASSWORD ${comillas(env.gateway_password)};
 ALTER ROLE torneo_dev_admin PASSWORD ${comillas(env.admin_password)};
 -- La pasarela solo puede ASUMIR anon/authenticated (SET ROLE); no hereda sus privilegios.
 GRANT anon, authenticated TO app_gateway WITH INHERIT FALSE, SET TRUE;
+COMMIT;
 `);
 }
 
@@ -45,8 +49,16 @@ export function adminClient(env: EnvDev, base = "postgres"): pg.Client {
   return new pg.Client({ host: env.host, port: env.port, user: "torneo_dev_admin", password: env.admin_password, database: base });
 }
 
+/** Únicas bases que las pruebas pueden borrar y recrear (lista cerrada, autorizada por el propietario; sin patrones). */
+export const BASES_DE_PRUEBA: readonly string[] = ["torneo_test_bd", "torneo_test_soloapp", "torneo_test_gw", "torneo_test_e2e", "torneo_test_prep", "torneo_test_prep_ajena"];
+
 export async function recrearBase(env: EnvDev, base: string): Promise<void> {
   exigirNombreBdDesarrollo(base);
+  // La base de trabajo no es de pruebas: solo se recrea si quien la usa lo pide en ese momento.
+  if (!BASES_DE_PRUEBA.includes(base) && !(base === "torneo_dev" && process.env["TORNEO_RECREAR_DEV"] === "1")) {
+    throw new Error(`La base ${base} no está en la lista de bases recreables: no se borra.${base === "torneo_dev" ? " Para recrear su base de trabajo use TORNEO_RECREAR_DEV=1." : ""}`);
+  }
+  if (!["127.0.0.1", "localhost", "::1"].includes(env.host)) throw new Error(`El servidor ${env.host} no es local: no se borra ninguna base.`);
   const c = adminClient(env);
   await c.connect();
   // Solo se destruye una base desechable: inexistente o con la marca de desarrollo. Cualquier otra se conserva.

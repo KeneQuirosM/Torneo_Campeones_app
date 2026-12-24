@@ -36,6 +36,8 @@ test.describe.serial("Inicio por rol, QR y privacidad", () => {
     }
     await llamar("/rpc/publicar_torneo", dueno, { torneo_id: torneo, publicar: true });
   });
+  // Otras pruebas comprueban la lista pública vacía: este torneo no queda publicado al terminar.
+  test.afterAll(async () => { await llamar("/rpc/publicar_torneo", dueno, { torneo_id: torneo, publicar: false, motivo: "Fin de la prueba" }); });
 
   test("editor: ve sus próximos partidos por fecha con el estado de preparación; no ve inicio de otros roles", async ({ browser }) => {
     const ctx = await nuevoContexto(browser); const page = await ctx.newPage();

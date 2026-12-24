@@ -56,6 +56,8 @@ describe("protección frente a bases no desechables", () => {
   });
   it("rechaza nombres de base que no son de desarrollo", async () => {
     await expect(recrearBase(env, "produccion")).rejects.toThrow(/no permitido/);
+    for (const b of ["torneo_dev", "torneo_test_otra", "torneo_test_gw2"]) await expect(recrearBase(env, b)).rejects.toThrow(/no está en la lista/);
+    await expect(recrearBase({ ...env, host: "bd.ejemplo.invalid" }, BASE)).rejects.toThrow(/no es local/);
     await expect(sembrar(env, "app_prod")).rejects.toThrow(/no permitido/);
   });
 });
