@@ -108,6 +108,8 @@ const PLAN: Plan[] = [
   { clave: "dueno_e2e_inicio", rol: "dueno", mfa: true },
   { clave: "dueno2_e2e_inicio", rol: "dueno", mfa: true },
   { clave: "dueno3_e2e_inicio", rol: "dueno", mfa: true },
+  { clave: "dueno4_e2e_inicio", rol: "dueno", mfa: true },
+  { clave: "organizador_e2e_inicio", rol: "organizador", mfa: true },
   { clave: "editor_e2e_inicio", rol: null, mfa: false },
   { clave: "delegado_e2e_inicio", rol: null, mfa: false },
   { clave: "dueno_e2e_5e2", rol: "dueno", mfa: true },

@@ -4,6 +4,7 @@ import { Aviso, Boton } from "@torneo/ui";
 import { ir } from "../comun.ts";
 import { Invitar, type PropsAcceso } from "./invitar.tsx";
 import { ListaAccesos, ListaInvitaciones } from "./listas.tsx";
+import { Conflictos } from "./conflictos.tsx";
 import { Auditoria } from "./auditoria.tsx";
 
 /** Plataforma (solo el dueño): #/accesos y #/accesos/auditoria. */
@@ -36,6 +37,7 @@ export function AccesosTorneo(p: PropsAcceso & { torneoId: string; esDueno: bool
       <Invitar {...p} roles={["editor", "delegado"]} torneoId={p.torneoId} cambios={cambios} alCrear={() => setVersion((x) => x + 1)} />
       <ListaInvitaciones {...p} torneoId={p.torneoId} version={version} alCambiar={() => setCambios((x) => x + 1)} />
       <ListaAccesos {...p} torneoId={p.torneoId} puedeRevocarOrganizador={false} version={version} />
+      <Conflictos {...p} torneoId={p.torneoId} />
       <Auditoria {...p} torneoId={p.torneoId} />
     </>
   );

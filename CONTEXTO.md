@@ -14,7 +14,7 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 - Operaciones sensibles (RT-14): auditoría independiente de intentos P-A (`iniciar_intento` → operación → `cerrar_intento` en la pasarela).
 - Autenticación/segundo factor/correo **simulados** (adaptador de desarrollo). Diseño: [`02-arquitectura-adr.md`](docs/torneo-campeones/02-arquitectura-adr.md), [`04-diseno-tecnico.md`](docs/torneo-campeones/04-diseno-tecnico.md) (§17–22 = 5A–5E).
 
-## 3. Estado de módulos (migraciones 001–023)
+## 3. Estado de módulos (migraciones 001–024)
 | Módulo | Estado | Contenido |
 |---|---|---|
 | 5A | Aceptado en desarrollo | Base, sesión, perfil, `acceso_panel` |
@@ -29,7 +29,8 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5G (parcial) | Integrado en `main` (`c1cd1ce`), en desarrollo | PWA: manifiesto, guía `#/instalar`, `pwa/sw.js` (guarda solo el cascarón; nunca respuestas de la API), última versión pública visitada en IndexedDB (7 días, se borra al despublicar), actualización a petición que conserva la cola (`FORMATO_COLA`/`FORMATOS_COLA_COMPATIBLES`). OFF-20: migración 021 e incidencias en «Resultados», junto a la alerta de partidos sin editor en 48 h (RF-ADM-04 a). Pendiente: dispositivos reales (iOS/Android), piloto |
 | Inicio por rol | Integrado en `main` (`00d7df8`), en desarrollo | RF-ADM-01/02 (alertas y próximos partidos por rol, estado de preparación), QR del torneo (RF-TOR-06), enlace de privacidad (RF-PUB-08; texto legal pendiente) |
 | Historial con filtros | Integrado en `main` (`0b67471`), en desarrollo | RF-ADM-03: migración 022; filtros por torneo, tipo, autor y días de Costa Rica; «Ver cambios» sin identificadores internos |
-| Reenviar invitaciones | Rama `claude/reenviar-invitaciones`, sin integrar | RF-ADM-05: migración 023; crea un enlace nuevo con el mismo destinatario, rol y ámbito e invalida el anterior; auditado como `invitacion.reenviada` |
+| Reenviar invitaciones | Integrado en `main` (`359b5fa`), en desarrollo | RF-ADM-05: migración 023; crea un enlace nuevo con el mismo destinatario, rol y ámbito e invalida el anterior; auditado como `invitacion.reenviada` |
+| Levantar conflicto histórico | Rama `claude/levantar-conflicto`, sin integrar | RF-ACC-17 (Q-45 C): migración 024; otro dueño sin conflicto levanta, con motivo, la restricción RT-14 de un ex-delegado sobre un equipo y torneo; se anula si vuelve a ser delegado; auditado como `conflicto.levantado` |
 | 5F completo | Pendiente | Ver §8 |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
@@ -55,14 +56,14 @@ pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; res
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (`claude/reenviar-invitaciones`): pgTAP 1322/0 · Vitest 223/223 · Playwright 94/94. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (`claude/levantar-conflicto`): pgTAP 1360/0 · Vitest 224/224 · Playwright 95/95. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).
 2. Tabla de posiciones y calendario/resultados públicos (5F), respetando Q-20/PRV-02..06.
 3. Estadísticas (goleadores, tarjetas): requiere aprobar el contrato de estadísticas.
 4. 5E-3 (sin conexión) y PWA/red débil (5G).
-5. Contratos de clasificación (revisados contra `01-requisitos.md`): **aprobados** puntos 3/1/0, W.O. 3-0 y doble W.O. 0 pts, orden por defecto, posición compartida (RD-TAB-02/04/08/10/11); **provisionales** (no son reglas definitivas): Q-27 (directo = mini-tabla pts/DG/GF recalculada, opción A recomendada, a confirmar con el reglamento real), Q-29 (`suspendido` no cuenta; suspendido→finalizado no habilitado), permisos de lectura (solo dueño y organizador asignado; editor/delegado no ven la tabla interna: matriz §fila 31; la lectura de tablas publicadas por todos los roles pertenece a 5F público). Pendientes de producto (clasificación): Q-22/RD-TAB-09 resolución manual (no habilitada), Q-27 enfrentamiento directo (provisional), Q-29 efecto de «suspendido», contrato de cierre de jornada/torneo (sin contrato aprobado: no implementado), zonas/indicadores, exposición pública (5F; Q-20/PRV), contrato de estadísticas/goleadores. Otros:  Q-31 (cierre de plantilla), Q-41, Q-42/anonimización, RF-ACC-17.
+5. Contratos de clasificación (revisados contra `01-requisitos.md`): **aprobados** puntos 3/1/0, W.O. 3-0 y doble W.O. 0 pts, orden por defecto, posición compartida (RD-TAB-02/04/08/10/11); **provisionales** (no son reglas definitivas): Q-27 (directo = mini-tabla pts/DG/GF recalculada, opción A recomendada, a confirmar con el reglamento real), Q-29 (`suspendido` no cuenta; suspendido→finalizado no habilitado), permisos de lectura (solo dueño y organizador asignado; editor/delegado no ven la tabla interna: matriz §fila 31; la lectura de tablas publicadas por todos los roles pertenece a 5F público). Pendientes de producto (clasificación): Q-22/RD-TAB-09 resolución manual (no habilitada), Q-27 enfrentamiento directo (provisional), Q-29 efecto de «suspendido», contrato de cierre de jornada/torneo (sin contrato aprobado: no implementado), zonas/indicadores, exposición pública (5F; Q-20/PRV), contrato de estadísticas/goleadores. Otros:  Q-31 (cierre de plantilla), Q-41, Q-42/anonimización.
 6. Puerta de producción: autenticación real, accesibilidad manual, seguridad de despliegue.
 
 ## 8. Bloque actual y siguiente acción

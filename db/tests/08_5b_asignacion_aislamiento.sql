@@ -103,7 +103,7 @@ SELECT is(pg_temp.matriz(), '-,-,-,-,-,-', 'sesión de otro usuario: sin autorid
 SELECT set_config('app.claims', '', true);
 SELECT is(pg_temp.matriz(), '-,-,-,-,-,-', 'sin reclamos: sin autoridad');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* '(from|join|into|update)\s+app\.rol_torneo'),
-          'asignar_editor,autorizar_jugador,cerrar_intento,conceder_por_invitacion_5c,equipos_en_conflicto_rt14,es_editor_asignado_5e,escribir_asignacion_5b,invitador_con_autoridad_5c,invitar,listar_accesos,listar_asignaciones,listar_candidatos_organizador,listar_editores_torneo,mis_accesos,mis_partidos,mis_plantillas,revocar_acceso,rol_efectivo_en_torneo,rol_torneo_antes_actualizar,rol_torneo_antes_insertar',
+          'administra_torneo_5c,asignar_editor,autorizar_jugador,cerrar_intento,conceder_por_invitacion_5c,equipos_en_conflicto_rt14,es_editor_asignado_5e,escribir_asignacion_5b,invitador_con_autoridad_5c,invitar,levantar_conflicto,listar_accesos,listar_asignaciones,listar_candidatos_organizador,listar_conflictos,listar_editores_torneo,mis_accesos,mis_partidos,mis_plantillas,revocar_acceso,rol_efectivo_en_torneo,rol_torneo_antes_actualizar,rol_torneo_antes_insertar',
           'lista cerrada de funciones que tocan rol_torneo (autoridad, escritores de 5B/5C, disparadores y listados)');
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~* '(insert into|update) app\.rol_torneo'),
           'conceder_por_invitacion_5c,escribir_asignacion_5b,revocar_acceso', 'lista cerrada de escritores de rol_torneo (los disparadores solo validan)');
@@ -120,7 +120,7 @@ SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-
 SELECT is(pg_temp.matriz(), 'organizador,-,-,-,-,-', 'efecto inmediato: O1 pierde T2 y conserva T1');
 SELECT throws_ok($$UPDATE app.rol_torneo SET estado = 'activa', hasta = NULL, revocado_por = NULL, motivo_revocacion = NULL WHERE torneo_id = '00000000-0000-4000-8000-0000000000e2'$$, 'TC403', 'registro_solo_anexado', 'una revocada no se reactiva');
 SELECT throws_ok($$DELETE FROM app.rol_torneo WHERE torneo_id = '00000000-0000-4000-8000-0000000000e2'$$, 'TC403', 'registro_solo_anexado', 'no se eliminan asignaciones');
-SELECT throws_ok($$TRUNCATE app.rol_torneo$$, 'TC403', 'registro_solo_anexado', 'no se truncan');
+SELECT throws_ok($$TRUNCATE app.rol_torneo CASCADE$$, 'TC403', 'registro_solo_anexado', 'no se truncan');
 SELECT lives_ok($$INSERT INTO app.rol_torneo (torneo_id, usuario_id, rol, origen, asignado_por, motivo_alta)
                    VALUES ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000a3', 'organizador', 'dueno', '00000000-0000-4000-8000-0000000000a1', 'reasignación')$$, 'reasignar crea una fila nueva');
 SELECT is((SELECT count(*)::int FROM app.rol_torneo WHERE torneo_id = '00000000-0000-4000-8000-0000000000e2' AND usuario_id = '00000000-0000-4000-8000-0000000000a3'), 2, 'el historial conserva ambas filas');

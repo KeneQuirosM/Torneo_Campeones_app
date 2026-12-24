@@ -238,6 +238,24 @@ describe("RT-14 con P-A (organizador que además es delegado)", () => {
     expect(asig.estado).toBe(403);
     expect((await resultadosIntento(a.id)).filter((z) => z.resultado === null)).toHaveLength(0);   // ningún intento huérfano
   });
+  it("RF-ACC-17: la restricción persiste al revocar al delegado, solo otro dueño la levanta (una vez, también en simultáneo) y entonces puede operar", async () => {
+    const a = await armar(4, 1, { delegadoDe: 0 });
+    const datos = { torneo_id: a.id, usuario_id: usuario("organizador2_5d").id, equipo_id: a.equipos[0], motivo: "Ya no representa al equipo" };
+    const generar = () => rpc("confirmar_calendario", org2, { torneo_id: a.id, modo: "manual" });
+    expect((await rpc("levantar_conflicto", dueno, datos)).json).toEqual({ codigo: "delegado_vigente" });
+    expect((await rpc("revocar_acceso", dueno, { usuario_id: datos.usuario_id, rol: "delegado", torneo_id: a.id, motivo: "cambio" })).estado).toBe(200);
+    expect((await generar()).json).toEqual({ codigo: "conflicto_interes", motivo: "rt14" });
+    for (const t of [org, org2]) expect((await rpc("levantar_conflicto", t, datos)).estado).toBe(403);
+    expect((await rpc("levantar_conflicto", undefined, datos)).estado).toBe(401);
+    expect((await rpc("levantar_conflicto", dueno, { ...datos, aprobado_por: datos.usuario_id })).estado).toBe(422);
+    expect((await rpc("levantar_conflicto", dueno, { ...datos, usuario_id: usuario("dueno_5d").id })).json).toEqual({ codigo: "levantamiento_rechazado", motivo: "autoaprobacion" });
+    expect((await generar()).estado).toBe(403);
+    const dos = await Promise.all([rpc("levantar_conflicto", dueno, datos), rpc("levantar_conflicto", dueno2, datos)]);
+    expect(dos.map((r) => r.estado).sort()).toEqual([200, 409]);
+    expect((await admin.query("SELECT count(*) AS n FROM app.auditoria WHERE torneo_id = $1 AND accion = 'conflicto.levantado'", [a.id])).rows[0].n).toBe("1");
+    expect((await rpc("listar_conflictos", org2, { torneo_id: a.id })).json!["items"][0]).toMatchObject({ estado: "levantado", motivo: datos.motivo, puede_levantar: false });
+    expect((await generar()).estado).toBe(200);
+  });
   it("P-A bajo concurrencia: N rechazos RT-14 simultáneos dejan N intentos «denegada» y N auditorías; sin cambios y sin huérfanos", async () => {
     const a = await armar(4, 1, { delegadoDe: 1 });
     const N = 6;

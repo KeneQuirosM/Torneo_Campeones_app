@@ -53,6 +53,7 @@ export function Calendario({ token, alPerder, ficha }: Props): JSX.Element {
         <Aviso tono="aviso" titulo="Conflicto de interés (RT-14)">
           Usted es o fue delegado de un equipo de este torneo. No puede generar ni regenerar el calendario, ni ajustar o asignar editor en partidos de ese equipo.
           Sí puede consultar, previsualizar y publicar jornadas. Pida a otra persona organizadora o al dueño que ejecute las operaciones restringidas.
+          Si ya no es delegado, otro dueño puede levantar la restricción en la sección Accesos.
         </Aviso>
       ) : null}
       {!ctx.calendario ? (

@@ -144,6 +144,48 @@ test.describe.serial("Inicio por rol, QR y privacidad", () => {
     } finally { await ctx.close(); }
   });
 
+  test("RF-ACC-17: otro dueño levanta la restricción histórica; el organizador interesado la ve pero no puede levantarla", async ({ browser }) => {
+    const org = fx.usuarios["organizador_e2e_inicio"]!, motivo = "Dejó de representar al equipo";
+    await llamar("/rpc/asignar_organizador", dueno, { torneo_id: torneo, usuario_id: org.id, motivo: "Apoyo" });
+    await darRolTorneo("torneo_test_e2e", NOMBRE, org.correo, "delegado", "Real Alajuela");
+    await llamar("/rpc/revocar_acceso", dueno, { usuario_id: org.id, rol: "delegado", torneo_id: torneo, motivo: "Cambio de delegado" });
+    const abrir = async (clave: string, seccion: string) => {
+      const ctx = await nuevoContexto(browser), page = await ctx.newPage();
+      await iniciarSesion(page, clave);
+      await page.getByLabel("Código de 6 dígitos").fill(codigoDe(Buffer.from(fx.usuarios[clave]!.secreto_hex!, "hex")));
+      await page.getByRole("button", { name: "Verificar" }).click();
+      await expect(page.getByTestId("nivel")).toHaveText("aal2");
+      await page.goto(`/#/torneos/${torneo}/${seccion}`);
+      return { ctx, page };
+    };
+    const o = await abrir("organizador_e2e_inicio", "calendario");
+    const d = await abrir("dueno4_e2e_inicio", "accesos");
+    try {
+      const propio = o.page.getByTestId("partido").filter({ hasText: "Real Alajuela" }).first();
+      await expect(o.page.getByText("Conflicto de interés (RT-14)")).toBeVisible();
+      await expect(propio.getByRole("button", { name: "Ajustar partido" })).toHaveCount(0);
+      await o.page.getByRole("link", { name: "Accesos" }).click();
+      await expect(o.page.getByTestId("conflicto")).toContainText("Restringida: fue delegada");
+      await expect(o.page.getByRole("button", { name: /Levantar restricción/ })).toHaveCount(0);
+
+      const fila = d.page.getByTestId("conflicto").filter({ hasText: org.correo });
+      await fila.getByRole("button", { name: /Levantar restricción/ }).click();
+      await fila.getByRole("button", { name: "Confirmar levantamiento" }).click();
+      await expect(fila.getByText("Indique el motivo del levantamiento.")).toBeVisible();
+      expect(await violacionesAxe(d.page)).toEqual([]);
+      await fila.getByLabel("Motivo del levantamiento").fill(motivo);
+      await fila.getByRole("button", { name: "Confirmar levantamiento" }).click();
+      await expect(d.page.getByText(`Se levantó la restricción de ${org.correo} sobre Real Alajuela.`)).toBeVisible();
+      await expect(fila).toContainText("Restricción levantada"); await expect(fila).toContainText(motivo);
+      expect(await violacionesAxe(d.page)).toEqual([]);
+      if (process.env["E2E_VER"]) await d.page.screenshot({ path: `${process.env["E2E_VER"]}/conflictos.png`, fullPage: true });
+
+      await o.page.getByRole("link", { name: "Calendario" }).click();
+      await expect(propio.getByRole("button", { name: "Ajustar partido" })).toBeVisible();
+      await expect(o.page.getByText("Conflicto de interés (RT-14)")).toHaveCount(0);
+    } finally { await o.ctx.close(); await d.ctx.close(); }
+  });
+
   test("toda vista pública enlaza el aviso de privacidad, que se declara provisional", async ({ page }) => {
     for (const r of ["publico", `publico/${torneo}`, `publico/${torneo}/calendario`, `publico/${randomUUID()}`]) {
       await page.goto(`/#/${r}`);

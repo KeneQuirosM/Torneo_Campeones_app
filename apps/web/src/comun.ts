@@ -30,6 +30,9 @@ export const MENSAJES: Partial<Record<CodigoError, string>> = {
   equipo_con_delegado: "Ese equipo ya tiene un delegado activo.",
   ultimo_dueno_activo: "No se puede revocar al último dueño activo de la plataforma.",
   operacion_rechazada: "No se puede revocar al último dueño activo de la plataforma.",
+  levantamiento_rechazado: "Usted no puede levantar esta restricción. Debe hacerlo otro dueño que no haya sido delegado de ese equipo.",
+  delegado_vigente: "Esa persona todavía es delegada del equipo. Primero revoque ese acceso.",
+  sin_restriccion: "Esa restricción ya no está vigente. Actualice la lista.",
   invitacion_rechazada: "La invitación no es válida.",
   // 5D: calendario.
   conflicto_interes: "No puede ejecutar esta operación: usted es delegado de un equipo afectado (conflicto de interés). Pida a otra persona que la realice.",

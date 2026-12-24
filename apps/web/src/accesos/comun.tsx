@@ -24,6 +24,7 @@ export function Seleccion({ id, etiqueta, valor, alCambiar, opciones, vacio, err
 
 const ACCIONES: Record<string, string> = {
   "invitacion.creada": "Invitación creada", "invitacion.aceptada": "Invitación aceptada", "invitacion.revocada": "Invitación revocada", "invitacion.reenviada": "Invitación reenviada",
+  "conflicto.levantado": "Restricción por conflicto de interés levantada",
   "rol.concedido": "Rol concedido", "rol.revocado": "Rol revocado", "dueno.designado": "Dueño designado", "dueno.revocado": "Dueño revocado",
   "torneo.creado": "Torneo creado", "torneo.organizador_asignado": "Organizador asignado", "torneo.organizador_revocado": "Organizador revocado",
   "reglamento.version_creada": "Versión de reglamento creada", "inscripcion.creada": "Equipo inscrito", "inscripcion.modificada": "Equipo corregido",

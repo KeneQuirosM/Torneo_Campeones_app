@@ -12,16 +12,16 @@ const estadoDe = (e: unknown): Estado => (e instanceof ErrorApi && e.codigo === 
 const TONO_ESTADO: Record<string, "ok" | "aviso" | undefined> = { pendiente: "aviso", aceptada: "ok", activa: "ok" };
 const TEXTO_ESTADO: Record<string, string> = { pendiente: "Pendiente", aceptada: "Aceptada", revocada: "Revocada", vencida: "Vencida", activa: "Activa" };
 
-/** Confirmación de revocación con motivo obligatorio (mismo patrón que la revocación de organizadores). */
-function Revocacion({ etiqueta, descripcion, ocupado, alConfirmar, alCancelar }: { etiqueta: string; descripcion: string; ocupado: boolean; alConfirmar: (motivo: string) => void; alCancelar: () => void }): JSX.Element {
+/** Confirmación con motivo obligatorio (mismo patrón que la revocación de organizadores). */
+export function Revocacion({ etiqueta, descripcion, accion = "revocación", ocupado, alConfirmar, alCancelar }: { etiqueta: string; descripcion: string; accion?: string; ocupado: boolean; alConfirmar: (motivo: string) => void; alCancelar: () => void }): JSX.Element {
   const [motivo, setMotivo] = useState(""), [error, setError] = useState<string | undefined>(undefined);
   useEffect(() => { document.getElementById("motivo-revocacion-5c")?.focus(); }, []);
   return (
     <div class="tc-confirmar" role="group" aria-label={etiqueta}>
       <p><strong>{etiqueta}</strong> {descripcion}</p>
-      <Campo id="motivo-revocacion-5c" etiqueta="Motivo de la revocación" valor={motivo} alCambiar={setMotivo} requerido maxLength={200} error={error} />
+      <Campo id="motivo-revocacion-5c" etiqueta={`Motivo ${accion === "revocación" ? "de la" : "del"} ${accion}`} valor={motivo} alCambiar={setMotivo} requerido maxLength={200} error={error} />
       <div class="tc-acciones">
-        <Boton disabled={ocupado} onClick={() => { if (!motivo.trim()) { setError("Indique el motivo de la revocación."); return; } setError(undefined); alConfirmar(motivo.trim()); }}>Confirmar revocación</Boton>
+        <Boton disabled={ocupado} onClick={() => { if (!motivo.trim()) { setError(`Indique el motivo ${accion === "revocación" ? "de la" : "del"} ${accion}.`); return; } setError(undefined); alConfirmar(motivo.trim()); }}>Confirmar {accion}</Boton>
         <Boton variante="contorno" onClick={alCancelar}>Cancelar</Boton>
       </div>
     </div>

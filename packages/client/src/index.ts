@@ -11,7 +11,7 @@ export type CodigoError =
   | "inscripcion_bloqueada_por_calendario" | "conflicto"
   // 5C: invitaciones y accesos.
   | "invitacion_rechazada" | "invitacion_duplicada" | "invitacion_no_pendiente" | "acceso_existente" | "operacion_rechazada"
-  | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo"
+  | "delegado_en_otro_equipo" | "equipo_con_delegado" | "ultimo_dueno_activo" | "levantamiento_rechazado" | "delegado_vigente" | "sin_restriccion"
   // 5D: calendario (conflictos y restricciones; códigos propios de la API).
   | "conflicto_interes" | "decision_pendiente" | "calendario_existente" | "sin_calendario" | "calendario_invalido" | "cantidad_equipos_invalida" | "equipos_no_coinciden" | "consecuencias_sin_aceptar" | "regeneracion_bloqueada" | "advertencias_sin_confirmar" | "jornada_inexistente" | "jornada_otra_vuelta" | "partido_no_programado" | "calendario_archivado" | "estado_sin_cambio" | "no_encontrado" | "autoasignacion_no_permitida" | "editor_invalido" | "editor_con_conflicto" | "sin_cambios" | "orden_invalido" | "equipo_repetido_en_jornada" | "intento_invalido" | "intento_ya_resuelto" | "partido_con_editor" | "pareja_repetida"
   // 5E-1: resultados.
@@ -75,6 +75,11 @@ export interface InvitacionCreada { ok: true; invitacion: Invitacion; enlace_sim
 export interface Acceso {
   id: string; ambito: "global" | "torneo"; usuario_id: string; correo: string; rol: RolInvitable; estado: "activa" | "revocada"; desde: string;
   hasta?: string | null; torneo_id: string | null; equipo: string | null; origen?: string; motivo_alta?: string | null; motivo_revocacion?: string | null;
+}
+/** RF-ACC-17 · Restricción de RT-14 de quien administra el torneo y es o fue delegado de un equipo. */
+export interface ConflictoInteres {
+  usuario_id: string; correo: string; equipo_id: string; equipo: string; estado: "vigente" | "historico" | "levantado";
+  levantado_por: string | null; motivo: string | null; levantado_en: string | null; puede_levantar: boolean;
 }
 export interface MisAccesos {
   ok: true; globales: { rol: "dueno" | "organizador"; desde: string }[];
@@ -256,7 +261,7 @@ const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "version_fuera_de_secuencia", "asignacion_duplicada", "clave_idempotencia_reutilizada", "reglamento_bloqueado_torneo_iniciado",
   "inscripcion_bloqueada_por_calendario", "conflicto",
   "invitacion_rechazada", "invitacion_duplicada", "invitacion_no_pendiente", "acceso_existente", "operacion_rechazada",
-  "delegado_en_otro_equipo", "equipo_con_delegado", "ultimo_dueno_activo",
+  "delegado_en_otro_equipo", "equipo_con_delegado", "ultimo_dueno_activo", "levantamiento_rechazado", "delegado_vigente", "sin_restriccion",
   "conflicto_interes", "decision_pendiente", "calendario_existente", "sin_calendario", "calendario_invalido", "cantidad_equipos_invalida", "equipos_no_coinciden", "consecuencias_sin_aceptar", "regeneracion_bloqueada", "advertencias_sin_confirmar", "jornada_inexistente", "jornada_otra_vuelta", "partido_no_programado", "calendario_archivado", "estado_sin_cambio", "no_encontrado", "autoasignacion_no_permitida", "editor_invalido", "editor_con_conflicto", "sin_cambios", "orden_invalido", "equipo_repetido_en_jornada", "intento_invalido", "intento_ya_resuelto", "partido_con_editor", "pareja_repetida",
 ]);
 
@@ -339,6 +344,8 @@ export function crearCliente(cfg: ConfigCliente) {
       llamar<{ ok: true }>(`${cfg.rpcBase}/revocar_acceso`, token, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined && v !== null))),
     listarAccesos: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
       llamar<Pagina<Acceso> & { rol_efectivo: string }>(`${cfg.rpcBase}/listar_accesos`, token, limpiar(p)),
+    listarConflictos: (token: string, torneo_id: string) => llamar<{ ok: true; items: ConflictoInteres[] }>(`${cfg.rpcBase}/listar_conflictos`, token, { torneo_id }),
+    levantarConflicto: (token: string, d: { torneo_id: string; usuario_id: string; equipo_id: string; motivo: string }) => llamar<{ ok: true }>(`${cfg.rpcBase}/levantar_conflicto`, token, d),
     misAccesos: (token: string) => llamar<MisAccesos>(`${cfg.rpcBase}/mis_accesos`, token),
     listarAuditoria: (token: string, p: FiltrosAuditoria & { limite?: number; cursor?: string | null } = {}) =>
       llamar<Pagina<EventoAuditoria> & { rol_efectivo: string; opciones: OpcionesAuditoria | null }>(`${cfg.rpcBase}/listar_auditoria`, token, limpiar(p)),

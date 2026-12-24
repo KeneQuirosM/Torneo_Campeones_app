@@ -23,6 +23,9 @@ export const OPERACIONES_5C: Record<string, Operacion> = {
   revocar_acceso: { funcion: "revocar_acceso", esquema: {
     usuario_id: id, rol: { t: "texto", max: 20 }, torneo_id: { t: "uuid", opcional: true }, motivo: { t: "texto", max: 200 } } },
   listar_accesos: { funcion: "listar_accesos", esquema: { torneo_id: { t: "uuid", opcional: true }, ...paginacion } },
+  // RF-ACC-17: restricción histórica de RT-14. La autoridad (otro dueño sin conflicto) la decide la base.
+  listar_conflictos: { funcion: "listar_conflictos", esquema: { torneo_id: id } },
+  levantar_conflicto: { funcion: "levantar_conflicto", esquema: { torneo_id: id, usuario_id: id, equipo_id: id, motivo: { t: "texto", max: 200 } } },
   mis_accesos: { funcion: "mis_accesos", esquema: {} },
   listar_auditoria: { funcion: "listar_auditoria", esquema: { torneo_id: { t: "uuid", opcional: true }, ...paginacion,
     entidad: { t: "texto", max: 64, opcional: true }, autor_id: { t: "uuid", opcional: true }, desde: { t: "fecha", opcional: true }, hasta: { t: "fecha", opcional: true } } },
