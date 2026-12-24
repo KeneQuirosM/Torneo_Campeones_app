@@ -4,6 +4,7 @@ import type { FichaTorneo } from "@torneo/client";
 import { Aviso, AreaTexto, Boton, Chip, EstadoVista } from "@torneo/ui";
 import { api } from "../api.ts";
 import { ir, mensaje, useCarga } from "../comun.ts";
+import { CodigoQr } from "../publico/codigo-qr.tsx";
 import { textoVueltas } from "./listado.tsx";
 import type { PropsSeccion } from "./seccion.tsx";
 
@@ -71,6 +72,8 @@ export function Resumen({ ficha, token, alPerder, recargar }: PropsSeccion & { f
           <>
             <p>El torneo es visible sin iniciar sesión. Solo se muestran las jornadas publicadas, sus resultados oficiales y la clasificación; nunca jugadores, eventos ni datos de contacto.</p>
             <p><a href={`#/publico/${t.id}`} data-testid="enlace-publico">Ver la página pública</a></p>
+            <p>Comparta este código para abrir la página pública. No cambia aunque se renombre el torneo.</p>
+            <CodigoQr id={t.id} nombre={t.nombre} />
             {despub ? (
               <>
                 <AreaTexto id="motivo-despub" etiqueta="Motivo de la despublicación" valor={motivo} alCambiar={setMotivo} maxLength={200} />

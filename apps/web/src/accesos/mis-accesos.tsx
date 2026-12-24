@@ -19,7 +19,7 @@ export function MisAccesos({ token, alPerder }: { token: string; alPerder: (e: u
         {d.globales.map((g) => <li key={g.rol} data-testid="mi-acceso"><Chip tono="ok">{NOMBRE_ROL[g.rol]}</Chip> en toda la plataforma · desde {fecha(g.desde)}</li>)}
         {d.por_torneo.map((t) => <li key={`${t.rol}-${t.torneo_id}`} data-testid="mi-acceso"><Chip tono="ok">{NOMBRE_ROL[t.rol]}</Chip> en «{t.torneo}» ({t.temporada}){t.equipo ? ` · equipo ${t.equipo}` : ""}</li>)}
       </ul>
-      {d.por_torneo.some((t) => t.rol === "editor" || t.rol === "delegado") ? <p class="tc-ayuda">Como editor o delegado todavía no tiene operaciones disponibles: las acciones deportivas llegan en módulos posteriores y están denegadas por defecto.</p> : null}
+      {d.por_torneo.some((t) => t.rol === "editor" || t.rol === "delegado") ? <p class="tc-ayuda">Como editor captura los partidos que le asignen; como delegado administra la plantilla de su equipo.</p> : null}
     </section>
   );
 }

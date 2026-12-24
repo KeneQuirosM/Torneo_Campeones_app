@@ -26,7 +26,8 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5F-lite | Integrado en `main` en desarrollo (código funcional `895316e`, 2026-12-12) | Clasificación calculada en BD desde marcadores oficiales (migración 018): PJ/G/E/P/GF/GC/DG/Pts, desempates configurables, W.O. simple y doble, avance por jornada, filtro «hasta jornada»; vista «Clasificación» (solo dueño/organizador) |
 | 5E-2 | Aceptado en desarrollo | Jugadores y plantillas (homónimos, dorsales, bajas), eventos (gol, autogol, tarjetas), conciliación, corrección atómica |
 | 5E-3 | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES** (integrado en `main`, `c7179fc`) | Captura y sincronización sin conexión de las operaciones deportivas aprobadas (OFF-01): iniciar, marcador, evento (registrar), suspender, reanudar, finalizar. Cola local persistente (IndexedDB) por usuario; endpoint `/rpc/sincronizar_lote` (lote contiguo ≤50 por partido; reutiliza `operar_partido`/`operar_evento`; migración 020 persiste la secuencia por usuario/partido/serie); estados pendiente/enviando/confirmada/en conflicto/rechazada; ruta `#/captura` |
-| 5G (parcial) | En desarrollo, rama `claude/5g-pwa`, sin integrar | PWA: manifiesto, guía `#/instalar`, `pwa/sw.js` (guarda solo el cascarón; nunca respuestas de la API), última versión pública visitada en IndexedDB (7 días, se borra al despublicar), actualización a petición que conserva la cola (`FORMATO_COLA`/`FORMATOS_COLA_COMPATIBLES`). OFF-20: migración 021 e incidencias en «Resultados», junto a la alerta de partidos sin editor en 48 h (RF-ADM-04 a). Pendiente: dispositivos reales (iOS/Android), piloto |
+| 5G (parcial) | Integrado en `main` (`c1cd1ce`), en desarrollo | PWA: manifiesto, guía `#/instalar`, `pwa/sw.js` (guarda solo el cascarón; nunca respuestas de la API), última versión pública visitada en IndexedDB (7 días, se borra al despublicar), actualización a petición que conserva la cola (`FORMATO_COLA`/`FORMATOS_COLA_COMPATIBLES`). OFF-20: migración 021 e incidencias en «Resultados», junto a la alerta de partidos sin editor en 48 h (RF-ADM-04 a). Pendiente: dispositivos reales (iOS/Android), piloto |
+| Inicio por rol | Rama `claude/mvp-pendientes`, sin integrar; falta la E2E completa con base limpia | RF-ADM-01/02 (alertas y próximos partidos por rol, estado de preparación), QR del torneo (RF-TOR-06), enlace de privacidad (RF-PUB-08; texto legal pendiente) |
 | 5F completo | Pendiente | Ver §8 |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
@@ -52,7 +53,7 @@ pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; res
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (`claude/5g-pwa`): pgTAP 1275/0 · Vitest 221/221 · Playwright 89/89. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (`main` `c1cd1ce`, bases recién creadas): pgTAP 1275/0 · Vitest 221/221 · Playwright 89/89. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).
@@ -63,7 +64,7 @@ Referencia estable (`claude/5g-pwa`): pgTAP 1275/0 · Vitest 221/221 · Playwrig
 6. Puerta de producción: autenticación real, accesibilidad manual, seguridad de despliegue.
 
 ## 8. Bloque actual y siguiente acción
-- **Bloque actual:** 5F público mínimo integrado en `main` (aceptado en desarrollo). Decisiones: flujo `borrador↔publicado` provisional (Q-40 pendiente para el ciclo completo); despublicar exige motivo y auditoría, y solo afecta la visibilidad; solo resultados oficiales (sin marcador de `en_juego`); sin jugadores, eventos ni datos personales; ampliar lo público exige contrato aprobado (Q-20/PRV pendientes). Q-27 y Q-29 provisionales. Pendientes de 5F: plantillas/goleadores/tarjetas públicas, QR, última versión sin conexión, aviso de privacidad, vista previa para mensajería. Siguiente recomendado: decidir Q-20/PRV-02 y Q-40, o 5E-3.
+- **Bloque actual:** 5F público mínimo integrado en `main` (aceptado en desarrollo). Decisiones: flujo `borrador↔publicado` provisional (Q-40 pendiente para el ciclo completo); despublicar exige motivo y auditoría, y solo afecta la visibilidad; solo resultados oficiales (sin marcador de `en_juego`); sin jugadores, eventos ni datos personales; ampliar lo público exige contrato aprobado (Q-20/PRV pendientes). Q-27 y Q-29 provisionales. Pendientes de 5F: plantillas/goleadores/tarjetas públicas, texto legal de privacidad, vista previa para mensajería. Siguiente recomendado: decidir Q-20/PRV-02 y Q-40, o 5E-3.
 - **Siguiente acción recomendada:** *completar el circuito deportivo del MVP*: tabla de posiciones calculada desde marcadores oficiales (criterios de desempate del reglamento, W.O. incluido), cierre de jornada/torneo y vistas de consulta por rol, con pruebas y capturas. Decidir autónomamente lo rutinario; consultar solo lo sustancial (p. ej. exposición pública).
 
 ## 9. Metodología de trabajo (permanente)

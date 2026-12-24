@@ -14,6 +14,7 @@ import { MiEquipo } from "./torneos/plantillas.tsx";
 import { SeccionPublica } from "./publico/publico.tsx";
 import { AvisoActualizacion } from "./pwa/actualizacion.tsx";
 import { Instalar } from "./pwa/instalar.tsx";
+import { InicioAdministracion, InicioPersonal } from "./inicio.tsx";
 import { MisAccesos } from "./accesos/mis-accesos.tsx";
 
 type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico" | "captura" | "instalar";
@@ -103,7 +104,7 @@ export function App(): JSX.Element {
         {ruta === "publico" ? <SeccionPublica ruta={hash} /> : null}
         {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
         {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
-        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/captura">Trabajo sin conexión</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a> · <a href="#/instalar">Instalar la aplicación</a></p> : null}
+        {ruta === "perfil" && cred ? <p><a href="#/instalar">Instalar la aplicación</a></p> : null}
         {ruta === "mi-equipo" && cred ? <MiEquipo token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "captura" && cred ? <Captura token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "mis-partidos" && cred ? <MisPartidos token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
@@ -203,6 +204,7 @@ function PerfilVista({ token, alPerder, alSalir }: { token: string; alPerder: (e
   const p = r.datos;
   return (
     <>
+      <InicioPersonal token={token} alPerder={alPerder} />
       <section class="tc-tarjeta" aria-labelledby="t-cuenta">
         <h2 id="t-cuenta">Cuenta</h2>
         <p data-testid="correo">{p.usuario.correo}</p>
@@ -247,8 +249,9 @@ function Panel({ token, alPerder }: { token: string; alPerder: (e: unknown) => b
   return (
     <>
       <Aviso tono="ok" titulo="Acceso permitido">Su cuenta puede acceder al panel administrativo.</Aviso>
-      <p>Desde aquí administra torneos, reglamentos, equipos inscritos, organizadores, invitaciones y accesos. El calendario por jornadas ya está disponible; los resultados y la publicación pública aún no.</p>
+      <p>Desde aquí administra torneos, reglamentos, equipos inscritos, organizadores, invitaciones y accesos.</p>
       <p><Boton onClick={() => ir("torneos")}>Ir a torneos</Boton> {esDueno ? <Boton variante="contorno" onClick={() => ir("accesos")}>Accesos e invitaciones</Boton> : null} <Boton variante="contorno" onClick={() => ir("perfil")}>Volver al perfil</Boton></p>
+      <InicioAdministracion token={token} alPerder={alPerder} />
     </>
   );
 }

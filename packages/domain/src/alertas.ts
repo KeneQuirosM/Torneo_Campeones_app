@@ -8,3 +8,8 @@ export function alertaSinEditor(p: { estado: string; fecha: string | null; hora:
   // Sin hora, el partido no se da por vencido hasta que termina el día.
   return ahora >= inicio + (p.hora ? 0 : 24 * 3600_000) ? "vencido" : "proximo";
 }
+/** Orden de agenda: por fecha y hora; sin hora, al final de su día; sin fecha, al final. */
+export function compararPorFecha(a: { fecha: string | null; hora: string | null }, b: { fecha: string | null; hora: string | null }): number {
+  const k = (p: { fecha: string | null; hora: string | null }): string => `${p.fecha ?? "9999-99-99"}T${p.hora ?? "99:99"}`;
+  return k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0;
+}

@@ -14,7 +14,8 @@
     "@torneo/client": "workspace:*",
     "@torneo/domain": "workspace:*",
     "@torneo/ui": "workspace:*",
-    "preact": "11.2.0"
+    "preact": "11.2.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@preact/preset-vite": "2.10.6",

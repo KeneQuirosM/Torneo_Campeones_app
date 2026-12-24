@@ -5,6 +5,7 @@ import { ErrorApi } from "@torneo/client";
 import { Aviso, Boton, Chip, EstadoVista, InsigniaEquipo } from "@torneo/ui";
 import { api } from "../api.ts";
 import { useCarga } from "../comun.ts";
+import { CodigoQr, enlaceTorneo } from "./codigo-qr.tsx";
 import { conCopia, conservarSolo, olvidarTorneo } from "./copias.ts";
 import { TablaClasificacion } from "../torneos/tabla-clasificacion.tsx";
 
@@ -16,7 +17,6 @@ const hora = (iso: string): string => new Date(iso).toLocaleTimeString("es-CR", 
 const fechaCorta = (f: string | null): string => (f ? new Date(`${f}T12:00:00`).toLocaleDateString("es-CR", { weekday: "short", day: "numeric", month: "short" }) : "Fecha por definir");
 const ETIQUETA: Record<EstadoPartido, string> = { programado: "Programado", en_juego: "En juego", suspendido: "Suspendido", finalizado: "Finalizado", wo: "W.O." };
 const TONO: Record<EstadoPartido, "ok" | "aviso" | "error" | undefined> = { programado: undefined, en_juego: "ok", suspendido: "aviso", finalizado: "ok", wo: "error" };
-const enlaceTorneo = (id: string): string => `${window.location.origin}${window.location.pathname}#/publico/${id}`;
 
 /** RF-PUB-06: copia guardada, con su hora y aviso de que puede estar desactualizada. */
 function AvisoCopia({ generado, alReintentar }: { generado: string; alReintentar: () => void }): JSX.Element {
@@ -47,9 +47,25 @@ function AvisoCopia({ generado, alReintentar }: { generado: string; alReintentar
 /** Enrutador público: #/publico (lista), #/publico/<id> (clasificación), #/publico/<id>/calendario (jornadas y resultados). */
 export function SeccionPublica({ ruta }: { ruta: string }): JSX.Element {
   const [, id, sub] = ruta.split("/");
-  if (id === undefined || id === "") return <Lista />;
-  if (!UUID.test(id) || (sub !== undefined && sub !== "calendario")) return <NoEncontrado />;
-  return <Torneo id={id} seccion={sub === "calendario" ? "calendario" : "clasificacion"} />;
+  const vista = id === undefined || id === "" ? <Lista /> : id === "privacidad" && sub === undefined ? <Privacidad />
+    : !UUID.test(id) || (sub !== undefined && sub !== "calendario") ? <NoEncontrado /> : <Torneo id={id} seccion={sub === "calendario" ? "calendario" : "clasificacion"} />;
+  return <>{vista}<footer><p class="tc-ayuda"><a href="#/publico/privacidad">Aviso de privacidad</a></p></footer></>;
+}
+
+/** RF-PUB-08: solo describe lo que la aplicación hace hoy. El texto legal lo aporta el responsable (PEND-JUR) y no se inventa aquí. */
+function Privacidad(): JSX.Element {
+  return (
+    <>
+      <p><a href="#/publico">← Torneos publicados</a></p>
+      <h2>Aviso de privacidad</h2>
+      <Aviso tono="aviso" titulo="Texto provisional">El aviso definitivo está pendiente de redacción y validación por la persona responsable de la organización.</Aviso>
+      <ul>
+        <li>Estas páginas se consultan sin crear una cuenta.</li>
+        <li>Muestran torneos, equipos, jornadas publicadas, resultados oficiales y clasificación. No muestran nombres de jugadores ni correos.</li>
+        <li>Este dispositivo guarda hasta 7 días la última versión que usted visitó, para consultarla sin conexión. Puede borrarla desde los ajustes del navegador.</li>
+      </ul>
+    </>
+  );
 }
 
 function NoEncontrado(): JSX.Element {
@@ -123,6 +139,7 @@ function Torneo({ id, seccion }: { id: string; seccion: "clasificacion" | "calen
         <Boton variante="contorno" onClick={() => { void compartir(); }}>Compartir enlace</Boton>
         <span role="status" aria-live="polite">{copiado ? "Enlace copiado." : ""}</span>
       </p>
+      <details><summary>Código QR</summary><CodigoQr id={id} nombre={t.nombre} /></details>
       <p class="tc-ayuda" data-testid="actualizado">Actualizado a las {hora(r.datos.generado_en)}</p>
       <nav aria-label="Secciones del torneo">
         <ul class="tc-nav">

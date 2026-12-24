@@ -49,7 +49,7 @@ export function Listado({ token, alPerder }: PropsSeccion): JSX.Element {
           {items.map((t) => (
             <li key={t.id}>
               <h2><a href={`#/torneos/${t.id}`}>{t.nombre}</a></h2>
-              <div class="tc-meta"><span>Temporada {t.temporada}</span><span>{textoVueltas(t.vueltas)}</span><Chip>Borrador</Chip></div>
+              <div class="tc-meta"><span>Temporada {t.temporada}</span><span>{textoVueltas(t.vueltas)}</span><Chip tono={t.estado === "publicado" ? "ok" : undefined}>{t.estado === "publicado" ? "Publicado" : "Borrador"}</Chip></div>
             </li>
           ))}
         </ul>
