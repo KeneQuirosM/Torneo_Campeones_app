@@ -38,6 +38,7 @@ test.describe.serial("5G: PWA y red débil", () => {
     torneo = (await llamar("/rpc/crear_torneo", dueno, { clave_idempotencia: randomUUID(), nombre: NOMBRE, temporada: "2026", vueltas: 1 })).resultado.torneo.id;
     const equipos: string[] = [];
     for (const [n, ab] of [["Real Alajuela", "RAL"], ["Cartago FC", "CAR"]]) equipos.push((await llamar("/rpc/inscribir_equipo", dueno, { torneo_id: torneo, nombre: n, abreviatura: ab, color_principal: "#0A2358", color_secundario: "#FFFFFF" })).equipo.id);
+    await llamar("/rpc/operar_jugador", dueno, { torneo_id: torneo, inscripcion_id: equipos[0], operacion: "alta", clave_idempotencia: randomUUID(), datos: { nombre: "Jug", apellidos: "Sintético", es_menor: false, dorsal: 9 } });
     await darRolTorneo("torneo_test_e2e", NOMBRE, fx.usuarios["editor_e2e_5g"]!.correo, "editor");
     await llamar("/rpc/confirmar_calendario", dueno, { torneo_id: torneo, modo: "manual", orden: equipos });
     partido = (await llamar("/rpc/obtener_resultados", dueno, { torneo_id: torneo })).jornadas[0].partidos[0].id;
@@ -108,12 +109,20 @@ test.describe.serial("5G: PWA y red débil", () => {
     await expect(page.getByTestId("captura-partido")).toHaveCount(1);
     await ctx.route("**/rpc/sincronizar_lote", (r) => r.abort("failed"));
     await page.getByRole("button", { name: "Iniciar partido" }).click();
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 2; i++) {
       await page.waitForTimeout(550);                                              // protección contra doble toque (OFF-14)
       await page.getByLabel(/^Goles de Real Alajuela/).fill(String(i));
       await page.getByRole("button", { name: "Guardar marcador" }).click();
       await expect(page.getByTestId("pendientes")).toHaveText(String(i + 1));
     }
+    await page.getByRole("button", { name: "Registrar evento" }).click();
+    await expect(page.getByTestId("pendientes")).toHaveText("4");
+    await expect(page.getByTestId("confirmacion-local")).not.toContainText("Posible duplicado");
+    await page.waitForTimeout(550);
+    await page.getByRole("button", { name: "Registrar evento" }).click();         // OFF-14: advierte, pero no impide
+    await expect(page.getByTestId("confirmacion-local")).toContainText("Posible duplicado");
+    await expect(page.getByTestId("pendientes")).toHaveText("5");
+    await expect(page.getByTestId("advertencia-local")).toBeVisible();
     const antes = await colaLocal(page);
     expect(antes).toHaveLength(5);
 
@@ -137,6 +146,9 @@ test.describe.serial("5G: PWA y red débil", () => {
   test("OFF-20: lo que el servidor rechazó aparece en el panel de quien administra, sin el contenido de la captura", async ({ browser }) => {
     await llamar("/rpc/quitar_editor", dueno, { torneo_id: torneo, partido_id: partido, motivo: "Reasignación sintética" });
     await ctx.unroute("**/rpc/sincronizar_lote");
+    const pa = (await llamar("/rpc/obtener_resultados", dueno, { torneo_id: torneo })).jornadas[0].partidos[0];
+    const manana = new Date(Date.now() + 18 * 3600_000).toISOString().slice(0, 10);   // 24 h menos 6 h de diferencia horaria
+    await llamar("/rpc/ajustar_partido", dueno, { torneo_id: torneo, partido_id: partido, version_base: pa.version, cambios: { fecha: manana, hora: "12:00" } });
     await iniciarSesion(page, "editor_e2e_5g");
     await expect(page.getByTestId("indicador-conexion")).toContainText("rechazada", { timeout: 20_000 });
     const c2 = await nuevoContexto(browser); const adm = await c2.newPage();
@@ -148,6 +160,7 @@ test.describe.serial("5G: PWA y red débil", () => {
       await adm.goto(`/#/torneos/${torneo}/resultados`);
       const s = adm.getByTestId("incidencias");
       await expect(s).toContainText("Rechazadas: 1");
+      await expect(adm.getByTestId("sin-editor")).toContainText("próximas 48 horas");
       await s.getByText("Ver detalle").click();
       await expect(s.getByTestId("incidencia")).toContainText(/(Real Alajuela – Cartago FC|Cartago FC – Real Alajuela) \(jornada 1\)/);
       await expect(s.getByTestId("incidencia")).toContainText("Ya no tiene permiso sobre este partido");

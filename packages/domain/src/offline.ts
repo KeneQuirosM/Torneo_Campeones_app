@@ -236,6 +236,11 @@ export async function sincronizar(cola: Cola, o: OpcionesSync): Promise<InformeS
 export const esperaReintento = (intentos: number): number => Math.min(2 ** Math.max(1, intentos) * 1000, 60_000);
 /** OFF-13: avisa si el reloj del dispositivo difiere más de 5 min del servidor. El orden lo da la secuencia, no la hora. */
 export const relojDesfasado = (horaServidor: string, ahora: number): boolean => Math.abs(Date.parse(horaServidor) - ahora) > DESFASE_RELOJ_MS;
+/** OFF-14: mismo tipo y jugador en ≤ 60 s. Solo advierte: podría ser legítimo y nunca se rechaza por contenido. */
+export function posibleDuplicado(ops: OperacionLocal[], datos: Record<string, unknown>, ahora: number): boolean {
+  return ops.some((o) => o.tipo === "evento" && o.operacion === "registrar" && o.estado !== "rechazada" && o.datos["tipo"] === datos["tipo"] && o.datos["jugador_id"] === datos["jugador_id"]
+    && ahora - o.capturada_en >= 0 && ahora - o.capturada_en <= 60_000);
+}
 /** OFF-24: único contenido exportable mientras Q-43 siga pendiente (sin eventos, minutos ni dorsales). */
 export function exportarResumen(partido: { partido_id: string; local: string; visitante: string }, p: Proyeccion): string {
   return `partido ${partido.partido_id}\n${partido.local} ${p.goles_local} - ${p.goles_visitante} ${partido.visitante}\n(marcador local, no oficial)`;

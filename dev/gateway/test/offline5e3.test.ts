@@ -12,7 +12,7 @@ import type { Fixtures } from "../../scripts/sembrar.ts";
 import { cargarConfig } from "../src/config.ts";
 import { iniciarPasarela, type Pasarela } from "../src/server.ts";
 import { codigo, paso } from "../src/totp.ts";
-import { AlmacenMemoria, Cola, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
+import { AlmacenMemoria, Cola, alertaSinEditor, posibleDuplicado, ErrorCola, RETENCION_DIAS, MAX_OPERACIONES, MAX_LOTE, proyectar, sincronizar, SinConexion, SesionInvalida, type OperacionLocal, type ResultadoLote } from "../../../packages/domain/src/index.ts";
 
 const BD = process.env["DEV_DB"] ?? "torneo_test_gw";
 const fx = JSON.parse(readFileSync(join(RAIZ, ".dev", `fixtures.${BD}.json`), "utf8")) as Fixtures;
@@ -513,6 +513,30 @@ describe("OFF-20: incidencias visibles para la administración", () => {
     expect((await listar(a, ed)).estado).toBe(403);
     expect((await rpc("listar_incidencias_sin_conexion", undefined, { torneo_id: a.id })).estado).toBe(401);
     expect((await rpc("listar_incidencias_sin_conexion", dueno, { torneo_id: a.id, extra: 1 })).estado).toBe(422);
+  });
+});
+
+describe("avisos (OFF-14, RF-ADM-04 a)", () => {
+  it("posible duplicado: mismo tipo y jugador en ≤ 60 s; no con otro tipo, otro jugador o pasado el minuto", async () => {
+    let ahora = 1_800_000_000_000; const cola = await Cola.abrir(new AlmacenMemoria(), "u1", () => ahora);
+    const gol = { tipo: "gol", jugador_id: "j1", modo: "nuevo" };
+    expect(posibleDuplicado(cola.ops, gol, ahora)).toBe(false);
+    await cola.agregar({ torneo_id: randomUUID(), partido_id: randomUUID(), tipo: "evento", operacion: "registrar", version_base: 1, datos: gol }, randomUUID());
+    ahora += 60_000;
+    expect(posibleDuplicado(cola.ops, gol, ahora)).toBe(true);
+    expect(posibleDuplicado(cola.ops, { ...gol, tipo: "amarilla" }, ahora)).toBe(false);
+    expect(posibleDuplicado(cola.ops, { ...gol, jugador_id: "j2" }, ahora)).toBe(false);
+    expect(posibleDuplicado(cola.ops, gol, ahora + 1)).toBe(false);
+  });
+  it("partido sin editor: ventana de 48 h en hora de Costa Rica; no con editor, sin fecha o ya jugado", () => {
+    const p = { estado: "programado", fecha: "2026-12-26", hora: "10:00", editor: null }; const inicio = Date.parse("2026-12-26T16:00:00Z"); const H = 3600_000;
+    expect(alertaSinEditor(p, inicio - 48 * H - 1)).toBeNull();
+    expect(alertaSinEditor(p, inicio - 48 * H)).toBe("proximo");
+    expect(alertaSinEditor(p, inicio)).toBe("vencido");
+    expect(alertaSinEditor({ ...p, hora: null }, inicio)).toBe("proximo");
+    expect(alertaSinEditor({ ...p, editor: { correo: "x" } }, inicio)).toBeNull();
+    expect(alertaSinEditor({ ...p, fecha: null }, inicio)).toBeNull();
+    expect(alertaSinEditor({ ...p, estado: "finalizado" }, inicio)).toBeNull();
   });
 });
 

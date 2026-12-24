@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { proyectar, exportarResumen, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
+import { posibleDuplicado, proyectar, exportarResumen, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
 import { Aviso, Boton, Chip, InsigniaEquipo } from "@torneo/ui";
 import { sinConexion, type EstadoServicio } from "./servicio.ts";
 import { MOTIVOS } from "./motivos.ts";
@@ -70,6 +70,7 @@ export function Captura({ token, alPerder }: { token: string; alPerder: (e: unkn
         {prep ? <>Listo para trabajar sin conexión — preparado {hora(prep.preparado_en)}</> : "Sin preparar"}
         {viejo ? <> · <strong>Preparado hace más de 24 h: vuelva a preparar con conexión.</strong></> : null}
       </p>
+      <p class="tc-ayuda" data-testid="advertencia-local">Lo guardado en este dispositivo no se conserva indefinidamente y el navegador puede eliminarlo. Sincronice cuanto antes.</p>
       <p><Boton variante="contorno" onClick={() => void preparar()} disabled={preparando || !navigator.onLine}>{preparando ? "Preparando…" : prep ? "Volver a preparar" : "Preparar este dispositivo"}</Boton></p>
       {prep && prep.partidos.length === 0 ? <Aviso tono="info">No tiene partidos asignados pendientes de jugar.</Aviso> : null}
       <ul class="tc-tarjetas" aria-label="Partidos preparados">
@@ -99,9 +100,10 @@ function TarjetaCaptura({ p }: { p: PartidoPreparado }): JSX.Element {
   const guardar = async (operacion: string, tipoOp: "partido" | "evento", datos: Record<string, unknown>, meta: Record<string, unknown> = {}, texto: string): Promise<void> => {
     // OFF-14: el mismo toque repetido en ≤500 ms no duplica la operación.
     const t = Date.now(), k = `${operacion}:${JSON.stringify(datos)}`; if (k === ultimo.current.k && t - ultimo.current.t < 500) return; ultimo.current = { k, t };
+    const repetido = tipoOp === "evento" && posibleDuplicado(ops, datos, t);
     try {
       const o = await sinConexion.capturar({ torneo_id: p.torneo_id, partido_id: p.partido_id, tipo: tipoOp, operacion, version_base: version, datos, meta });
-      setDeshacerId(o.id); setMsg(`${texto} Guardado en este dispositivo${s.enLinea ? "; enviando al servidor." : "; se enviará al reconectar."}`);
+      setDeshacerId(o.id); setMsg(`${repetido ? "Posible duplicado: ya registró el mismo evento de ese jugador hace menos de un minuto. Si fue un error, deshágalo. " : ""}${texto} Guardado en este dispositivo${s.enLinea ? "; enviando al servidor." : "; se enviará al reconectar."}`);
     } catch (e) { setMsg((e as { codigo?: string }).codigo === "cola_llena" ? "El almacenamiento local está lleno. Sincronice antes de seguir capturando." : "No se pudo guardar en este dispositivo."); }
   };
   const lado = (inscripcion: string): "local" | "visitante" => (inscripcion === p.local.id ? "local" : "visitante");
