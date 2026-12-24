@@ -56,6 +56,15 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
     if (!res) throw new ErrorRuta5d(500, "error_interno");
     return res.estado;
   };
+  // OFF-20: metadatos mínimos de lo recibido que quedó en conflicto o rechazado. Quien no tiene ni tuvo relación con el partido no deja rastro en él.
+  const incidencia = async (op: (typeof ops)[number], estado: "en_conflicto" | "rechazada", codigo: string): Promise<void> => {
+    try {
+      await bd.conIdentidad(r, (c) => c.query("SELECT app.registrar_incidencia_sin_conexion($1, $2, $3, $4, $5, $6, $7, $8)",
+        [torneo, partido, op.clave, op.secuencia, op.tipo, op.operacion, estado, /^[a-z0-9_]{1,60}$/.test(codigo) ? codigo : "rechazada"]));
+    } catch (e) {
+      if (!["TC403", "TC422"].includes(String((e as { code?: string }).code))) throw e;
+    }
+  };
   const resultados: ResultadoOperacion[] = [];
   let base: number | null = null;   // versión confirmada por la operación anterior del lote
   let bloqueo: string | null = null;
@@ -70,6 +79,7 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
       const codigo = ver === "hueco" ? "secuencia_con_hueco" : ver === "secuencia_reutilizada" ? "secuencia_reutilizada" : ver === "rechazada_previa" ? "operacion_rechazada_previa" : "operacion_anterior";
       // Un hueco o una secuencia reutilizada son anomalías: requieren decisión de la persona. Lo rechazado antes sigue rechazado (D-11); lo posterior queda bloqueado.
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: ver === "bloqueada_por_rechazo" ? "bloqueada" : alto ? "en_conflicto" : "rechazada", codigo, motivo: null, repetida: false, version_servidor: null, partido: null });
+      if (ver !== "bloqueada_por_rechazo") await incidencia(op, alto ? "en_conflicto" : "rechazada", codigo);
       if (ver !== "bloqueada_por_rechazo") bloqueo = `fallo_en_secuencia_${op.secuencia}`;
       continue;
     }
@@ -118,6 +128,7 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
       const parcial = (h.cuerpo["partido"] ?? null) as Record<string, unknown> | null;
       const vigente = typeof h.cuerpo["version_vigente"] === "number" ? (h.cuerpo["version_vigente"] as number) : null;
       if (!conflicto && ver === "siguiente") await marca(op, "rechazada");   // D-11: una operación rechazada no vuelve a ser válida reenviándola
+      await incidencia(op, conflicto ? "en_conflicto" : "rechazada", codigo);
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: conflicto ? "en_conflicto" : "rechazada", codigo, motivo: typeof h.cuerpo["motivo"] === "string" ? (h.cuerpo["motivo"] as string) : null, repetida: false, version_servidor: vigente, partido: parcial });
       bloqueo = `fallo_en_secuencia_${op.secuencia}`;
     }

@@ -1,5 +1,7 @@
 // 5E-3 · Cola local sin conexión (OFF-03…OFF-25). Lógica pura y verificable; el almacenamiento (IndexedDB) se inyecta.
 // Una operación local pendiente NUNCA es un resultado oficial: PostgreSQL decide al sincronizar (autorización, versión, idempotencia).
+/** OFF-16: versión del formato en que se guarda la cola. Al cambiar `OperacionLocal` de forma incompatible: subirla y migrar, o quitar la anterior de compatibles. */
+export const FORMATOS_COLA_COMPATIBLES: readonly number[] = [1];
 export const FORMATO_COLA = 1;
 export const MAX_LOTE = 50;
 export const MAX_OPERACIONES = 500;          // OFF-17: tope local; al alcanzarlo se avisa y no se captura más

@@ -24,18 +24,25 @@ function abrir(): Promise<IDBDatabase | null> {
     } catch { res(null); }
   });
 }
-async function leerKv<T>(clave: string): Promise<T | undefined> {
+export async function leerKv<T>(clave: string): Promise<T | undefined> {
   const db = await abrir(); if (!db) return undefined;
   return new Promise((res) => { try { const rq = db.transaction("kv").objectStore("kv").get(clave); rq.onsuccess = () => res(rq.result as T | undefined); rq.onerror = () => res(undefined); } catch { res(undefined); } });
 }
-async function escribirKv(clave: string, valor: unknown): Promise<boolean> {
+export async function escribirKv(clave: string, valor: unknown): Promise<boolean> {
   const db = await abrir(); if (!db) return false;
   return new Promise((res) => { try { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(valor, clave); tx.oncomplete = () => res(true); tx.onerror = () => res(false); tx.onabort = () => res(false); } catch { res(false); } });
 }
-async function borrarKv(clave: string): Promise<void> {
+export async function borrarKv(clave: string): Promise<void> {
   const db = await abrir(); if (!db) return;
   await new Promise<void>((res) => { try { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").delete(clave); tx.oncomplete = () => res(); tx.onerror = () => res(); } catch { res(); } });
 }
+
+export async function clavesKv(prefijo: string): Promise<string[]> {
+  const db = await abrir(); if (!db) return [];
+  return new Promise((res) => { try { const rq = db.transaction("kv").objectStore("kv").getAllKeys(); rq.onsuccess = () => res(rq.result.map(String).filter((k) => k.startsWith(prefijo))); rq.onerror = () => res([]); } catch { res([]); } });
+}
+/** Operaciones de CUALQUIER usuario del dispositivo que el servidor aún no confirmó (solo el número; OFF-16). */
+export const operacionesSinConfirmar = async (): Promise<number> => ((await leerKv<OperacionLocal[]>("cola")) ?? []).filter((o) => o.estado !== "confirmada").length;
 
 /** Cola: un único registro versionado con TODAS las operaciones de TODOS los usuarios del dispositivo; la lógica de dominio las aísla por usuario. */
 export class AlmacenIndexedDb implements Almacen {

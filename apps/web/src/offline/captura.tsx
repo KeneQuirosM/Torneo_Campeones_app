@@ -3,6 +3,7 @@ import type { JSX } from "preact";
 import { proyectar, exportarResumen, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
 import { Aviso, Boton, Chip, InsigniaEquipo } from "@torneo/ui";
 import { sinConexion, type EstadoServicio } from "./servicio.ts";
+import { MOTIVOS } from "./motivos.ts";
 import type { PartidoPreparado } from "./almacen.ts";
 
 /** Se suscribe al servicio: el componente se vuelve a pintar con cada cambio de conexión, cola o sincronización. */
@@ -36,13 +37,6 @@ const ETQ_OP: Record<string, string> = { iniciar: "Iniciar partido", marcador: "
 const ETQ_EST: Record<OperacionLocal["estado"], string> = { pendiente: "Pendiente de enviar", enviando: "Enviando", confirmada: "Confirmada por el servidor", en_conflicto: "En conflicto: requiere su decisión", rechazada: "Rechazada por el servidor" };
 const ICO_EST: Record<OperacionLocal["estado"], string> = { pendiente: "◔", enviando: "↻", confirmada: "✓", en_conflicto: "⚠", rechazada: "✕" };
 const TONO_EST: Record<OperacionLocal["estado"], "ok" | "aviso" | "error" | undefined> = { pendiente: "aviso", enviando: "aviso", confirmada: "ok", en_conflicto: "error", rechazada: "error" };
-const MOTIVOS: Record<string, string> = {
-  version_desactualizada: "Otra persona cambió el partido antes de que se enviara.", transicion_no_permitida: "El partido ya no admite esta acción en su estado actual.",
-  partido_no_admite_eventos: "El partido ya no admite eventos.", jugador_no_activo: "El jugador ya no está activo.", sin_cambios: "No cambiaba nada respecto del estado actual.",
-  acceso_denegado: "Ya no tiene permiso sobre este partido.", sesion_no_vigente: "La sesión ya no está vigente.", clave_idempotencia_reutilizada: "Operación duplicada con datos distintos.",
-  secuencia_con_hueco: "Falta una operación anterior en el servidor: no se aplicó nada de esta serie. Descártela o revise con quien administra el torneo.", secuencia_reutilizada: "El servidor ya registró otra operación con esa posición.", operacion_rechazada_previa: "El servidor ya rechazó esta operación y no se vuelve a aceptar. Descártela y capture de nuevo si corresponde.",
-  marcador_maximo: "Marcador fuera de rango.", jugador_fuera_del_partido: "El jugador no pertenece a este partido.", confirmacion_requerida: "Falta confirmar la finalización.",
-};
 const textoOp = (o: OperacionLocal, p: PartidoPreparado | undefined): string => {
   if (o.tipo === "evento") {
     const j = p?.jugadores.find((x) => x.id === o.datos["jugador_id"]);
@@ -76,7 +70,7 @@ export function Captura({ token, alPerder }: { token: string; alPerder: (e: unkn
         {prep ? <>Listo para trabajar sin conexión — preparado {hora(prep.preparado_en)}</> : "Sin preparar"}
         {viejo ? <> · <strong>Preparado hace más de 24 h: vuelva a preparar con conexión.</strong></> : null}
       </p>
-      <p><Boton variante="secundario" onClick={() => void preparar()} disabled={preparando || !navigator.onLine}>{preparando ? "Preparando…" : prep ? "Volver a preparar" : "Preparar este dispositivo"}</Boton></p>
+      <p><Boton variante="contorno" onClick={() => void preparar()} disabled={preparando || !navigator.onLine}>{preparando ? "Preparando…" : prep ? "Volver a preparar" : "Preparar este dispositivo"}</Boton></p>
       {prep && prep.partidos.length === 0 ? <Aviso tono="info">No tiene partidos asignados pendientes de jugar.</Aviso> : null}
       <ul class="tc-tarjetas" aria-label="Partidos preparados">
         {prep?.partidos.map((p) => <li key={p.partido_id}><TarjetaCaptura p={p} /></li>)}
@@ -149,7 +143,7 @@ function TarjetaCaptura({ p }: { p: PartidoPreparado }): JSX.Element {
           </fieldset>
           <fieldset class="tc-fieldset"><legend>Suspender o finalizar</legend>
             <label>Motivo de la suspensión <input value={motivo} maxLength={200} onInput={(e) => setMotivo((e.target as HTMLInputElement).value)} /></label>{" "}
-            <Boton variante="secundario" disabled={motivo.trim().length < 3} onClick={() => void guardar("suspender", "partido", { motivo: motivo.trim() }, {}, "Suspensión.")}>Suspender</Boton>
+            <Boton variante="contorno" disabled={motivo.trim().length < 3} onClick={() => void guardar("suspender", "partido", { motivo: motivo.trim() }, {}, "Suspensión.")}>Suspender</Boton>
             <p><label><input type="checkbox" checked={confirma} onChange={(e) => setConfirma((e.target as HTMLInputElement).checked)} /> Confirmo que el marcador {proy.goles_local} - {proy.goles_visitante} es el final</label></p>
             <Boton disabled={!confirma} onClick={() => { void guardar("finalizar", "partido", { goles_local: proy.goles_local, goles_visitante: proy.goles_visitante, confirma: true }, {}, "Finalización pendiente."); setConfirma(false); }}>Finalizar (se confirma al sincronizar)</Boton>
           </fieldset>
@@ -195,9 +189,9 @@ function Cola(): JSX.Element | null {
                     {o.codigo ? <p>{MOTIVOS[o.codigo] ?? "El servidor no pudo aplicar esta operación."}</p> : null}
                     {o.estado === "en_conflicto" || o.estado === "rechazada" ? (
                       <p>
-                        {o.estado === "en_conflicto" && o.codigo === "version_desactualizada" ? <><Boton variante="secundario" onClick={() => void sinConexion.reaplicar(o.id)}>Aplicar sobre la versión actual</Boton>{" "}</> : null}
-                        <Boton variante="secundario" onClick={() => { if (window.confirm("¿Descartar esta operación y las posteriores de este partido que aún no se enviaron? No se puede deshacer.")) void sinConexion.descartar(o.id); }}>Descartar…</Boton>{" "}
-                        {p ? <Boton variante="secundario" onClick={() => setExportado(exportarResumen({ partido_id: pid, local: p.local.abreviatura, visitante: p.visitante.abreviatura }, proyectar(p.base, cola.deUsuario(pid))))}>Copiar resumen</Boton> : null}
+                        {o.estado === "en_conflicto" && o.codigo === "version_desactualizada" ? <><Boton variante="contorno" onClick={() => void sinConexion.reaplicar(o.id)}>Aplicar sobre la versión actual</Boton>{" "}</> : null}
+                        <Boton variante="contorno" onClick={() => { if (window.confirm("¿Descartar esta operación y las posteriores de este partido que aún no se enviaron? No se puede deshacer.")) void sinConexion.descartar(o.id); }}>Descartar…</Boton>{" "}
+                        {p ? <Boton variante="contorno" onClick={() => setExportado(exportarResumen({ partido_id: pid, local: p.local.abreviatura, visitante: p.visitante.abreviatura }, proyectar(p.base, cola.deUsuario(pid))))}>Copiar resumen</Boton> : null}
                       </p>
                     ) : null}
                   </li>

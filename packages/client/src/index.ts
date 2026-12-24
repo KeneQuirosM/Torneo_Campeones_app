@@ -225,6 +225,11 @@ export interface ResultadoOperacionLote {
   clave: string; secuencia: number; estado: "confirmada" | "en_conflicto" | "rechazada" | "bloqueada"; codigo: string | null; motivo: string | null;
   repetida: boolean; version_servidor: number | null; partido: PartidoResultado | null;
 }
+export interface IncidenciaSinConexion {
+  id: number; creado_en: string; partido_id: string; tipo: "partido" | "evento"; operacion: string; secuencia: number;
+  estado: "en_conflicto" | "rechazada"; codigo: string; editor: string | null;
+}
+export interface VistaIncidencias { ok: true; resumen: { en_conflicto: number; rechazadas: number }; items: IncidenciaSinConexion[] }
 export interface RespuestaLote { ok: true; resultados: ResultadoOperacionLote[]; hora_servidor: string }
 
 export interface ConfigCliente {
@@ -363,6 +368,7 @@ export function crearCliente(cfg: ConfigCliente) {
     misPartidos: (token: string) => llamar<{ ok: true; items: MiPartido[] }>(`${cfg.rpcBase}/mis_partidos`, token, {}),
     historialPartido: (token: string, torneo_id: string, partido_id: string) =>
       llamar<{ ok: true; items: EntradaHistorial[] }>(`${cfg.rpcBase}/historial_partido`, token, { torneo_id, partido_id }),
+    listarIncidenciasSinConexion: (token: string, torneo_id: string) => llamar<VistaIncidencias>(`${cfg.rpcBase}/listar_incidencias_sin_conexion`, token, { torneo_id }),
     /** La clave de idempotencia la genera la interfaz por intención y se reutiliza en los reintentos de esa misma intención. */
     operarPartido: (token: string, d: SolicitudOperacion) => llamar<RespuestaOperacion>(`${cfg.rpcBase}/operar_partido`, token, d as unknown as Record<string, unknown>),
     // ----- 5E-2 -----

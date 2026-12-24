@@ -1,7 +1,7 @@
 # CONTEXTO — Torneo de Campeones
 
 > Archivo de arranque rápido. Resume el estado actual y enlaza a la documentación; no la duplica. **Actualizarlo cuando cambie el estado del producto.**
-> Última actualización: 2026-12-12.
+> Última actualización: 2026-12-24.
 
 ## 1. Objetivo y alcance del MVP
 PWA en español (Costa Rica) para gestionar torneos de fútbol de liga: torneos y reglamento, equipos/inscripciones, calendario, resultados y eventos, tabla y vistas públicas, uso con red débil. Hoy **solo desarrollo con datos sintéticos** (`*@ejemplo.invalid`); sin usuarios reales ni producción.
@@ -14,7 +14,7 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 - Operaciones sensibles (RT-14): auditoría independiente de intentos P-A (`iniciar_intento` → operación → `cerrar_intento` en la pasarela).
 - Autenticación/segundo factor/correo **simulados** (adaptador de desarrollo). Diseño: [`02-arquitectura-adr.md`](docs/torneo-campeones/02-arquitectura-adr.md), [`04-diseno-tecnico.md`](docs/torneo-campeones/04-diseno-tecnico.md) (§17–22 = 5A–5E).
 
-## 3. Estado de módulos (migraciones 001–017)
+## 3. Estado de módulos (migraciones 001–021)
 | Módulo | Estado | Contenido |
 |---|---|---|
 | 5A | Aceptado en desarrollo | Base, sesión, perfil, `acceso_panel` |
@@ -25,8 +25,9 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5F público mínimo | **Aceptado en desarrollo con condiciones pendientes** (2026-12-12) — 5F completo NO cerrado | Publicar/despublicar torneo (migración 019; solo `borrador`↔`publicado`), consulta pública SIN sesión de lista, torneo, calendario/resultados y clasificación (solo jornadas publicadas y resultados oficiales; lista blanca; `anon`); enlace `#/publico/<id>` |
 | 5F-lite | Integrado en `main` en desarrollo (código funcional `895316e`, 2026-12-12) | Clasificación calculada en BD desde marcadores oficiales (migración 018): PJ/G/E/P/GF/GC/DG/Pts, desempates configurables, W.O. simple y doble, avance por jornada, filtro «hasta jornada»; vista «Clasificación» (solo dueño/organizador) |
 | 5E-2 | Aceptado en desarrollo | Jugadores y plantillas (homónimos, dorsales, bajas), eventos (gol, autogol, tarjetas), conciliación, corrección atómica |
-| 5E-3 | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES** (rama `claude/5e3-offline`, sin integrar en `main`) | Captura y sincronización sin conexión de las operaciones deportivas aprobadas (OFF-01): iniciar, marcador, evento (registrar), suspender, reanudar, finalizar. Cola local persistente (IndexedDB) por usuario; endpoint `/rpc/sincronizar_lote` (lote contiguo ≤50 por partido; reutiliza `operar_partido`/`operar_evento`; migración 020 persiste la secuencia por usuario/partido/serie); estados pendiente/enviando/confirmada/en conflicto/rechazada; ruta `#/captura` |
-| 5F / 5G | No iniciados | Tabla y calendario públicos / PWA, red débil, piloto |
+| 5E-3 | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES** (integrado en `main`, `c7179fc`) | Captura y sincronización sin conexión de las operaciones deportivas aprobadas (OFF-01): iniciar, marcador, evento (registrar), suspender, reanudar, finalizar. Cola local persistente (IndexedDB) por usuario; endpoint `/rpc/sincronizar_lote` (lote contiguo ≤50 por partido; reutiliza `operar_partido`/`operar_evento`; migración 020 persiste la secuencia por usuario/partido/serie); estados pendiente/enviando/confirmada/en conflicto/rechazada; ruta `#/captura` |
+| 5G (parcial) | En desarrollo, rama `claude/5g-pwa`, sin integrar | PWA: manifiesto, guía `#/instalar`, `pwa/sw.js` (guarda solo el cascarón; nunca respuestas de la API), última versión pública visitada en IndexedDB (7 días, se borra al despublicar), actualización a petición que conserva la cola (`FORMATO_COLA`/`FORMATOS_COLA_COMPATIBLES`). OFF-20: migración 021 e incidencias en «Resultados». Pendiente: dispositivos reales (iOS/Android), piloto |
+| 5F completo | Pendiente | Ver §8 |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
 ## 4. Decisiones aprobadas que afectan el desarrollo
@@ -45,13 +46,13 @@ Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitac
 ## 6. Comandos de validación
 ```bash
 pnpm typecheck && pnpm build
-pnpm test:bd                 # pgTAP (recrea la base y aplica 001→019)
+pnpm test:bd                 # pgTAP (recrea la base y aplica 001→021)
 pnpm test:gateway            # Vitest (filtro opcional: pnpm test:gateway <nombre>)
 pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; restaurar las ajenas con git checkout)
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (rama 5E-3): pgTAP 1252/0 · Vitest 217/217 · Playwright 83/83 (en `main` con 5F: 1225/197/72). Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (`claude/5g-pwa`): pgTAP 1275/0 · Vitest 219/219 · Playwright 89/89. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).
@@ -69,13 +70,12 @@ Referencia estable (rama 5E-3): pgTAP 1252/0 · Vitest 217/217 · Playwright 83/
 Reutilizar lo existente · entregas funcionales y demostrables · agrupar tareas relacionadas · sin auditorías repetitivas · decisiones técnicas rutinarias autónomas dentro del alcance · aprobación solo para negocio, seguridad, arquitectura, costos o producción · pruebas y regresión siempre, sin debilitarlas · documentación mínima suficiente · backlog para lo no indispensable · sin nuevas fases extensas de planificación.
 **Informes breves:** (1) qué funciona, (2) qué cambió, (3) pruebas, (4) commit y rama, (5) bloqueos y siguiente bloque.
 
-## 5E-3 sin conexión (rama `claude/5e3-offline`, desarrollo)
+## 5E-3 sin conexión (en `main`, desarrollo)
 
 - **Disponible sin conexión** (solo editor asignado, partidos preparados): iniciar, marcador, registrar evento (gol/autogol/amarilla/roja), suspender, reanudar, finalizar (queda «finalización pendiente»). **Solo en línea**: W.O., revertir W.O., corregir, anular eventos y toda operación administrativa.
 - **Autoridad**: PostgreSQL. Cada operación del lote la vuelve a autorizar con la sesión, el rol y la asignación vigentes al sincronizar (OFF-22); un dato local es siempre «Local, sin confirmar». Idempotencia por id de cliente; reenvíos devuelven `repetida`.
 - **Conflictos (solo política aprobada §9.4)**: evento con versión vieja se acepta una vez con la versión vigente (fila 1); marcador/estado con versión vieja o estado cambiado → «en conflicto» y decide la persona (aplicar sobre la versión actual, o descartar con confirmación); sin permiso/sesión → «rechazada». Tras el primer fallo del partido el resto queda «bloqueada por operación anterior»; otros partidos continúan. Nunca se descarta en silencio; retención 30 días con avisos a 7 y 1 día.
 - **Secuencia (OFF-25, cierre)**: migración 020 (`app.secuencia_sin_conexion` + `app.serie_sin_conexion`, anexado, RLS forzada) registra por usuario/partido/serie qué secuencias se aplicaron o rechazaron. El servidor rechaza huecos y lotes fuera de orden, una secuencia o clave reutilizada con otra, y lo posterior a una rechazada; una rechazada nunca vuelve a ser válida al reenviarla (D-11). `descartar` abre una serie nueva desde 1. La idempotencia de OFF-06 sigue siendo de `operar_*`.
-- **Qué se recupera tras cerrar/recargar**: con la pestaña cerrada o recargada la cola local (IndexedDB) se conserva —incluidas operaciones pendientes, en conflicto y rechazadas, y la preparación del dispositivo— pero **la sesión no** (token solo en memoria): hay que volver a iniciar sesión **con conexión**; entonces se revalidan permisos (OFF-22/23) y se sincroniza solo. **Recargar sin conexión** falla (no hay service worker/PWA: 5G) y no se pierde nada. Sin sesión no se puede preparar el dispositivo ni sincronizar. Si el almacenamiento falla o se llena (tope 500 operaciones), la captura se rechaza con aviso y la cola queda consistente. Dos pestañas del **mismo** usuario sobre la misma cola no están coordinadas (usar una); usuarios distintos sí quedan aislados.
-- **Límites conocidos (pendientes)**: PWA/service worker y recarga sin red (5G); preparación solo para editor asignado (no dueño/organizador); sin anular eventos confirmados offline; OFF-20 (consulta de incidencias por organizador) no implementado; datos locales sin cifrar (no se promete); exportación solo id de partido, abreviaturas y marcador (Q-43 pendiente: sin eventos); las filas de `secuencia_sin_conexion` no tienen política de purga (decisión de retención del servidor pendiente).
-- **Entorno de pruebas (acción manual)**: las bases desechables `torneo_test_bd` y `torneo_test_gw` quedaron a medias tras un fallo de migración durante el desarrollo y las herramientas se niegan a recrearlas (sin marca de entorno). Hay que borrarlas (`DROP DATABASE … WITH (FORCE)`) antes de volver a ejecutar `probar-bd.ts` / `probar-gateway.ts`; los resultados de este cierre se obtuvieron en bases equivalentes recién creadas (`torneo_test_x5*`, también desechables).
+- **Qué se recupera tras cerrar/recargar**: con la pestaña cerrada o recargada la cola local (IndexedDB) se conserva —incluidas operaciones pendientes, en conflicto y rechazadas, y la preparación del dispositivo— pero **la sesión no** (token solo en memoria): hay que volver a iniciar sesión **con conexión**; entonces se revalidan permisos (OFF-22/23) y se sincroniza solo. **Recargar sin conexión** abre la aplicación (5G) en «Acceso», sin mostrar la cola, y no se pierde nada. Sin sesión no se puede preparar el dispositivo ni sincronizar. Si el almacenamiento falla o se llena (tope 500 operaciones), la captura se rechaza con aviso y la cola queda consistente. Dos pestañas del **mismo** usuario sobre la misma cola no están coordinadas (usar una); usuarios distintos sí quedan aislados.
+- **Límites conocidos (pendientes)**: captura tras recargar sin red (exigiría acceso local sin sesión: decisión de seguridad pendiente); preparación solo para editor asignado (no dueño/organizador); sin anular eventos confirmados offline; datos locales sin cifrar (no se promete); exportación solo id de partido, abreviaturas y marcador (Q-43 pendiente: sin eventos); las filas de `secuencia_sin_conexion` e `incidencia_sin_conexion` no tienen política de purga (decisión de retención del servidor pendiente).
 - **Incidencia a vigilar (no resuelta)**: fallo intermitente por timeout de 30 s en `resultados5e.spec.ts:211` («el editor ve solo su partido…») observado una vez en una corrida completa; pasa aislado y en corridas repetidas (72/72, 81/81). No se alteró el límite de tiempo; revisar si reaparece.

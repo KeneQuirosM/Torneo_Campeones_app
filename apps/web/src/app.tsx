@@ -12,17 +12,19 @@ import { Captura, IndicadorConexion } from "./offline/captura.tsx";
 import { sinConexion } from "./offline/servicio.ts";
 import { MiEquipo } from "./torneos/plantillas.tsx";
 import { SeccionPublica } from "./publico/publico.tsx";
+import { AvisoActualizacion } from "./pwa/actualizacion.tsx";
+import { Instalar } from "./pwa/instalar.tsx";
 import { MisAccesos } from "./accesos/mis-accesos.tsx";
 
-type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico" | "captura";
-const TITULOS: Record<Ruta, string> = { captura: "Trabajo sin conexión", ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo", publico: "Torneos publicados" };
+type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico" | "captura" | "instalar";
+const TITULOS: Record<Ruta, string> = { captura: "Trabajo sin conexión", instalar: "Instalar la aplicación", ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo", publico: "Torneos publicados" };
 const TOKEN_INVITACION = /^invitacion\/([A-Za-z0-9_-]{43})$/;
 
 // El token vive solo en memoria (no se persiste). Es una credencial sintética de desarrollo.
 interface Credencial { token: string; siguiente: SiguientePaso }
 
 const leerHash = (): string => window.location.hash.replace(/^#\/?/, "");
-const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo", "publico", "captura"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
+const baseRuta = (h: string): Ruta => (["ingresar", "mfa", "perfil", "panel", "torneos", "accesos", "invitacion", "mis-partidos", "mi-equipo", "publico", "captura", "instalar"] as const).find((r) => r === h.split("/")[0]) ?? "ingresar";
 
 export function App(): JSX.Element {
   const [hash, setHash] = useState<string>(leerHash());
@@ -54,7 +56,7 @@ export function App(): JSX.Element {
     if (primeraCarga.current) { primeraCarga.current = false; return; }
     titulo.current?.focus();
   }, [hash]);
-  useEffect(() => { if (!cred && ruta !== "ingresar" && ruta !== "invitacion" && ruta !== "publico") ir("ingresar"); }, [cred, ruta]);
+  useEffect(() => { if (!cred && ruta !== "ingresar" && ruta !== "invitacion" && ruta !== "publico" && ruta !== "instalar") ir("ingresar"); }, [cred, ruta]);
 
   const salirPorSesionPerdida = (e: unknown): boolean => {
     if (!esSesionPerdida(e)) return false;
@@ -86,6 +88,7 @@ export function App(): JSX.Element {
         {MODO_DESARROLLO ? (
           <Aviso tono="aviso" titulo="Entorno de desarrollo">Identidades, sesión y segundo factor simulados con datos ficticios. No es autenticación real.</Aviso>
         ) : null}
+        <AvisoActualizacion />
         <h1 ref={titulo} tabIndex={-1}>{TITULOS[ruta]}</h1>
         {confirmarSalida ? (
           <Aviso tono="aviso" titulo="Hay operaciones sin sincronizar" alerta>
@@ -96,10 +99,11 @@ export function App(): JSX.Element {
         ) : null}
         {ruta === "ingresar" && !AUTENTICACION_CONFIGURADA ? <Aviso tono="error" titulo="Autenticación no configurada" alerta>Este entorno no tiene un proveedor de autenticación configurado. No es posible iniciar sesión.</Aviso> : null}
         {ruta === "ingresar" && AUTENTICACION_CONFIGURADA ? <Ingresar aviso={aviso} alIniciar={(c) => { setAviso(null); setCred(c); if (tokenInv) setRetorno("invitacion"); ir(c.siguiente === "ninguno" ? (tokenInv ? "invitacion" : "perfil") : "mfa"); }} /> : null}
+        {ruta === "instalar" ? <Instalar /> : null}
         {ruta === "publico" ? <SeccionPublica ruta={hash} /> : null}
         {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
         {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
-        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/captura">Trabajo sin conexión</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a></p> : null}
+        {ruta === "perfil" && cred ? <p><a href="#/mis-partidos">Mis partidos (editor)</a> · <a href="#/captura">Trabajo sin conexión</a> · <a href="#/mi-equipo">Mi equipo (delegado)</a> · <a href="#/instalar">Instalar la aplicación</a></p> : null}
         {ruta === "mi-equipo" && cred ? <MiEquipo token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "captura" && cred ? <Captura token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "mis-partidos" && cred ? <MisPartidos token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
@@ -127,10 +131,17 @@ function Ingresar({ alIniciar, aviso }: { alIniciar: (c: Credencial) => void; av
       setError({ codigo: e instanceof ErrorApi ? e.codigo : null, texto: mensaje(e) });
     } finally { setCargando(false); }
   };
+  const [enLinea, setEnLinea] = useState(navigator.onLine);
+  useEffect(() => {
+    const f = (): void => setEnLinea(navigator.onLine);
+    window.addEventListener("online", f); window.addEventListener("offline", f);
+    return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); };
+  }, []);
   if (cargando) return <EstadoVista estado="cargando" mensaje="Iniciando sesión…" />;
   return (
     <form onSubmit={enviar} noValidate>
       <p>Para usuarios con invitación.</p>
+      {!enLinea ? <Aviso tono="aviso" titulo="Sin conexión">Para iniciar sesión necesita conexión. Lo que haya capturado en este dispositivo sigue guardado y se sincroniza cuando vuelva a entrar.</Aviso> : null}
       {aviso ? <Aviso tono="info" alerta>{aviso}</Aviso> : null}
       {error?.codigo === "sin_conexion" ? <EstadoVista estado="sin_conexion" /> : error ? <Aviso tono="error" titulo="No pudimos iniciar sesión" alerta>{error.texto}</Aviso> : null}
       <Campo id="correo" etiqueta="Correo electrónico" tipo="email" valor={correo} alCambiar={setCorreo} requerido autocompletar="username" />

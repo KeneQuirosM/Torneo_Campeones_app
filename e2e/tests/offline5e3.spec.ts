@@ -194,8 +194,10 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     await page.getByLabel(/^Goles de Cartago FC/).fill("8");
     await page.getByRole("button", { name: "Guardar marcador" }).click();
     await expect(pendientes(page)).toHaveText("1");
-    // Sin service worker (5G) la aplicación no se puede cargar sin red: la recarga falla y no hay sesión que restaurar.
-    await page.reload().catch(() => undefined);
+    // Con el service worker (5G) la aplicación abre sin red, pero la sesión vivía solo en memoria: no se restaura ni se muestra la cola.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Acceso", level: 1 })).toBeVisible();
+    await expect(page.getByText("Lo que haya capturado en este dispositivo sigue guardado")).toBeVisible();
     await expect(page.getByTestId("indicador-conexion")).toHaveCount(0);
     await ctx.setOffline(false);
     await page.goto("/#/ingresar"); await page.reload();

@@ -485,6 +485,37 @@ describe("revocación, aislamiento y reintentos inseguros", () => {
   });
 });
 
+describe("OFF-20: incidencias visibles para la administración", () => {
+  const listar = (a: Armado, token: string) => rpc("listar_incidencias_sin_conexion", token, { torneo_id: a.id });
+  it("registra conflicto y rechazo recibidos (también del editor reasignado), sin contenido, sin duplicar reenvíos y sin las bloqueadas", async () => {
+    const a = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const serie = randomUUID(); const marcador = { goles_local: 7, goles_visitante: 6 };
+    const op = (secuencia: number, operacion: string, datos: Record<string, unknown>, version_base: number) => ({ clave_idempotencia: randomUUID(), secuencia, tipo: "partido", operacion, version_base, datos });
+    const enviar = (token: string, s: string, operaciones: unknown[]) => rpc("sincronizar_lote", token, { torneo_id: a.id, partido_id: p.id, serie: s, operaciones });
+    expect((await enviar(ed, serie, [op(1, "iniciar", {}, p.version)])).json!["resultados"][0].estado).toBe("confirmada");
+    expect((await listar(a, dueno)).json).toMatchObject({ ok: true, resumen: { en_conflicto: 0, rechazadas: 0 }, items: [] });   // lo confirmado no es incidencia
+    const lote = [op(2, "marcador", marcador, p.version), op(3, "marcador", marcador, p.version)];                               // versión vieja → conflicto; la 3 queda bloqueada
+    for (let i = 0; i < 2; i++) expect((await enviar(ed, serie, lote)).json!["resultados"].map((x: { estado: string }) => x.estado)).toEqual(["en_conflicto", "bloqueada"]);
+    expect((await rpc("quitar_editor", dueno, { torneo_id: a.id, partido_id: p.id, motivo: "Reasignación sintética" })).estado).toBe(200);
+    expect((await enviar(ed, randomUUID(), [op(1, "marcador", marcador, p.version)])).json!["resultados"][0].estado).toBe("rechazada");
+    const r = await listar(a, dueno);
+    expect(r.json!["resumen"]).toEqual({ en_conflicto: 1, rechazadas: 1 });
+    expect(r.json!["items"].map((x: { estado: string; codigo: string }) => [x.estado, x.codigo])).toEqual([["rechazada", "acceso_denegado"], ["en_conflicto", "version_desactualizada"]]);
+    expect(r.json!["items"][0]).toMatchObject({ partido_id: p.id, operacion: "marcador", editor: usuario("editor_off5e3").correo });
+    expect(r.texto).not.toMatch(/goles|datos/);
+  });
+  it("aislamiento: un editor no las consulta, no aparecen en otro torneo y quien nunca estuvo en el partido no deja rastro", async () => {
+    const a = await armar(), b = await armar(); const p = a.partidos[0]!; await asignar(a, p, "editor_off5e3");
+    const lote = { torneo_id: a.id, partido_id: p.id, serie: randomUUID(), operaciones: [{ clave_idempotencia: randomUUID(), secuencia: 1, tipo: "partido", operacion: "iniciar", version_base: p.version, datos: {} }] };
+    expect((await rpc("sincronizar_lote", ed2, lote)).json!["resultados"][0].estado).toBe("rechazada");   // editor del torneo, nunca asignado a ESTE partido
+    expect((await rpc("sincronizar_lote", ed2, { ...lote, torneo_id: b.id })).json?.["resultados"]?.[0]?.estado).not.toBe("confirmada");
+    expect((await listar(b, dueno)).json!["items"]).toEqual([]);
+    expect((await listar(a, ed)).estado).toBe(403);
+    expect((await rpc("listar_incidencias_sin_conexion", undefined, { torneo_id: a.id })).estado).toBe(401);
+    expect((await rpc("listar_incidencias_sin_conexion", dueno, { torneo_id: a.id, extra: 1 })).estado).toBe(422);
+  });
+});
+
 describe("cola local: límites de almacenamiento y retención", () => {
   const base = { torneo_id: randomUUID(), partido_id: randomUUID(), tipo: "partido" as const, operacion: "marcador", version_base: 1, datos: { goles_local: 0, goles_visitante: 0 } };
   it("si el almacenamiento falla, la operación no queda a medias en memoria y la cola sigue consistente", async () => {

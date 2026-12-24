@@ -5,6 +5,7 @@ import { ErrorApi } from "@torneo/client";
 import { Aviso, Boton, Chip, EstadoVista, InsigniaEquipo } from "@torneo/ui";
 import { api } from "../api.ts";
 import { useCarga } from "../comun.ts";
+import { conCopia, conservarSolo, olvidarTorneo } from "./copias.ts";
 import { TablaClasificacion } from "../torneos/tabla-clasificacion.tsx";
 
 // 5F público mínimo: consulta SIN sesión de torneos publicados. Solo se muestra lo que la base entrega por sus contratos públicos de lista blanca
@@ -16,6 +17,32 @@ const fechaCorta = (f: string | null): string => (f ? new Date(`${f}T12:00:00`).
 const ETIQUETA: Record<EstadoPartido, string> = { programado: "Programado", en_juego: "En juego", suspendido: "Suspendido", finalizado: "Finalizado", wo: "W.O." };
 const TONO: Record<EstadoPartido, "ok" | "aviso" | "error" | undefined> = { programado: undefined, en_juego: "ok", suspendido: "aviso", finalizado: "ok", wo: "error" };
 const enlaceTorneo = (id: string): string => `${window.location.origin}${window.location.pathname}#/publico/${id}`;
+
+/** RF-PUB-06: copia guardada, con su hora y aviso de que puede estar desactualizada. */
+function AvisoCopia({ generado, alReintentar }: { generado: string; alReintentar: () => void }): JSX.Element {
+  // Con red débil el evento «online» puede llegar antes de que el servidor responda: se sondea y solo se recarga la vista cuando contesta (sin parpadeos).
+  useEffect(() => {
+    let vivo = true, t: ReturnType<typeof setTimeout>;
+    const sondear = async (): Promise<void> => {
+      clearTimeout(t);
+      const hay = navigator.onLine && await api.publicoTorneos().then(() => true, () => false);
+      if (!vivo) return;
+      if (hay) alReintentar(); else { clearTimeout(t); t = setTimeout(() => { void sondear(); }, 10_000); }
+    };
+    const alVolver = (): void => { void sondear(); };
+    t = setTimeout(alVolver, 1500);
+    window.addEventListener("online", alVolver);
+    return () => { vivo = false; clearTimeout(t); window.removeEventListener("online", alVolver); };
+  }, []);
+  return (
+    <div data-testid="aviso-copia">
+      <Aviso tono="aviso" titulo="Sin conexión">
+        Se muestra la última versión guardada en este dispositivo ({new Date(generado).toLocaleDateString("es-CR", { day: "numeric", month: "short", timeZone: "America/Costa_Rica" })}, {hora(generado)}). Puede estar desactualizada.
+        <p><Boton variante="contorno" onClick={alReintentar}>Reintentar</Boton></p>
+      </Aviso>
+    </div>
+  );
+}
 
 /** Enrutador público: #/publico (lista), #/publico/<id> (clasificación), #/publico/<id>/calendario (jornadas y resultados). */
 export function SeccionPublica({ ruta }: { ruta: string }): JSX.Element {
@@ -35,13 +62,15 @@ function NoEncontrado(): JSX.Element {
 }
 
 function Lista(): JSX.Element {
-  const [r, recargar] = useCarga(() => api.publicoTorneos(), sinPerder);
+  const [r, recargar] = useCarga(() => conCopia("lista", () => api.publicoTorneos()).then((x) => { if (!x.copia) void conservarSolo(x.datos.items.map((t) => t.id)); return x; }), sinPerder);
   if (r.estado === "cargando") return <EstadoVista estado="cargando" mensaje="Cargando los torneos…" />;
   if (r.estado !== "ok") return <EstadoVista estado={r.estado === "denegado" ? "error" : r.estado} alReintentar={recargar} />;
-  const items = r.datos.items;
+  const items = r.datos.datos.items;
   return (
     <>
+      {r.datos.copia ? <AvisoCopia generado={r.datos.datos.generado_en} alReintentar={recargar} /> : null}
       <p>Consulte resultados y clasificación sin iniciar sesión.</p>
+      <p class="tc-ayuda" data-testid="actualizado">Actualizado a las {hora(r.datos.datos.generado_en)}</p>
       {items.length === 0 ? (
         <Aviso tono="info" titulo="Aún no hay torneos publicados">Cuando una organización publique un torneo, aparecerá aquí.</Aviso>
       ) : (
@@ -55,21 +84,21 @@ function Lista(): JSX.Element {
           ))}
         </ul>
       )}
-      <p class="tc-ayuda"><a href="#/ingresar">Acceso para organizadores</a></p>
+      <p class="tc-ayuda"><a href="#/ingresar">Acceso para organizadores</a> · <a href="#/instalar">Instalar la aplicación</a></p>
     </>
   );
 }
 
 function Torneo({ id, seccion }: { id: string; seccion: "clasificacion" | "calendario" }): JSX.Element {
-  const [r, setR] = useState<{ estado: "cargando" | "error" | "sin_conexion" | "no_encontrado" } | { estado: "ok"; datos: VistaTorneoPublico }>({ estado: "cargando" });
+  const [r, setR] = useState<{ estado: "cargando" | "error" | "sin_conexion" | "no_encontrado" } | { estado: "ok"; datos: VistaTorneoPublico; copia: boolean }>({ estado: "cargando" });
   const [n, setN] = useState(0);
   const [copiado, setCopiado] = useState(false);
   useEffect(() => {
     let vivo = true;
     setR({ estado: "cargando" });
-    api.publicoTorneo(id)
-      .then((datos) => { if (vivo) setR({ estado: "ok", datos }); })
-      .catch((e: unknown) => { if (vivo) setR({ estado: e instanceof ErrorApi && e.codigo === "no_encontrado" ? "no_encontrado" : e instanceof ErrorApi && e.codigo === "sin_conexion" ? "sin_conexion" : "error" }); });
+    conCopia(`torneo:${id}`, () => api.publicoTorneo(id))
+      .then((x) => { if (vivo) setR({ estado: "ok", ...x }); })
+      .catch((e: unknown) => { if (e instanceof ErrorApi && e.codigo === "no_encontrado") void olvidarTorneo(id); if (vivo) setR({ estado: e instanceof ErrorApi && e.codigo === "no_encontrado" ? "no_encontrado" : e instanceof ErrorApi && e.codigo === "sin_conexion" ? "sin_conexion" : "error" }); });
     return () => { vivo = false; };
   }, [id, n]);
   if (r.estado === "cargando") return <EstadoVista estado="cargando" mensaje="Cargando el torneo…" />;
@@ -87,6 +116,7 @@ function Torneo({ id, seccion }: { id: string; seccion: "clasificacion" | "calen
     <>
       <p><a href="#/publico">← Torneos publicados</a></p>
       <h2>{t.nombre}</h2>
+      {r.copia ? <AvisoCopia generado={r.datos.generado_en} alReintentar={() => setN((x) => x + 1)} /> : null}
       <p class="tc-meta"><span>Temporada {t.temporada}</span><span>{t.vueltas === 2 ? "Ida y vuelta" : "Una vuelta"}</span></p>
       {t.descripcion ? <p>{t.descripcion}</p> : null}
       <p class="tc-meta">
@@ -112,8 +142,8 @@ function ClasificacionPublica({ id }: { id: string }): JSX.Element {
   const [n, setN] = useState(0);
   useEffect(() => {
     let vivo = true;
-    api.publicoClasificacion(id, hasta ?? undefined)
-      .then((v) => { if (vivo) { setVista(v); setEstado("ok"); } })
+    conCopia(`clas:${id}:${hasta ?? "todas"}`, () => api.publicoClasificacion(id, hasta ?? undefined))
+      .then(({ datos: v }) => { if (vivo) { setVista(v); setEstado("ok"); } })
       .catch((e: unknown) => { if (vivo) setEstado(e instanceof ErrorApi && e.codigo === "sin_conexion" ? "sin_conexion" : "error"); });
     return () => { vivo = false; };
   }, [id, hasta, n]);

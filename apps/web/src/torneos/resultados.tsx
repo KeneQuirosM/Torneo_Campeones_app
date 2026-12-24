@@ -7,6 +7,7 @@ import { Aviso, Boton, Campo, Chip, EstadoVista, InsigniaEquipo } from "@torneo/
 import { api } from "../api.ts";
 import { mensaje } from "../comun.ts";
 import type { PropsSeccion } from "./seccion.tsx";
+import { Incidencias } from "../offline/incidencias.tsx";
 import { CorreccionEventos, PanelEventos, ResumenReconciliacion, type CambiosEventos } from "./eventos.tsx";
 
 const ETIQUETA_ESTADO: Record<EstadoPartido, string> = { programado: "Programado", en_juego: "En juego", suspendido: "Suspendido", finalizado: "Finalizado", wo: "W.O." };
@@ -291,6 +292,7 @@ export function Resultados({ token, alPerder, ficha }: PropsSeccion & { ficha: F
               </p>
             </section>
           ) : null}
+          <Incidencias token={token} torneoId={torneoId} vista={vista} alPerder={alPerder} />
           <ul class="tc-tarjetas" aria-label="Jornadas">
             {vista.jornadas.map((j) => (
               <li key={j.id}>
