@@ -14,7 +14,7 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 - Operaciones sensibles (RT-14): auditoría independiente de intentos P-A (`iniciar_intento` → operación → `cerrar_intento` en la pasarela).
 - Autenticación/segundo factor/correo **simulados** (adaptador de desarrollo). Diseño: [`02-arquitectura-adr.md`](docs/torneo-campeones/02-arquitectura-adr.md), [`04-diseno-tecnico.md`](docs/torneo-campeones/04-diseno-tecnico.md) (§17–22 = 5A–5E).
 
-## 3. Estado de módulos (migraciones 001–021)
+## 3. Estado de módulos (migraciones 001–022)
 | Módulo | Estado | Contenido |
 |---|---|---|
 | 5A | Aceptado en desarrollo | Base, sesión, perfil, `acceso_panel` |
@@ -27,7 +27,8 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | 5E-2 | Aceptado en desarrollo | Jugadores y plantillas (homónimos, dorsales, bajas), eventos (gol, autogol, tarjetas), conciliación, corrección atómica |
 | 5E-3 | **ACEPTADO EN ENTORNO DE DESARROLLO, CON CONDICIONES PENDIENTES** (integrado en `main`, `c7179fc`) | Captura y sincronización sin conexión de las operaciones deportivas aprobadas (OFF-01): iniciar, marcador, evento (registrar), suspender, reanudar, finalizar. Cola local persistente (IndexedDB) por usuario; endpoint `/rpc/sincronizar_lote` (lote contiguo ≤50 por partido; reutiliza `operar_partido`/`operar_evento`; migración 020 persiste la secuencia por usuario/partido/serie); estados pendiente/enviando/confirmada/en conflicto/rechazada; ruta `#/captura` |
 | 5G (parcial) | Integrado en `main` (`c1cd1ce`), en desarrollo | PWA: manifiesto, guía `#/instalar`, `pwa/sw.js` (guarda solo el cascarón; nunca respuestas de la API), última versión pública visitada en IndexedDB (7 días, se borra al despublicar), actualización a petición que conserva la cola (`FORMATO_COLA`/`FORMATOS_COLA_COMPATIBLES`). OFF-20: migración 021 e incidencias en «Resultados», junto a la alerta de partidos sin editor en 48 h (RF-ADM-04 a). Pendiente: dispositivos reales (iOS/Android), piloto |
-| Inicio por rol | Rama `claude/mvp-pendientes`, sin integrar; regresión completa en verde | RF-ADM-01/02 (alertas y próximos partidos por rol, estado de preparación), QR del torneo (RF-TOR-06), enlace de privacidad (RF-PUB-08; texto legal pendiente) |
+| Inicio por rol | Integrado en `main` (`00d7df8`), en desarrollo | RF-ADM-01/02 (alertas y próximos partidos por rol, estado de preparación), QR del torneo (RF-TOR-06), enlace de privacidad (RF-PUB-08; texto legal pendiente) |
+| Historial con filtros | Rama `claude/historial-filtros`, sin integrar | RF-ADM-03: migración 022; filtros por torneo, tipo, autor y días de Costa Rica; «Ver cambios» sin identificadores internos |
 | 5F completo | Pendiente | Ver §8 |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
@@ -47,13 +48,13 @@ Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitac
 ## 6. Comandos de validación
 ```bash
 pnpm typecheck && pnpm build
-pnpm test:bd                 # pgTAP (recrea la base y aplica 001→021)
+pnpm test:bd                 # pgTAP (recrea la base y aplica 001→022)
 pnpm test:gateway            # Vitest (filtro opcional: pnpm test:gateway <nombre>)
 pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; restaurar las ajenas con git checkout)
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (`claude/mvp-pendientes`): pgTAP 1275/0 · Vitest 221/221 · Playwright 93/93. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (`claude/historial-filtros`): pgTAP 1296/0 · Vitest 222/222 · Playwright 94/94. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).

@@ -109,6 +109,41 @@ test.describe.serial("Inicio por rol, QR y privacidad", () => {
     } finally { await ctx.close(); }
   });
 
+  test("RF-ADM-03: el dueño filtra el historial por torneo, tipo, persona y fecha, y ve qué cambió", async ({ browser }) => {
+    const ctx = await nuevoContexto(browser); const page = await ctx.newPage();
+    try {
+      await iniciarSesion(page, "dueno3_e2e_inicio");
+      await page.getByLabel("Código de 6 dígitos").fill(codigoDe(Buffer.from(fx.usuarios["dueno3_e2e_inicio"]!.secreto_hex!, "hex")));
+      await page.getByRole("button", { name: "Verificar" }).click();
+      await page.getByRole("button", { name: "Ir al panel" }).click();
+      await page.getByRole("button", { name: "Accesos e invitaciones" }).click();
+      await page.getByRole("link", { name: "Auditoría" }).click();
+      const filas = page.getByTestId("evento-auditoria");
+      await page.getByLabel("Torneo", { exact: true }).selectOption(torneo);
+      await page.getByLabel("Qué cambió").selectOption({ label: "Equipos" });
+      await expect(filas).toHaveCount(4);
+      for (const x of await filas.allTextContents()) { expect(x).toContain("Equipo inscrito"); expect(x).toContain(NOMBRE); }
+      await filas.first().getByText("Ver cambios").click();
+      await expect(filas.first()).toContainText("LIM");
+      expect(await filas.first().textContent()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);                 // sin identificadores internos
+      expect(await violacionesAxe(page)).toEqual([]);
+      if (process.env["E2E_VER"]) await page.screenshot({ path: `${process.env["E2E_VER"]}/historial.png`, fullPage: true });
+      await page.getByLabel("Hasta el día").fill(dia(-1));
+      await expect(page.getByText("Ningún registro coincide con los filtros.")).toBeVisible();
+      await page.getByLabel("Desde el día").fill(dia(0));
+      await expect(page.getByRole("alert")).toContainText("El día inicial debe ser anterior o igual al final.");
+      expect(await violacionesAxe(page)).toEqual([]);
+      await page.getByLabel("Hasta el día").fill(dia(0));
+      await expect(filas).toHaveCount(4);
+      await page.getByLabel("Quién lo hizo").selectOption({ label: fx.usuarios["dueno_e2e_inicio"]!.correo });
+      await expect(filas).toHaveCount(4);
+      await page.getByRole("button", { name: "Quitar filtros" }).click();
+      await expect(filas).toHaveCount(20);
+      await page.getByRole("button", { name: "Cargar más eventos" }).click();
+      await expect.poll(() => filas.count()).toBeGreaterThan(20);
+    } finally { await ctx.close(); }
+  });
+
   test("toda vista pública enlaza el aviso de privacidad, que se declara provisional", async ({ page }) => {
     for (const r of ["publico", `publico/${torneo}`, `publico/${torneo}/calendario`, `publico/${randomUUID()}`]) {
       await page.goto(`/#/${r}`);

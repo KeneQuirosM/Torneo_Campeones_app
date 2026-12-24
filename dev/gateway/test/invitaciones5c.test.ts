@@ -286,6 +286,24 @@ describe("accesos, auditoría y último dueño", () => {
     expect((p2.json!["items"] as { id: number }[]).every((x) => !ids1.has(x.id))).toBe(true);
     expect((await rpc("listar_auditoria", dueno, { cursor: "no-valido" })).estado).toBe(422);
   });
+  it("RF-ADM-03: filtra por entidad, autor y fecha dentro del alcance de cada rol; valida la entrada", async () => {
+    const t = await crearTorneo(), t2 = await crearTorneo();
+    await asignarOrg(t, u("organizador_5c").id);
+    const dueno = await entrar("dueno_5c"), org = await entrar("organizador_5c");
+    for (const [quien, torneo] of [[dueno, t], [org, t], [dueno, t2]] as const) expect((await rpc("invitar", quien, { correo: correoNuevo(), rol: "editor", torneo_id: torneo })).estado).toBe(201);
+    const pedir = async (token: string, f: object) => (await rpc("listar_auditoria", token, { limite: 100, ...f })).json!;
+    const hoy = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10), ayer = new Date(Date.now() - 30 * 3600_000).toISOString().slice(0, 10);
+    const propias = await pedir(org, { torneo_id: t, entidad: "invitacion", autor_id: u("organizador_5c").id });
+    expect(propias["items"]).toHaveLength(1); expect(propias["items"][0]).toMatchObject({ entidad: "invitacion", actor: u("organizador_5c").correo, torneo_id: t });
+    expect((await pedir(dueno, { torneo_id: t, entidad: "invitacion" }))["items"]).toHaveLength(2);
+    expect((await pedir(dueno, { torneo_id: t, entidad: "invitacion", hasta: ayer }))["items"]).toHaveLength(0);
+    expect((await pedir(dueno, { torneo_id: t, entidad: "invitacion", desde: ayer, hasta: hoy }))["items"]).toHaveLength(2);
+    expect((propias["opciones"] as { torneos: unknown[] }).torneos).toEqual([]);                       // el organizador no recibe otros torneos
+    expect((await rpc("listar_auditoria", org, { torneo_id: t2, entidad: "invitacion" })).estado).toBe(403);
+    expect((await rpc("listar_auditoria", org, { autor_id: u("organizador_5c").id })).estado).toBe(403); // sin torneo: solo el dueño
+    for (const malo of [{ desde: "2026-02-30" }, { desde: "ayer" }, { hasta: 20260101 }, { autor_id: "x" }, { actor_id: u("dueno_5c").id }, { desde: hoy, hasta: ayer }])
+      expect((await rpc("listar_auditoria", dueno, malo)).estado, JSON.stringify(malo)).toBe(422);
+  });
   it("revocar organizador: lo hace solo el dueño; el organizador pierde alcance de inmediato", async () => {
     const t = await crearTorneo();
     await asignarOrg(t, u("organizador2_5c").id);

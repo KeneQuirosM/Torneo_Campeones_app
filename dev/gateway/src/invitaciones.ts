@@ -24,7 +24,8 @@ export const OPERACIONES_5C: Record<string, Operacion> = {
     usuario_id: id, rol: { t: "texto", max: 20 }, torneo_id: { t: "uuid", opcional: true }, motivo: { t: "texto", max: 200 } } },
   listar_accesos: { funcion: "listar_accesos", esquema: { torneo_id: { t: "uuid", opcional: true }, ...paginacion } },
   mis_accesos: { funcion: "mis_accesos", esquema: {} },
-  listar_auditoria: { funcion: "listar_auditoria", esquema: { torneo_id: { t: "uuid", opcional: true }, ...paginacion } },
+  listar_auditoria: { funcion: "listar_auditoria", esquema: { torneo_id: { t: "uuid", opcional: true }, ...paginacion,
+    entidad: { t: "texto", max: 64, opcional: true }, autor_id: { t: "uuid", opcional: true }, desde: { t: "fecha", opcional: true }, hasta: { t: "fecha", opcional: true } } },
 };
 
 /** Esquemas de las operaciones con tratamiento propio (token). */

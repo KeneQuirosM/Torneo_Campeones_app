@@ -8,6 +8,7 @@ type Campo =
   | { t: "texto"; max: number; opcional?: boolean }
   | { t: "entero"; min: number; max: number; opcional?: boolean }
   | { t: "bool"; opcional?: boolean }
+  | { t: "fecha"; opcional?: boolean }
   | { t: "lista_texto"; maxItems: number; maxLargo: number; opcional?: boolean };
 
 export interface Operacion { funcion: string; esquema: Esquema }
@@ -63,6 +64,12 @@ export function validar(esquema: Esquema, cuerpo: Record<string, unknown>): unkn
       case "texto": if (typeof v !== "string" || v.length > campo.max) throw new EntradaInvalida("tipo"); args.push(v); break;
       case "entero": if (typeof v !== "number" || !Number.isInteger(v) || v < campo.min || v > campo.max) throw new EntradaInvalida("tipo"); args.push(v); break;
       case "bool": if (typeof v !== "boolean") throw new EntradaInvalida("tipo"); args.push(v); break;
+      case "fecha": {   // AAAA-MM-DD y que exista en el calendario
+        if (typeof v !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(v)) throw new EntradaInvalida("tipo");
+        const d = new Date(`${v}T00:00:00Z`);
+        if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw new EntradaInvalida("tipo");
+        args.push(v); break;
+      }
       case "lista_texto":
         if (!Array.isArray(v) || v.length > campo.maxItems || v.some((x) => typeof x !== "string" || x.length > campo.maxLargo)) throw new EntradaInvalida("tipo");
         args.push(v); break;

@@ -81,9 +81,11 @@ export interface MisAccesos {
   por_torneo: { rol: RolInvitable; torneo_id: string; torneo: string; temporada: string; equipo: string | null; desde: string }[];
 }
 export interface EventoAuditoria {
-  id: number; ocurrido_en: string; accion: string; actor: string; rol_actor: string; entidad: string | null; torneo_id: string | null;
+  id: number; ocurrido_en: string; accion: string; actor: string; rol_actor: string; entidad: string | null; torneo_id: string | null; torneo: string | null;
   motivo: string | null; origen: string; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null;
 }
+export interface FiltrosAuditoria { torneo_id?: string; entidad?: string; autor_id?: string; desde?: string; hasta?: string }
+export interface OpcionesAuditoria { entidades: string[]; actores: { id: string; correo: string }[]; torneos: { id: string; nombre: string; temporada: string }[] }
 export interface Pagina<T> { ok: true; items: T[]; siguiente: string | null }
 export interface FichaTorneo { ok: true; torneo: Torneo; reglamento: Reglamento; equipos: number; cupo: number; rol_efectivo: "dueno" | "organizador"; acciones: Acciones }
 export interface DatosEquipo { nombre: string; abreviatura: string; color_principal: string; color_secundario: string }
@@ -258,7 +260,7 @@ const CODIGOS: ReadonlySet<string> = new Set<CodigoError>([
   "conflicto_interes", "decision_pendiente", "calendario_existente", "sin_calendario", "calendario_invalido", "cantidad_equipos_invalida", "equipos_no_coinciden", "consecuencias_sin_aceptar", "regeneracion_bloqueada", "advertencias_sin_confirmar", "jornada_inexistente", "jornada_otra_vuelta", "partido_no_programado", "calendario_archivado", "estado_sin_cambio", "no_encontrado", "autoasignacion_no_permitida", "editor_invalido", "editor_con_conflicto", "sin_cambios", "orden_invalido", "equipo_repetido_en_jornada", "intento_invalido", "intento_ya_resuelto", "partido_con_editor", "pareja_repetida",
 ]);
 
-const limpiar = (p: { torneo_id?: string; limite?: number; cursor?: string | null }): Record<string, unknown> =>
+const limpiar = (p: FiltrosAuditoria & { limite?: number; cursor?: string | null }): Record<string, unknown> =>
   Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== null));
 
 export function crearCliente(cfg: ConfigCliente) {
@@ -337,8 +339,8 @@ export function crearCliente(cfg: ConfigCliente) {
     listarAccesos: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
       llamar<Pagina<Acceso> & { rol_efectivo: string }>(`${cfg.rpcBase}/listar_accesos`, token, limpiar(p)),
     misAccesos: (token: string) => llamar<MisAccesos>(`${cfg.rpcBase}/mis_accesos`, token),
-    listarAuditoria: (token: string, p: { torneo_id?: string; limite?: number; cursor?: string | null } = {}) =>
-      llamar<Pagina<EventoAuditoria> & { rol_efectivo: string }>(`${cfg.rpcBase}/listar_auditoria`, token, limpiar(p)),
+    listarAuditoria: (token: string, p: FiltrosAuditoria & { limite?: number; cursor?: string | null } = {}) =>
+      llamar<Pagina<EventoAuditoria> & { rol_efectivo: string; opciones: OpcionesAuditoria | null }>(`${cfg.rpcBase}/listar_auditoria`, token, limpiar(p)),
     // ----- 5D -----
     contextoCalendario: (token: string, torneo_id: string) => llamar<ContextoCalendario>(`${cfg.rpcBase}/contexto_calendario`, token, { torneo_id }),
     obtenerCalendario: (token: string, torneo_id: string) => llamar<VistaCalendario>(`${cfg.rpcBase}/obtener_calendario`, token, { torneo_id }),

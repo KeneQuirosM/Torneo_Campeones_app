@@ -32,7 +32,7 @@ export function AccesosTorneo(p: PropsAcceso & { torneoId: string; esDueno: bool
   const [version, setVersion] = useState(0);
   return (
     <>
-      <Aviso tono="info" titulo="Quién puede qué">Editores y delegados solo actúan dentro de este torneo; los delegados, además, solo sobre su equipo. En esta etapa no tienen operaciones deportivas disponibles. {p.esDueno ? "Los organizadores se designan en la sección Organizadores." : ""}</Aviso>
+      <Aviso tono="info" titulo="Quién puede qué">Editores y delegados solo actúan dentro de este torneo; los delegados, además, solo sobre su equipo. {p.esDueno ? "Los organizadores se designan en la sección Organizadores." : ""}</Aviso>
       <Invitar {...p} roles={["editor", "delegado"]} torneoId={p.torneoId} alCrear={() => setVersion((x) => x + 1)} />
       <ListaInvitaciones {...p} torneoId={p.torneoId} version={version} />
       <ListaAccesos {...p} torneoId={p.torneoId} puedeRevocarOrganizador={false} version={version} />
