@@ -30,7 +30,8 @@ Detalle: [`docs/torneo-campeones/01-requisitos.md`](docs/torneo-campeones/01-req
 | Inicio por rol | Integrado en `main` (`00d7df8`), en desarrollo | RF-ADM-01/02 (alertas y próximos partidos por rol, estado de preparación), QR del torneo (RF-TOR-06), enlace de privacidad (RF-PUB-08; texto legal pendiente) |
 | Historial con filtros | Integrado en `main` (`0b67471`), en desarrollo | RF-ADM-03: migración 022; filtros por torneo, tipo, autor y días de Costa Rica; «Ver cambios» sin identificadores internos |
 | Reenviar invitaciones | Integrado en `main` (`359b5fa`), en desarrollo | RF-ADM-05: migración 023; crea un enlace nuevo con el mismo destinatario, rol y ámbito e invalida el anterior; auditado como `invitacion.reenviada` |
-| Levantar conflicto histórico | Rama `claude/levantar-conflicto`, sin integrar | RF-ACC-17 (Q-45 C): migración 024; otro dueño sin conflicto levanta, con motivo, la restricción RT-14 de un ex-delegado sobre un equipo y torneo; se anula si vuelve a ser delegado; auditado como `conflicto.levantado` |
+| Levantar conflicto histórico | Integrado en `main` (`26a6522`), en desarrollo | RF-ACC-17 (Q-45 C): migración 024; otro dueño sin conflicto levanta, con motivo, la restricción RT-14 de un ex-delegado sobre un equipo y torneo; se anula si vuelve a ser delegado; auditado como `conflicto.levantado` |
+| Sesión refleja revocación | Rama `claude/sesion-refleja-revocacion`, sin integrar | RF-ACC-07: con la sesión abierta, visible y en línea, consulta `mis_accesos` cada 24–36 s; avisa lo perdido y vuelve a consultar solo la pantalla afectada; nunca interrumpe la captura. RD-JUG-09: ayuda sobre límites de identificar por nombre. No acredita la revocación de sesiones de un proveedor real (D-2, antes del piloto) |
 | 5F completo | Pendiente | Ver §8 |
 Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitacora.md`](docs/torneo-campeones/bitacora.md). Capturas: `docs/torneo-campeones/evidencia-*`.
 
@@ -50,13 +51,13 @@ Registros: [`aprobaciones.md`](docs/torneo-campeones/aprobaciones.md) · [`bitac
 ## 6. Comandos de validación
 ```bash
 pnpm typecheck && pnpm build
-pnpm test:bd                 # pgTAP (recrea la base y aplica 001→023)
+pnpm test:bd                 # pgTAP (recrea la base y aplica 001→024)
 pnpm test:gateway            # Vitest (filtro opcional: pnpm test:gateway <nombre>)
 pnpm test:e2e                # Playwright (E2E_CAPTURAS=1 regenera capturas; restaurar las ajenas con git checkout)
 pnpm escanear:secretos
 git diff --check
 ```
-Referencia estable (`claude/levantar-conflicto`): pgTAP 1360/0 · Vitest 224/224 · Playwright 95/95. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
+Referencia estable (`claude/sesion-refleja-revocacion`): pgTAP 1364/0 · Vitest 237/237 · Playwright 98/98. Comprobar el código de salida: `pnpm -s typecheck` oculta los errores. Las pruebas solo pueden borrar y recrear las seis bases de `BASES_DE_PRUEBA` (lista cerrada, autorizada 2026-12-24); no ampliarla sin autorización. Un inicio de sesión TOTP por usuario cada 30 s: usar usuarios distintos por archivo de prueba (`sembrar.ts`).
 
 ## 7. Trabajo pendiente priorizado
 1. **Completar el circuito deportivo del MVP** (bloque siguiente, ver §8).

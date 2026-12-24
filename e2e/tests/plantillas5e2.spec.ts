@@ -142,6 +142,8 @@ test.describe.serial("5E-2 · plantillas: dueño, delegados y verificación de h
     await pend.getByRole("button", { name: "Son personas distintas (homónimos)" }).click();
     await expect(pO.getByText(/Se aceptaron como personas distintas/)).toBeVisible();
     await expect(pO.getByTestId("pendiente")).toHaveCount(0);
+    await pO.getByText("Cómo se detectan los posibles duplicados").click();                 // RD-JUG-09
+    await expect(pO.getByText("La revisión de quien organiza es la garantía final")).toBeVisible();
     await expect(pO.getByTestId("jugador").filter({ hasText: /LUIS vega\s+mora/ })).toHaveAttribute("data-estado", "activo");
     await co.close();
   });

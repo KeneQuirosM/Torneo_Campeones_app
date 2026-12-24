@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { ErrorApi, type CodigoError, type EnrolamientoMfa, type Perfil, type SiguientePaso } from "@torneo/client";
+import { pantallaAfectada, type AccesoPerdido } from "@torneo/domain";
 import { Aviso, Boton, Campo, Chip, EstadoVista, Marca } from "@torneo/ui";
 import { AUTENTICACION_CONFIGURADA, MODO_DESARROLLO, api } from "./api.ts";
 import { esSesionPerdida, ir, mensaje, useCarga } from "./comun.ts";
@@ -16,6 +17,8 @@ import { AvisoActualizacion } from "./pwa/actualizacion.tsx";
 import { Instalar } from "./pwa/instalar.tsx";
 import { InicioAdministracion, InicioPersonal } from "./inicio.tsx";
 import { MisAccesos } from "./accesos/mis-accesos.tsx";
+import { useVigilarAccesos } from "./accesos/vigilancia.ts";
+import { NOMBRE_ROL } from "./accesos/comun.tsx";
 
 type Ruta = "ingresar" | "mfa" | "perfil" | "panel" | "torneos" | "accesos" | "invitacion" | "mis-partidos" | "mi-equipo" | "publico" | "captura" | "instalar";
 const TITULOS: Record<Ruta, string> = { captura: "Trabajo sin conexión", instalar: "Instalar la aplicación", ingresar: "Acceso", mfa: "Segundo factor", perfil: "Mi perfil", panel: "Panel", torneos: "Torneos", accesos: "Accesos e invitaciones", invitacion: "Invitación", "mis-partidos": "Mis partidos", "mi-equipo": "Mi equipo", publico: "Torneos publicados" };
@@ -64,6 +67,17 @@ export function App(): JSX.Element {
     setCred(null); setAviso(mensaje(e)); ir("ingresar");
     return true;
   };
+  const [perdidos, setPerdidos] = useState<AccesoPerdido[]>([]), [recarga, setRecarga] = useState(0);
+  useVigilarAccesos(cred && cred.siguiente === "ninguno" ? cred.token : null, (p) => {
+    setPerdidos((x) => [...x, ...p]);
+    if (!pantallaAfectada(leerHash(), p)) return;
+    setRecarga((x) => x + 1);        // la pantalla se vuelve a consultar con los permisos vigentes
+    titulo.current?.focus();
+  }, (e) => {
+    // Quien está capturando no pierde la pantalla: sigue guardando en el dispositivo y verá que debe volver a iniciar sesión.
+    if (baseRuta(leerHash()) === "captura") sinConexion.perderSesion(); else salirPorSesionPerdida(e);
+  });
+  useEffect(() => { if (!cred) setPerdidos([]); }, [cred]);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   useEffect(() => {
     if (cred && cred.siguiente === "ninguno") void sinConexion.iniciar(cred.token);
@@ -91,6 +105,12 @@ export function App(): JSX.Element {
         ) : null}
         <AvisoActualizacion />
         <h1 ref={titulo} tabIndex={-1}>{TITULOS[ruta]}</h1>
+        {perdidos.length > 0 ? (
+          <Aviso tono="aviso" titulo="Sus accesos cambiaron" alerta>
+            Ya no tiene acceso como: {perdidos.map((p) => `${NOMBRE_ROL[p.rol as keyof typeof NOMBRE_ROL] ?? p.rol}${p.equipo ? ` (${p.equipo})` : ""}${p.torneo ? ` en «${p.torneo}»` : ""}`).join("; ")}.
+            <p><Boton variante="contorno" onClick={() => { setPerdidos([]); titulo.current?.focus(); }}>Entendido</Boton></p>
+          </Aviso>
+        ) : null}
         {confirmarSalida ? (
           <Aviso tono="aviso" titulo="Hay operaciones sin sincronizar" alerta>
             Si cierra sesión ahora se borrarán de este dispositivo las operaciones sin sincronizar, en conflicto o rechazadas. Puede sincronizar primero.
@@ -103,15 +123,15 @@ export function App(): JSX.Element {
         {ruta === "instalar" ? <Instalar /> : null}
         {ruta === "publico" ? <SeccionPublica ruta={hash} /> : null}
         {ruta === "mfa" && cred ? <Mfa cred={cred} alElevar={(t) => { setCred({ token: t, siguiente: "ninguno" }); const r = retorno; setRetorno(null); ir(r ?? "perfil"); }} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
-        {ruta === "perfil" && cred ? <PerfilVista token={cred.token} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
+        {ruta === "perfil" && cred ? <PerfilVista key={recarga} token={cred.token} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} /> : null}
         {ruta === "perfil" && cred ? <p><a href="#/instalar">Instalar la aplicación</a></p> : null}
-        {ruta === "mi-equipo" && cred ? <MiEquipo token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
+        {ruta === "mi-equipo" && cred ? <MiEquipo key={recarga} token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "captura" && cred ? <Captura token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
-        {ruta === "mis-partidos" && cred ? <MisPartidos token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
-        {ruta === "panel" && cred ? <Panel token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
+        {ruta === "mis-partidos" && cred ? <MisPartidos key={recarga} token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
+        {ruta === "panel" && cred ? <Panel key={recarga} token={cred.token} alPerder={salirPorSesionPerdida} /> : null}
         {ruta === "invitacion" ? <AceptarInvitacion tokenInvitacion={tokenInv} cred={cred} alPerder={salirPorSesionPerdida} alSalir={() => { void cerrarSesion(false); }} alIniciarSesion={() => ir("ingresar")} alUsar={() => setTokenInv(null)} /> : null}
-        {ruta === "accesos" && cred ? <SeccionAccesos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
-        {ruta === "torneos" && cred ? <SeccionTorneos token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
+        {ruta === "accesos" && cred ? <SeccionAccesos key={recarga} token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
+        {ruta === "torneos" && cred ? <SeccionTorneos key={recarga} token={cred.token} ruta={hash} alPerder={salirPorSesionPerdida} alReverificar={() => { setRetorno(hash); setCred({ token: cred.token, siguiente: "verificar_mfa" }); ir("mfa"); }} /> : null}
       </main>
     </>
   );

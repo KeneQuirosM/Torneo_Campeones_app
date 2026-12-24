@@ -197,6 +197,14 @@ export function Plantillas({ token, alPerder, ficha }: PropsSeccion & { ficha: F
     <>
       <div role="status" aria-live="polite">{anuncio ? <Aviso tono="ok">{anuncio}</Aviso> : null}</div>
       <Aviso tono="info" titulo="Uso interno">Las plantillas son internas del torneo: no se publican jugadores. Se guardan solo nombre, apellidos, dorsal, posición y la marca de menor de edad.</Aviso>
+      <details><summary>Cómo se detectan los posibles duplicados</summary>
+        <p>El sistema compara solo nombres y apellidos; no pide documentos de identidad. Por eso puede equivocarse de dos maneras:</p>
+        <ul>
+          <li><strong>No avisar</strong> cuando la misma persona se inscribe con otra escritura, un apodo o un error de digitación.</li>
+          <li><strong>Avisar de más</strong> cuando dos personas distintas se llaman igual (homónimos).</li>
+        </ul>
+        <p>La revisión de quien organiza es la garantía final: revise las plantillas aunque no haya avisos.</p>
+      </details>
       {v.pendientes.length > 0 ? (
         <section class="tc-tarjeta" aria-labelledby="t-ver">
           <h2 id="t-ver">Verificación de posibles duplicados ({v.pendientes.length})</h2>

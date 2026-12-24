@@ -113,6 +113,17 @@ SELECT is(pg_temp.conf(1) || '|' || pg_temp.conf(3), 'f1|f1', 'sin un dueño hab
 SELECT is((SELECT string_agg(despues ->> 'razon', ',' ORDER BY id) FROM app.auditoria WHERE accion = 'conflicto.rechazado' AND actor_id = pg_temp.u(1)), 'sin_autoridad,autoaprobacion,aprobador_en_conflicto', 'cada intento queda auditado con su razón');
 SELECT throws_ok($$INSERT INTO app.levantamiento_conflicto SELECT id, torneo_id, usuario_id, inscripcion_id, usuario_id, 'x', now() FROM app.rol_torneo WHERE usuario_id = pg_temp.u(3) AND rol = 'delegado'$$, '23514', NULL, 'la tabla misma impide la autoaprobación');
 
+-- «Dueño activo»: con el rol revocado o la cuenta desactivada ya no levanta, aunque conserve la sesión
+SAVEPOINT inactivo;
+UPDATE app.rol_usuario SET estado = 'revocado', hasta = now(), revocado_por = pg_temp.u(1), motivo_revocacion = 'fin' WHERE usuario_id = pg_temp.u(2) AND rol = 'dueno';
+SELECT is(pg_temp.lev(2, 3) ->> 'codigo', 'acceso_denegado', 'un dueño con el rol revocado no levanta');
+SELECT is(pg_temp.conf(3), 'f1', 'y la restricción permanece');
+ROLLBACK TO SAVEPOINT inactivo;
+UPDATE app.usuario SET estado = 'desactivado' WHERE id = pg_temp.u(2);
+SELECT throws_ok($$SELECT pg_temp.lev(2, 3)$$, 'TC401', NULL, 'un dueño con la cuenta desactivada no levanta');
+SELECT is(pg_temp.conf(3), 'f1', 'y la restricción sigue');
+ROLLBACK TO SAVEPOINT inactivo;
+
 -- Levantamiento válido: solo X en T, sin tocar roles
 SELECT set_config('t.roles', (SELECT string_agg(r::text, ';' ORDER BY r.id) FROM app.rol_torneo r) || (SELECT string_agg(g::text, ';' ORDER BY g.id) FROM app.rol_usuario g), true);
 SELECT is(pg_temp.lev(2, 3) ->> 'ok', 'true', 'otro dueño sin conflicto la levanta');
