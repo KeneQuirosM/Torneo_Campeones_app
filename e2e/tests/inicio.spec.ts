@@ -110,6 +110,8 @@ test.describe.serial("Inicio por rol, QR y privacidad", () => {
   });
 
   test("RF-ADM-03: el dueño filtra el historial por torneo, tipo, persona y fecha, y ve qué cambió", async ({ browser }) => {
+    // Datos propios para la paginación (> 20 registros): no depende de lo que dejen otros archivos de prueba.
+    for (let i = 0; i < 6; i++) for (const publicar of [false, true]) await llamar("/rpc/publicar_torneo", dueno, { torneo_id: torneo, publicar, ...(publicar ? {} : { motivo: "Prueba de historial" }) });
     const ctx = await nuevoContexto(browser); const page = await ctx.newPage();
     try {
       await iniciarSesion(page, "dueno3_e2e_inicio");
