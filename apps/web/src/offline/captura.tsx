@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { posibleDuplicado, proyectar, exportarResumen, resumenDeCaptura, sePuedeReaplicar, venceEn, versionServidor, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
+import { faltaJugador, posibleDuplicado, proyectar, exportarResumen, resumenDeCaptura, sePuedeReaplicar, venceEn, versionServidor, RETENCION_DIAS, type OperacionLocal } from "@torneo/domain";
 import { Aviso, Boton, Chip, InsigniaEquipo } from "@torneo/ui";
 import { sinConexion, type EstadoServicio } from "./servicio.ts";
 import { MOTIVOS } from "./motivos.ts";
@@ -70,6 +70,20 @@ function Comparacion({ o }: { o: OperacionLocal }): JSX.Element | null {
       {v.estado === "finalizado" || v.estado === "wo" ? <p>El partido ya está cerrado en el servidor y esta captura no se puede aplicar. Si el resultado oficial no es correcto, pida la corrección a quien organiza.</p>
         : sePuedeReaplicar(o) && conMarcador ? <p>Si la aplica, su marcador reemplaza el del servidor.</p> : null}
     </>
+  );
+}
+
+/** OFF-09 fila 6 · Elegir otro jugador del mismo equipo (así no cambia a quién se acredita) sin perder la captura ni las posteriores. */
+function OtroJugador({ o, p }: { o: OperacionLocal; p: PartidoPreparado }): JSX.Element {
+  const actual = p.jugadores.find((x) => x.id === o.datos["jugador_id"]);
+  const otros = actual ? p.jugadores.filter((x) => x.inscripcion_id === actual.inscripcion_id && x.id !== actual.id) : [];
+  const [jug, setJug] = useState("");
+  if (otros.length === 0) return <p>No hay otro jugador de ese equipo preparado en este dispositivo.</p>;
+  return (
+    <p>
+      <label>Jugador correcto <select value={jug} onChange={(e) => setJug((e.target as HTMLSelectElement).value)}><option value="">Elija…</option>{otros.map((x) => <option key={x.id} value={x.id}>#{x.dorsal ?? "s/d"} {x.etiqueta}</option>)}</select></label>{" "}
+      <Boton variante="contorno" disabled={jug === ""} onClick={() => void sinConexion.cambiarJugador(o.id, jug)}>Cambiar jugador y enviar</Boton>
+    </p>
   );
 }
 
@@ -226,6 +240,7 @@ function Cola(): JSX.Element | null {
                     <span>{textoOp(o, p)}</span>
                     {o.codigo ? <p>{MOTIVOS[o.codigo] ?? "El servidor no pudo aplicar esta operación."}</p> : null}
                     <Comparacion o={o} />
+                    {faltaJugador(o) && p ? <OtroJugador o={o} p={p} /> : null}
                     {o.estado === "en_conflicto" || o.estado === "rechazada" ? <p class="tc-ayuda">Se conserva en este dispositivo hasta el {dia(venceEn(o))}; después se elimina.</p> : null}
                     {o.estado === "en_conflicto" || o.estado === "rechazada" ? (
                       <p>

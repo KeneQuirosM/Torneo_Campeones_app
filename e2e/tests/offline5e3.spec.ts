@@ -219,9 +219,34 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     await expect(page.getByTestId("marcador-confirmado")).toContainText("9 - 8");
   });
 
+  test("OFF-09 fila 6: el jugador fue dado de baja; se elige otro del mismo equipo y el gol se aplica una sola vez", async () => {
+    await ctx.route("**/rpc/sincronizar_lote", (r) => r.abort("failed"));
+    const sel = page.getByTestId("captura-partido").getByRole("combobox", { name: /^Jugador/ });
+    const baja = await sel.locator("option", { hasText: "(RAL)" }).first().getAttribute("value");
+    await sel.selectOption(baja!);
+    await page.getByRole("button", { name: "Registrar evento" }).click();
+    await expect(pendientes(page)).toHaveText("1");
+    await llamar("/rpc/operar_jugador", dueno, { torneo_id: torneo, inscripcion_id: equiposIds[0], jugador_id: baja, operacion: "baja", version_base: 1, clave_idempotencia: randomUUID(), datos: { motivo: "Baja sintética" } });
+    await ctx.unroute("**/rpc/sincronizar_lote");
+    await sincronizarAhora(page);
+    const op = page.getByTestId("op-local").last();
+    await expect(op).toHaveAttribute("data-estado", "en_conflicto", { timeout: 20_000 });
+    await expect(op).toContainText("El jugador ya no está activo");
+    await expect(op).toContainText("En el servidor: En juego, 9 - 8.");
+    const enviar = op.getByRole("button", { name: "Cambiar jugador y enviar" });
+    await expect(enviar).toBeDisabled();
+    expect(await op.getByLabel("Jugador correcto").locator("option").allTextContents()).not.toContainEqual(expect.stringContaining("CAR"));
+    await op.getByLabel("Jugador correcto").selectOption({ index: 1 });
+    expect(await violacionesAxe(page)).toEqual([]);
+    if (process.env["E2E_VER"]) await op.screenshot({ path: `${process.env["E2E_VER"]}/jugador.png` });
+    await enviar.click();
+    await expect(op).toHaveAttribute("data-estado", "confirmada", { timeout: 20_000 });
+    await expect(page.getByTestId("marcador-confirmado")).toContainText("10 - 8");
+  });
+
   test("OFF-09: si el partido ya fue finalizado en el servidor, la captura se compara y se conserva, pero no se ofrece aplicarla", async () => {
     await ctx.route("**/rpc/sincronizar_lote", (r) => r.abort("failed"));
-    await page.getByLabel(/^Goles de Real Alajuela/).fill("10");
+    await page.getByLabel(/^Goles de Real Alajuela/).fill("12");
     await page.getByRole("button", { name: "Guardar marcador" }).click();
     await expect(pendientes(page)).toHaveText("1");
     const oficial = async (): Promise<any> => ((await llamar("/rpc/obtener_resultados", dueno, { torneo_id: torneo })).jornadas as { partidos: any[] }[]).flatMap((j) => j.partidos).find((x) => x.id === partido);
@@ -230,7 +255,7 @@ test.describe.serial("5E-3: captura sin conexión y sincronización", () => {
     await sincronizarAhora(page);
     const op = page.getByTestId("op-local").last();
     await expect(op).toHaveAttribute("data-estado", "en_conflicto", { timeout: 20_000 });
-    await expect(op.getByRole("row").nth(1)).toHaveText(/Marcador\s*10 - 8\s*9 - 8/);
+    await expect(op.getByRole("row").nth(1)).toHaveText(/Marcador\s*12 - 8\s*9 - 8/);
     await expect(op.getByRole("row").nth(2)).toHaveText(/Estado\s*En juego\s*Finalizado/);
     await expect(op).toContainText("El partido ya está cerrado en el servidor");
     await expect(page.getByRole("button", { name: "Aplicar sobre la versión actual" })).toHaveCount(0);

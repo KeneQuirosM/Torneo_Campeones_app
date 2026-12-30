@@ -73,6 +73,7 @@ class Servicio {
   }
   async deshacer(id: string): Promise<boolean> { const ok = (await this.cola?.deshacer(id)) ?? false; this.poner({}); return ok; }
   async reaplicar(id: string): Promise<void> { await this.cola?.reaplicar(id); this.poner({}); void this.sincronizar(); }
+  async cambiarJugador(id: string, jugador: string): Promise<void> { await this.cola?.cambiarJugador(id, jugador); this.poner({}); void this.sincronizar(); }
   async descartar(id: string): Promise<number> { const n = (await this.cola?.descartar(id)) ?? 0; this.poner({}); return n; }
   async eliminarTodoLocal(): Promise<void> { await this.cola?.eliminarTodo(); if (this.estado.usuario) { await borrarPreparacion(this.estado.usuario); await borrarConstancia(this.estado.usuario); } this.poner({ preparacion: null, vencidas: null }); }
   async constanciaLeida(): Promise<void> { if (this.estado.usuario) await borrarConstancia(this.estado.usuario); this.poner({ vencidas: null }); }

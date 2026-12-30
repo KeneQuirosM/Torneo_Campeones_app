@@ -77,6 +77,8 @@ SELECT set_config('t.k1', gen_random_uuid()::text, true); SELECT set_config('t.k
 CREATE FUNCTION pg_temp.ser(p_sec integer, p_clave text, p_accion text, p_serie text DEFAULT NULL) RETURNS text LANGUAGE sql VOLATILE AS $$
   SELECT app.serie_sin_conexion(current_setting('t.p')::uuid, COALESCE(p_serie, current_setting('t.s'))::uuid, p_sec, p_clave::uuid, p_accion) ->> 'estado'
 $$;
+CREATE FUNCTION pg_temp.otro_partido() RETURNS TABLE (id uuid) LANGUAGE sql SECURITY DEFINER AS $$ SELECT id FROM app.partido WHERE torneo_id = current_setting('t.t')::uuid AND id <> current_setting('t.p')::uuid LIMIT 1 $$;
+GRANT EXECUTE ON FUNCTION pg_temp.otro_partido() TO PUBLIC;
 GRANT EXECUTE ON FUNCTION pg_temp.ser(integer, text, text, text) TO PUBLIC;
 
 -- ===== Contigüidad y duplicados (editor 1) =====
@@ -104,6 +106,18 @@ SELECT pg_temp.como('00000000-0000-4000-8000-0000000000aa', '00000000-0000-4000-
 SELECT is(pg_temp.ser(1, current_setting('t.k1'), 'verificar'), 'siguiente', 'otro usuario no ve ni hereda la secuencia del primero (misma serie y clave)');
 SELECT is(pg_temp.ser(2, current_setting('t.k2'), 'verificar'), 'hueco', 'su cola es independiente: la 2 sigue siendo un hueco para él');
 SELECT is((SELECT count(*)::int FROM pg_temp.filas()), 2, 'el primer usuario tiene 2 filas registradas (1 aplicada y 1 rechazada)');
+
+-- ===== Reenvío reconocido (migración 025): versión con que se aplicó la propia operación =====
+SELECT pg_temp.sql(format($q$INSERT INTO app.operacion_evento (usuario_id, clave, operacion, torneo_id, partido_id, huella, respuesta)
+  VALUES ('00000000-0000-4000-8000-0000000000a9', %L, 'registrar', %L, %L, sha256('x'), '{"partido": {"version": 6}}')$q$, current_setting('t.k3'), current_setting('t.t'), current_setting('t.p')));
+SELECT set_config('t.s2', gen_random_uuid()::text, true);
+SELECT is((app.serie_sin_conexion(current_setting('t.p')::uuid, current_setting('t.s2')::uuid, 1, current_setting('t.k3')::uuid, 'verificar') ->> 'version_aplicada')::int, NULL, 'la operación aplicada por otra persona no se revela');
+SELECT pg_temp.como('00000000-0000-4000-8000-0000000000a9', '00000000-0000-4000-8000-0000000000b9', 'aal1');
+SELECT is(app.serie_sin_conexion(current_setting('t.p')::uuid, current_setting('t.s2')::uuid, 1, current_setting('t.k3')::uuid, 'verificar'), '{"estado": "siguiente", "version_aplicada": 5}'::jsonb, 'reconoce la propia operación aplicada aunque la serie no se hubiera anotado');
+SELECT is(pg_temp.ser(1, current_setting('t.k3'), 'aplicada', current_setting('t.s2')), 'aplicada', 'y permite anotarla');
+SELECT is(app.serie_sin_conexion(current_setting('t.p')::uuid, current_setting('t.s2')::uuid, 1, current_setting('t.k3')::uuid, 'verificar'), '{"estado": "duplicada", "version_aplicada": 5}'::jsonb, 'anotada, sigue informando la versión');
+SELECT is((app.serie_sin_conexion(current_setting('t.p')::uuid, current_setting('t.s2')::uuid, 2, current_setting('t.k9')::uuid, 'verificar') -> 'version_aplicada'), 'null'::jsonb, 'una clave sin aplicar no informa versión');
+SELECT is((app.serie_sin_conexion((SELECT id FROM (SELECT p.id FROM pg_temp.otro_partido() p) x), current_setting('t.s2')::uuid, 1, current_setting('t.k3')::uuid, 'verificar') -> 'version_aplicada'), 'null'::jsonb, 'la misma clave en otro partido no se reconoce');
 
 -- ===== Entradas inválidas y sesión =====
 SELECT throws_ok($$SELECT pg_temp.ser(0, current_setting('t.k1'), 'verificar')$$, 'TC422', 'entrada_invalida', 'secuencia 0 inválida');

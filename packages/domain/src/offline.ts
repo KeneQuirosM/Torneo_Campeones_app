@@ -95,10 +95,10 @@ export class Cola {
     catch (e) { this.todas = this.todas.filter((x) => x !== op); throw e; }   // sin almacenamiento no hay captura: nada queda a medias en memoria
     return op;
   }
-  /** OFF-14: «Deshacer» solo de la última operación aún pendiente, dentro de 10 s. */
+  /** OFF-14: «Deshacer» solo de la última operación aún pendiente, dentro de 10 s y nunca enviada: si se perdió la respuesta, puede estar ya aplicada. */
   async deshacer(id: string, ventanaMs = 10_000): Promise<boolean> {
     const o = this.ops.find((x) => x.id === id);
-    if (!o || o.estado !== "pendiente" || this.reloj() - o.capturada_en > ventanaMs) return false;
+    if (!o || o.estado !== "pendiente" || o.intentos > 0 || this.reloj() - o.capturada_en > ventanaMs) return false;
     if (this.deUsuario(o.partido_id).some((x) => x.secuencia > o.secuencia)) return false;
     this.todas = this.todas.filter((x) => x !== o);
     await this.guardar();
@@ -154,6 +154,16 @@ export class Cola {
     if (!o || o.estado !== "en_conflicto" || o.version_servidor === null) return false;
     for (const x of this.deUsuario(o.partido_id)) if (x.secuencia >= o.secuencia) { const { cambio_ajeno: _, ...meta } = x.meta; x.meta = meta; }   // la persona ya vio el cambio ajeno
     o.version_base = o.version_servidor; o.estado = "pendiente"; o.codigo = null; o.motivo = null; o.actualizada_en = this.reloj();
+    await this.guardar();
+    return true;
+  }
+  /** OFF-09 fila 6: el jugador ya no está disponible; la persona elige otro y se reenvía la MISMA operación (no llegó a aplicarse), sin descartar lo posterior. */
+  async cambiarJugador(id: string, jugador: string): Promise<boolean> {
+    const o = this.ops.find((x) => x.id === id);
+    if (!o || !faltaJugador(o) || !jugador || o.datos["jugador_id"] === jugador) return false;
+    const previa = this.deUsuario(o.partido_id).filter((x) => x.secuencia < o.secuencia && x.estado === "confirmada" && x.version_servidor !== null).at(-1);
+    if (previa) o.version_base = previa.version_servidor!;   // si no, el avance propio parecería un cambio ajeno
+    o.datos = { ...o.datos, jugador_id: jugador }; o.estado = "pendiente"; o.codigo = null; o.motivo = null; o.actualizada_en = this.reloj();
     await this.guardar();
     return true;
   }
@@ -250,6 +260,8 @@ export function posibleDuplicado(ops: OperacionLocal[], datos: Record<string, un
   return ops.some((o) => o.tipo === "evento" && o.operacion === "registrar" && o.estado !== "rechazada" && o.datos["tipo"] === datos["tipo"] && o.datos["jugador_id"] === datos["jugador_id"]
     && ahora - o.capturada_en >= 0 && ahora - o.capturada_en <= 60_000);
 }
+/** OFF-09 fila 6: evento en conflicto porque su jugador fue dado de baja o quedó pendiente de verificación. */
+export const faltaJugador = (o: OperacionLocal): boolean => o.tipo === "evento" && o.estado === "en_conflicto" && o.codigo === "jugador_no_activo";
 const ESTADOS_ADMITIDOS: Record<string, readonly string[]> = { iniciar: ["programado"], marcador: ["en_juego"], suspender: ["en_juego"], reanudar: ["suspendido"], finalizar: ["programado", "en_juego"], registrar: ["en_juego"] };
 /** OFF-09: estado oficial con el que chocó la operación (si se conoce). */
 export const versionServidor = (o: OperacionLocal): BasePartido | null => (o.estado === "en_conflicto" ? ((o.meta["servidor"] as BasePartido | undefined) ?? null) : null);

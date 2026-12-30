@@ -53,10 +53,10 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
   if (new Set(ops.map((o) => o.clave)).size !== ops.length) return invalida();
 
   // OFF-25: la secuencia se valida en el servidor contra lo ya aplicado de esa serie (también entre lotes). Solo se registra lo que la base resolvió.
-  const marca = async (op: { clave: string; secuencia: number }, accion: "verificar" | "aplicada" | "rechazada"): Promise<string> => {
-    const res = await bd.conIdentidad(r, async (c) => (await c.query<{ r: { estado: string } }>("SELECT app.serie_sin_conexion($1, $2, $3, $4, $5) AS r", [partido, serie, op.secuencia, op.clave, accion])).rows[0]?.r);
+  const marca = async (op: { clave: string; secuencia: number }, accion: "verificar" | "aplicada" | "rechazada"): Promise<{ estado: string; version_aplicada?: number | null }> => {
+    const res = await bd.conIdentidad(r, async (c) => (await c.query<{ r: { estado: string; version_aplicada?: number | null } }>("SELECT app.serie_sin_conexion($1, $2, $3, $4, $5) AS r", [partido, serie, op.secuencia, op.clave, accion])).rows[0]?.r);
     if (!res) throw new ErrorRuta5d(500, "error_interno");
-    return res.estado;
+    return res;
   };
   // OFF-20: metadatos mínimos de lo recibido que quedó en conflicto o rechazado. Quien no tiene ni tuvo relación con el partido no deja rastro en él.
   const incidencia = async (op: (typeof ops)[number], estado: "en_conflicto" | "rechazada", codigo: string): Promise<void> => {
@@ -76,7 +76,8 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "bloqueada", codigo: "operacion_anterior", motivo: bloqueo, repetida: false, version_servidor: null, partido: null });
       continue;
     }
-    const ver = await marca(op, "verificar");
+    const { estado: ver, version_aplicada } = await marca(op, "verificar");
+    let aplicada = version_aplicada ?? null;   // versión con que YA se aplicó esta clave (reenvío), si consta
     if (ver !== "siguiente" && ver !== "duplicada") {
       const alto = ver === "hueco" || ver === "secuencia_reutilizada";
       const codigo = ver === "hueco" ? "secuencia_con_hueco" : ver === "secuencia_reutilizada" ? "secuencia_reutilizada" : ver === "rechazada_previa" ? "operacion_rechazada_previa" : "operacion_anterior";
@@ -107,21 +108,32 @@ export async function sincronizarLote(cuerpo: Record<string, unknown>, r: Reclam
     };
     try {
       // Tras un cambio ajeno, marcador y estado van con SU versión: la base responde conflicto y decide la persona; nunca se sobrescribe en silencio.
-      const primero: number = op.tipo === "partido" && ajeno ? op.version : base ?? op.version;
-      let res: Resultado, rebasado = false;
+      const previsto: number = op.tipo === "partido" && ajeno ? op.version : base ?? op.version;
+      // OFF-06: la huella incluye la versión. Un reenvío va con la versión con que se aplicó y la base devuelve la respuesta original, sin repetir efectos.
+      const primero = aplicada ?? previsto;
+      let res: Resultado, rebasado = primero !== previsto;
+      // Si otro envío simultáneo la aplicó entre la verificación y este intento, se reconoce igual; con datos distintos la base la sigue rechazando.
+      const reconocer = async (e: unknown): Promise<Resultado> => {
+        const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
+        if (h?.estado !== 409 || h.cuerpo["codigo"] !== "clave_idempotencia_reutilizada" || aplicada !== null) throw e;
+        aplicada = (await marca(op, "verificar")).version_aplicada ?? null;
+        if (aplicada === null) throw e;
+        rebasado = aplicada !== previsto;
+        return intento(aplicada);
+      };
       try { res = await intento(primero); }
       catch (e) {
         const h = (e as { __http?: { estado: number; cuerpo: Record<string, unknown> } }).__http;
         // Fila 1 de §9.4: un evento con versión vieja se acepta (una sola vez, con la versión vigente) mientras el partido lo admita; si ya no, la base responde otro código.
-        if (op.tipo === "evento" && h?.estado === 409 && h.cuerpo["codigo"] === REINTENTO_UNICO && typeof h.cuerpo["version_vigente"] === "number") { rebasado = true; res = await intento(h.cuerpo["version_vigente"]); }
-        // La huella incluye la versión: un evento ya aplicado con otra versión (respuesta perdida) no se reconoce solo, pero la serie sí consta como aplicada.
-        else if (op.tipo === "evento" && ver === "duplicada" && h?.estado === 409 && h.cuerpo["codigo"] === "clave_idempotencia_reutilizada") { rebasado = true; res = { repetida: true }; }
-        else throw e;
+        if (op.tipo === "evento" && h?.estado === 409 && h.cuerpo["codigo"] === REINTENTO_UNICO && typeof h.cuerpo["version_vigente"] === "number") { rebasado = true; res = await intento(h.cuerpo["version_vigente"]).catch(reconocer); }
+        // Se reenvió algo que ya constaba como aplicado, pero la persona perdió después la asignación: el resultado ya es oficial y no se presenta como rechazado.
+        else if (aplicada !== null && h?.estado === 403) res = { repetida: true };
+        else res = await reconocer(e);
       }
       const p = (res["partido"] ?? null) as Record<string, unknown> | null;
       const v = p && typeof p["version"] === "number" ? (p["version"] as number) : null;
       if (v !== null) base = v;
-      ajeno = op.tipo === "evento" && (ajeno || rebasado || (v !== null && v > primero + 1));
+      ajeno = op.tipo === "evento" && (ajeno || rebasado || v === null || v > primero + 1);
       if (ver === "siguiente") await marca(op, "aplicada");
       resultados.push({ clave: op.clave, secuencia: op.secuencia, estado: "confirmada", codigo: null, motivo: null, repetida: res["repetida"] === true, version_servidor: v, partido: p, ...(ajeno ? { cambio_ajeno: true } : {}) });
     } catch (e) {
